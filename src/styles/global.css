@@ -30,7 +30,12 @@
   --text:#e8e6e1; --muted:#9a978f; --gold:#d4af37; --gold-dim:#a8892c;
   --sans:"Geist","Segoe UI",system-ui,sans-serif;
   --mono:"Geist Mono",Consolas,"SF Mono",Menlo,monospace;
-  --wrap:1240px;
+  /* Fluid content column (owner, 2026-12-12: maximize screen space):
+     grows with the viewport (74vw) between a 1240px floor and a 1840px
+     cap — wide displays get a wide column, narrow ones just get the
+     available width (max-width never forces overflow). The cap is reached
+     at ~2487px viewport, so ultrawides stay at a readable 1840px. */
+  --wrap:clamp(1240px,74vw,1840px);
 }
 
 /* Tailwind v4 CSS-first @theme — same tokens as utilities (v2-D1) */
@@ -75,7 +80,7 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--gold-dim);outline-o
 
 /* hero — asymmetric grid, proof panel right */
 .hero{padding:clamp(56px,9vw,104px) 0 clamp(48px,7vw,80px);border-bottom:1px solid var(--border)}
-.hero .grid{display:grid;grid-template-columns:1.15fr 0.85fr;gap:56px;align-items:center}
+.hero .grid{display:grid;grid-template-columns:1.15fr 0.85fr;gap:clamp(56px,3.5vw,88px);align-items:center}
 .eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:var(--gold-dim);margin:0 0 18px}
 .eyebrow a{color:var(--gold-dim)}
 h1{font-size:clamp(40px,5.5vw,60px);font-weight:600;letter-spacing:-0.02em;line-height:1.05;margin:0 0 12px}
@@ -124,7 +129,7 @@ h2{font-size:clamp(26px,3.4vw,34px);font-weight:600;letter-spacing:-0.015em;marg
 .flagship-tag{font-family:var(--mono);font-size:11.5px;letter-spacing:0.08em;text-transform:uppercase;color:var(--gold-dim)}
 
 /* deep dive — sticky two-column */
-.dd-grid{display:grid;grid-template-columns:1.05fr 0.95fr;gap:48px;align-items:start}
+.dd-grid{display:grid;grid-template-columns:1.05fr 0.95fr;gap:clamp(48px,3vw,76px);align-items:start}
 .dd-left{position:sticky;top:96px}
 .dd-intro{max-width:70ch;margin:0 0 18px}
 .subhead{font-family:var(--mono);font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:var(--gold);margin:26px 0 12px}
@@ -171,4 +176,22 @@ footer .inner{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap
   .navbar nav a{padding:10px;min-height:44px;display:inline-flex;align-items:center}
   .navbar nav a.active::after{bottom:6px}
   .proofpanel .row{grid-template-columns:1fr;gap:2px}
+}
+
+/* --- wide-display tier (owner, 2026-12-12: maximize screen space, stay
+   clear) — MUST stay after the base rules they override (media queries add
+   no specificity). The fluid --wrap already widens every section
+   continuously from ~1676px viewport; these tiers scale the type so the
+   wider column doesn't read small, and give the three remaining project
+   cards a third column at >=2200px so flagship-span + 3 cards form two
+   full rows with no orphan cell. Both boundaries are continuous: h1 is
+   60px at 1920px under either curve (the tier floor equals the base cap),
+   and the 3-column tier starts where a card is still ~510px wide — the
+   approved 2-column card width at the owner's 2560px display. --- */
+@media (min-width:1921px){
+  h1{font-size:clamp(60px,3vw,78px)}
+  h2{font-size:clamp(34px,1.6vw,42px)}
+}
+@media (min-width:2200px){
+  .cards{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
