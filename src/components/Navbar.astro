@@ -16,7 +16,8 @@ const sectionLinks = [
 </div></div>
 
 <script>
-  // scroll-spy — prototype B verbatim; the only runtime JS on the page (~0.6 KB).
+  // scroll-spy — prototype B + bottom-of-page guard (owner decision b, 2026-12-11);
+  // the only runtime JS on the page (~0.7 KB).
   (function(){
     var links=document.querySelectorAll('.navbar nav a[href^="#"]');
     var map={};
@@ -32,5 +33,16 @@ const sectionLinks = [
       });
     },{rootMargin:'-40% 0px -55% 0px'});
     document.querySelectorAll('main section[id]').forEach(function(s){obs.observe(s);});
+    // Bottom guard (owner decision b, 2026-12-11): at max scroll the last section
+    // can't reach the detection band (measured: #links top lands 6px below it at
+    // 1920x1080 — inherited from prototype B). Force the last section active when
+    // the page rests at the bottom. No visual change.
+    addEventListener('scroll',function(){
+      var d=document.documentElement;
+      if(scrollY>=d.scrollHeight-innerHeight-2){
+        links.forEach(function(a){a.classList.remove('active');});
+        if(map.links)map.links.classList.add('active');
+      }
+    },{passive:true});
   })();
 </script>
