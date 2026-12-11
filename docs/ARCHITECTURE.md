@@ -1,24 +1,29 @@
 # ARCHITECTURE — portfolio site
 
-How the site is wired: page structure, the card data pipeline, the failure model, styling, deploy, and the verification method. Written 2026-12-11 (phase 5); keep it honest — if the wiring changes, change this file.
+How the site is wired: the build pipeline, the card data flow, the failure model, styling, deploy, and the verification method. Written 2026-12-11 (v1, phase 5); **updated 2026-12-12 for v2** (Astro + Tailwind static build). Keep it honest — if the wiring changes, change this file.
 
 ## Principles
 
-1. **Zero dependencies, zero build step.** One `index.html` with inline CSS and vanilla JS. No frameworks, no CDN, no bundler, no `node_modules` to rot. Edit → commit → push → live.
+1. **Static build, zero runtime dependencies.** v2 builds a static site with Astro 7 + Tailwind 4 (`npm run build` → `dist/`). No CDN, no runtime API calls, no tracking, no server. The only runtime JS is a ~700-char inline scroll-spy — progressive enhancement; the page is fully usable without it.
 2. **No runtime API dependencies.** The site never calls GitHub (or anything else) at runtime. All external data is baked at build time into a committed JSON file.
 3. **Grounded facts only.** Every number on the site comes from a repo's own tests or eval runs; every claim about a project is verifiable by clicking through to the repo. Nothing is curated out.
-4. **Verify with bytes, not vibes.** Published files are checked served-vs-local by sha256; layout is checked in a real browser at two viewports.
+4. **Verify with bytes, not vibes.** Published files are checked served-vs-local by sha256; layout is checked in a real browser at two viewports plus a layout-shift (CLS) measurement.
 
-## Page structure
+## Build pipeline (v2)
 
-`index.html` (~11 KB, single file), top to bottom:
+```
+src/pages/index.astro  ──►  Astro 7 (static output)  ──►  dist/index.html
+src/components/*.astro        │                           dist/_astro/*.css
+src/layouts/Layout.astro      │                           dist/fonts/*.woff2
+src/styles/global.css ────────┘                           dist/assets/*   (copied)
+                                                          dist/projects.json (copied)
+                                                          dist/docs/*        (copied)
+```
 
-- **Header/hero** — name (real name public per owner decision), subtitle, handle line (location · remote · GitHub), lede, nav (about / projects / deep dive / links / github).
-- **`#about`** — background, house style, explicit open-to line.
-- **`#projects`** — an empty `<div class="cards" id="cards">` plus a `<p id="card-fallback">`. The inline `<script>` at the bottom fetches `projects.json`, sorts by `order`, and renders one `<article class="card">` per entry (name, tagline, status pill, stack chips, highlights, topics, repo link). If the fetch fails, the fallback paragraph explains where the data lives.
-- **`#triage`** — the flagship deep dive, fully static HTML: intro, eval table (6 metrics), dashboard `<figure>` (screenshot + caption), quickstart `<pre>`, notes. No JS involved.
-- **`#links`** — LinkedIn, résumé PDF, GitHub, contact policy line.
-- **Footer** — the no-frameworks statement.
+- **Layout / components**: `Layout.astro` owns `<head>` (title, description, theme-color, favicon set, og/twitter/canonical meta, font preloads) and the page shell; section components (Navbar, Hero, About, Projects, ProjectCard, DeepDive, Links, Footer) compose in `pages/index.astro`.
+- **Tailwind 4** is wired through `@tailwindcss/vite` (CSS-first config in `global.css`); the gilded design tokens are CSS custom properties — one place to re-theme.
+- **`copyRootAssets` hook** (`astro.config.mjs`, on `astro:build:done`): copies `projects.json`, `assets/`, and `docs/` from the repo root into `dist/` so the legacy URLs are preserved — both the workflow build and the legacy fallback serve the same addresses (URL-preservation decision, PLAN-V2 D.3).
+- **Self-hosted fonts**: Geist + Geist Mono variable latin woff2 live in `public/fonts/`, referenced by `@font-face` with `font-display:swap`. Zero CDN, zero external font requests.
 
 ## Card data pipeline
 
@@ -26,37 +31,37 @@ How the site is wired: page structure, the card data pipeline, the failure model
 GitHub REST API                     cards.overrides.json
 /users/Pownque/repos   ─┐            (hand-written: name, tagline,
 /repos/Pownque/<r>/topics ─┤             status, stack, highlights,
-        │                   ├─►  build_cards.py  ──►  projects.json  ──►  site (fetch + render)
-        └── merge rules ────┘        (stdlib: urllib, json, argparse)
+        │                   ├─►  build_cards.py  ──►  projects.json  ──►  Astro build
+        └── merge rules ────┘        (stdlib)                          (content-collection
+                                                                        loader + zod schema)
 ```
 
-- **Endpoints**: `GET /users/<user>/repos` + per-repo `GET /repos/<user>/<repo>/topics`. Unauthenticated, explicit User-Agent, 10 s timeout. `--user` / `--api-base` / `--overrides` / `--out` override the defaults.
-- **Merge rule**: overrides win for every hand-written field; the API supplies the repo URL, description/tagline fallbacks, and topics. Fields split *auto* vs *override* so metadata never overwrites a considered sentence.
-- **Abort rule**: an override whose repo is missing from the public list aborts the run with a clear message and writes nothing — no stale cards for deleted/private repos.
-- **Ordering**: deterministic — featured first, then override `order`. Byte-stable across runs (idempotent; `--check` proves it: exit 0 identical, 1 different).
-- **Modes**: default (write), `--check` (compare, write nothing), `--list` (repos + card coverage).
-- **Output shape note**: `json.dumps` expands inline arrays, so a generated file can differ from a hand-written one in *formatting only* — phase 3 verified semantic identity field-by-field ("IDENTICAL VALUES"). Output is canonical **LF**: the script writes `newline="\n"` and `.gitattributes` pins `eol=lf` repo-wide — the phase-5 cold-start smoke caught a false CRLF-checkout diff on `autocrlf=true` machines before the pin.
+- **`build_cards.py` is unchanged from v1**: overrides win for every hand-written field; the API supplies repo URLs, description/tagline fallbacks, and topics; a missing repo aborts the run; output is deterministic and idempotent (`--check` proves it: exit 0 identical, 1 different); API unreachable → exit 2, committed file untouched.
+- **v2 consumption**: `src/content.config.ts` defines a typed collection that reads the committed `projects.json` at build time and validates every card against a zod schema (`id`, `name`, `tagline`, `status`, `stack`, `repo`, `highlights`, `topics`, `featured`, `order`). **A malformed card fails the build** — the schema is the grounding gate. Cards render server-side into static HTML; there is no client-side fetch.
 
 ## Failure model
 
 | Failure | Behavior |
 |---|---|
-| GitHub API unreachable / rate-limited | `build_cards.py` exits 2 with a clear message; committed `projects.json` untouched. The site keeps working — the committed file IS the fallback. |
+| GitHub API unreachable / rate-limited | `build_cards.py` exits 2 with a clear message; committed `projects.json` untouched. The build keeps working — the committed file IS the fallback. |
 | Override repo missing from public list | Run aborts before writing; no stale cards. |
-| `projects.json` fetch fails in the browser | Card renderer's catch swaps in the fallback paragraph (data is committed; viewable on GitHub). |
-| JS disabled | Same fallback message; the deep-dive section and everything else static still render. |
+| Malformed card in `projects.json` | `npm run build` fails on the zod schema — caught at build time, never shipped. |
+| JS disabled | Cards still render (baked at build time); only the scroll-spy nav highlight is lost. Everything remains readable. |
+| Browser without `animation-timeline` support | Scroll-reveal animations are skipped; content is visible by default (see Styling). |
 
 ## Styling
 
-- Dark gilded palette via CSS custom properties (`--bg`, `--surface`, `--border`, `--text`, `--muted`, `--gold`, `--gold-dim`) — one place to re-theme.
-- Monospace stack (Cascadia Code → Consolas → SF Mono → Menlo), `overflow-wrap:anywhere` on the body.
-- Cards: `grid-template-columns: repeat(auto-fit, minmax(min(100%,300px),1fr))` — reflows from 1920px to phone width with no media queries for the grid itself.
-- Deep-dive table wrapped in `.tablewrap { overflow-x:auto }` so narrow viewports scroll the table instead of the page; screenshot `max-width:100%`.
-- Section headings carry a gold `// ` prefix (`h2::before`, `.subhead::before`) — the house style.
+- Dark gilded palette via CSS custom properties (`--bg`, `--surface`, `--surface2`, `--border`, `--text`, `--muted`, `--gold`, `--gold-dim`) — one place to re-theme.
+- **Geist** (sans) + **Geist Mono** (mono accents), self-hosted variable woff2, `font-display:swap`.
+- Responsive: the asymmetric hero and 2-column card grid collapse at ≤1100px / ≤1000px; the deep-dive grid collapses at ≤1100px; the nav wraps with ≥44px tap targets at ≤640px. `min-width:0` on grid children prevents overflow.
+- **Motion is guarded (v2-D4)**: scroll-reveals (`.reveal`) and card hover only apply inside `@media (prefers-reduced-motion:no-preference)` AND `@supports (animation-timeline:view())`. Users who prefer reduced motion — or browsers without scroll-driven animations — get fully static, visible content. Content is never hidden behind an animation.
+- Deep-dive table wrapped in `.tablewrap { overflow-x:auto }`; the quickstart `pre` scrolls horizontally rather than breaking the page.
 
 ## Deploy
 
-`git push` to `main` → GitHub Pages (source: branch root) rebuilds in ~40–60 s → live at <https://pownque.github.io>. HTTPS enforced. Secret scanning + push protection enabled on the repo (and all sibling repos). No workflow files, no artifacts — the repo root IS the site.
+`git push` to `main` → the **Deploy to GitHub Pages** workflow (`.github/workflows/deploy.yml`): `actions/checkout@v7` → `withastro/action@v6` (npm ci + build + upload `dist/`) → `actions/deploy-pages@v5`. Pages source = **GitHub Actions**. ~1 min to live. HTTPS enforced; secret scanning + push protection enabled. Concurrency group `pages`, `cancel-in-progress: false`.
+
+**Rollback**: a root `.nojekyll` + flipping the Pages source to `legacy` (REST **PUT** — `PATCH` returns a 404) makes Jekyll copy the repo root as-is, so the untouched v1 `index.html` serves. Flipping `build_type` does not trigger a rebuild — no dark window.
 
 ## Résumé pipeline (cross-project)
 
@@ -65,9 +70,9 @@ The résumé PDF is an artifact of the job-search workspace, copied in:
 
 ## Verification method (what "done" means here)
 
-1. **Bytes**: `sha256sum` served file == local file for every published artifact (index.html, projects.json, assets). Pages lag ~40–60 s — wait, don't re-push.
-2. **Browser matrix**: desktop + 390×844 — card count/names, deep-dive elements present, image `naturalWidth > 0`, `scrollWidth - clientWidth == 0` (no horizontal overflow).
-3. **Clean-clone smoke**: every command documented for strangers is run from a fresh clone in a throwaway directory against scratch state (the quickstart suite: build → browse → engine-check → AI stages → serve → tests).
+1. **Bytes**: `sha256sum` served file == local `dist/` file for index.html and the CSS. Actions lag ~1 min — wait, don't re-push.
+2. **Browser matrix**: live, desktop + 390×844 — card count/names, deep-dive elements present, image `naturalWidth > 0`, `scrollWidth <= innerWidth` (no horizontal overflow), **CLS 0** (PerformanceObserver `layout-shift`), and the scroll-spy activating each section plus the bottom guard.
+3. **Clean-clone smoke**: every command documented for strangers is run from a fresh clone in a throwaway directory (`npm ci` → `npm run build` → `build_cards.py --check`), plus the ticket-triage quickstart suite.
 4. **Anonymous probes**: release assets downloaded with no auth/cookies and sha-compared; link sweeps return 200 (LinkedIn's 999 is its bot wall, not a broken link).
 5. **Idempotence**: two consecutive `build_cards.py` runs are byte-identical; `--check` exits 0.
 
