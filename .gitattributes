@@ -1,0 +1,9 @@
+# Line endings: canonical LF everywhere (repo + working tree).
+# Why: this machine's system gitconfig sets core.autocrlf=true, so fresh clones
+# check out CRLF while build_cards.py writes LF (newline="\n") — producing a
+# false "modified projects.json" diff on every clone (caught by the phase-5
+# cold-start smoke, 2026-12-11). eol=lf pins LF checkouts regardless of local
+# git config; text=auto leaves binaries alone.
+* text=auto eol=lf
+*.png binary
+*.pdf binary
