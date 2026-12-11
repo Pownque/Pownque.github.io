@@ -40,5 +40,20 @@
     "topics": ["stdlib", "web-ui", "subscriptions"],
     "featured": false,
     "order": 3
+  },
+  "Comfy-Sunset": {
+    "name": "Comfy-Sunset",
+    "tagline": "OG Spicetify theme — a warm-sunset color rework of Comfy-Shadow with five schemes, still shipping in the live Comfy overhaul",
+    "status": "public — Spicetify theme, 5 color schemes",
+    "stack": ["Spicetify", "SCSS/CSS", "JavaScript"],
+    "highlights": [
+      "Five schemes — Sunset, Shadow, Neon, Forest, Sakura (previews in the repo)",
+      "Listed contributor to Comfy-Themes/Spicetify (810★) — the live overhaul ships a Sunset scheme (README + color.ini)",
+      "SCSS source compiled to CSS; Spicetify manifest + color.ini install",
+      "Built on credited foundations: Comfy (NYRI4) + Comfy-Shadow (ohitsom)"
+    ],
+    "topics": ["spicetify", "theme", "css", "spotify"],
+    "featured": false,
+    "order": 4
   }
 }
