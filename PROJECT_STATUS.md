@@ -40,6 +40,7 @@ python tests/test_phase1.py               # …one file per phase; 183 tests tot
 - **v1.1 candidates** (researched, parked in RESEARCH.md §A.4/§C.3): baked demo mode (static sample results, engine-free — top candidate), eval-diff UI, KB-gap worklist, draft replies, SLA/aging countdown, analytics. Hosted backend explicitly deferred (cost/fragility).
 - **Comfy-Sunset**: repo README says "no plans to maintain" — card status says "public"; update `cards.overrides.json` if his stance changes.
 - **Optional CMG path**: listed 1.0.1 AMO re-upload would create a public one-click page (needs another review pass) — parked per the 12-07 distribution decision.
+- **Planned (owner-directed, 12-11): v2 visual/presentation overhaul.** Functionality and grounding are settled; the presentation is due a modernization pass — targets: screen utilization/density, framework options (the zero-dependency choice in docs/DECISIONS.md §1 is a revisitable tradeoff, not a constraint), clean navigable presentation. Known gaps: favicon/og:image social preview, sticky nav/motion polish. The content layer (cards via build_cards.py → projects.json, deep-dive facts, résumé chain, verification method) survives any redesign. Direction + observations: private-workspace DECISIONS-INBOX (v2 entry).
 
 ## Pitfalls
 
