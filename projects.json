@@ -37,7 +37,8 @@
     "highlights": [
       "Selectors verified against the live site bundle",
       "Reuses the site's own accept flow — no synthetic events",
-      "Text fallback survives markup renames; debounced re-clicks"
+      "Text fallback survives markup renames; debounced re-clicks",
+      "Signed .xpi distributed via GitHub Releases — anonymous download, published sha256, about:addons install"
     ],
     "topics": [
       "firefox",

@@ -45,6 +45,18 @@
   #card-fallback{color:var(--muted)}
   footer{padding:28px 0 44px;color:var(--muted);font-size:13px}
   .handleline{color:var(--muted);margin:0 0 14px;font-size:14px}
+  .subhead{color:var(--gold);font-size:15px;margin:26px 0 10px;letter-spacing:.5px}
+  .subhead::before{content:"// ";color:var(--gold-dim)}
+  .tablewrap{overflow-x:auto;margin:0 0 10px}
+  .evaltable{border-collapse:collapse;width:100%;font-size:13.5px}
+  .evaltable th,.evaltable td{border:1px solid var(--border);padding:6px 10px;text-align:left}
+  .evaltable th{color:var(--gold);background:var(--surface2);font-weight:normal}
+  .evaltable td strong{color:var(--gold)}
+  .tablenote{color:var(--muted);font-size:13px;margin:0 0 8px}
+  .shot{margin:0 0 8px}
+  .shot img{max-width:100%;height:auto;border:1px solid var(--border);border-radius:8px;display:block}
+  .shot figcaption{color:var(--muted);font-size:12.5px;margin-top:8px}
+  pre.quickstart{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.65;margin:0 0 8px}
 </style>
 </head>
 <body>
@@ -56,6 +68,7 @@
   <nav>
     <a href="#about">about</a>
     <a href="#projects">projects</a>
+    <a href="#triage">deep dive</a>
     <a href="#links">links</a>
     <a href="https://github.com/Pownque">github</a>
   </nav>
@@ -73,6 +86,43 @@
     <div class="cards" id="cards">
       <p id="card-fallback">Loading projects… (the cards render client-side from the committed <code>projects.json</code> — JavaScript required.)</p>
     </div>
+  </section>
+
+  <section id="triage">
+    <h2>flagship deep dive — ticket triage</h2>
+    <p class="about">The numbers behind the first card, straight from the repo's eval runs. Most portfolio AI toys generate; this one <strong>measures</strong>: prompts are versioned, and a 38-case golden set re-runs after every prompt change. One calibration iteration, reported in full — including the failure that motivated it.</p>
+
+    <p class="subhead">eval — one prompt iteration (triage-v1 &rarr; v2)</p>
+    <div class="tablewrap">
+    <table class="evaltable">
+      <thead><tr><th>Metric</th><th>triage-v1 baseline</th><th>triage-v2 (anchored scales)</th></tr></thead>
+      <tbody>
+        <tr><td>Category accuracy</td><td>97.4%</td><td><strong>100%</strong></td></tr>
+        <tr><td>Priority exact</td><td>31.6%</td><td><strong>68.4%</strong></td></tr>
+        <tr><td>Priority within-1</td><td>86.8%</td><td><strong>100%</strong></td></tr>
+        <tr><td>KB hit-rate@3</td><td>96.0%</td><td>96.0%</td></tr>
+        <tr><td>P1 count (expected: 2)</td><td>12 &larr; inflation caught</td><td><strong>2</strong></td></tr>
+        <tr><td>Advice citation coverage</td><td>&mdash;</td><td><strong>96%</strong> (24/25)</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="tablenote">The baseline's failure mode was measured, not guessed: the model inflated urgency even when its own rationale acknowledged a workaround. v2 anchors every scale level with examples and caps. Calibration that didn't improve is reported as-is.</p>
+
+    <p class="subhead">the dashboard</p>
+    <figure class="shot">
+      <img src="assets/ticket-triage-dashboard.png" alt="Ticket Triage dashboard — queue view in the dark gilded theme" loading="lazy">
+      <figcaption>Queue view — dark gilded theme, responsive from 1920px to phone width. Read-only by design: the demo works with the LLM engine down.</figcaption>
+    </figure>
+
+    <p class="subhead">quickstart — Python 3.10+, stdlib only</p>
+    <pre class="quickstart"><code>python triage.py init            # schema + deterministic 71-ticket corpus
+python triage.py generate
+python triage.py kb sync         # 19 KB runbooks into the DB
+python triage.py list --search vpn    # browse — no engine needed
+python triage.py run T-0042           # AI stage — any OpenAI-compatible engine
+python triage.py eval --run           # score vs the 38-case golden set
+python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</code></pre>
+    <p class="tablenote">Everything except the AI stages runs without an LLM engine — results are cached, the dashboard is read-only. 183 stdlib tests (~9 s, no network). The commands above were smoke-tested from a clean clone against a scratch DB. Full quickstart, architecture docs, and the 5-minute interview demo script: <a href="https://github.com/Pownque/ticket-triage">repo README</a>.</p>
   </section>
 
   <section id="links">
