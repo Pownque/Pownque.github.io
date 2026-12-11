@@ -1,0 +1,36 @@
+---
+// Compact sticky bar — prototype B verbatim (owner-picked direction, 2026-12-11).
+const sectionLinks = [
+  { href: '#about', label: 'about' },
+  { href: '#projects', label: 'projects' },
+  { href: '#triage', label: 'deep dive' },
+  { href: '#links', label: 'links' },
+];
+---
+<div class="navbar"><div class="inner">
+  <span class="wordmark">Seth Luksik<span class="accent">_</span></span>
+  <nav aria-label="sections">
+    {sectionLinks.map(l => <a href={l.href}>{l.label}</a>)}
+    <a href="https://github.com/Pownque" target="_blank" rel="noopener">github ↗</a>
+  </nav>
+</div></div>
+
+<script>
+  // scroll-spy — prototype B verbatim; the only runtime JS on the page (~0.6 KB).
+  (function(){
+    var links=document.querySelectorAll('.navbar nav a[href^="#"]');
+    var map={};
+    links.forEach(function(a){map[a.getAttribute('href').slice(1)]=a;});
+    if(!('IntersectionObserver' in window))return;
+    var obs=new IntersectionObserver(function(entries){
+      entries.forEach(function(e){
+        if(e.isIntersecting){
+          links.forEach(function(a){a.classList.remove('active');});
+          var a=map[e.target.id];
+          if(a)a.classList.add('active');
+        }
+      });
+    },{rootMargin:'-40% 0px -55% 0px'});
+    document.querySelectorAll('main section[id]').forEach(function(s){obs.observe(s);});
+  })();
+</script>

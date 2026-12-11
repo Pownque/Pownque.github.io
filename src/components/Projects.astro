@@ -1,0 +1,21 @@
+---
+// Projects section — cards render AT BUILD TIME from the committed
+// projects.json via the typed content collection (v2 acceptance: view-source
+// shows card markup; no JS required). Sort + featured-first mirror v1's
+// client-side renderer exactly (order asc, featured card spans the grid).
+import { getCollection } from 'astro:content';
+import ProjectCard from './ProjectCard.astro';
+
+const projects = (await getCollection('projects'))
+  .sort((a, b) => a.data.order - b.data.order);
+const featured = projects.find(p => p.data.featured);
+const rest = projects.filter(p => p.id !== featured?.id);
+---
+<section id="projects" class="reveal">
+  <p class="kicker">02</p>
+  <h2>projects</h2>
+  <div class="cards">
+    {featured && <ProjectCard card={featured} featured />}
+    {rest.map(p => <ProjectCard card={p} />)}
+  </div>
+</section>

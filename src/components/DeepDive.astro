@@ -1,0 +1,46 @@
+---
+// Flagship deep dive — v1/B content verbatim (content freeze). The dashboard
+// image uses the served URL /assets/... — the same final URL v1's relative
+// path resolves to once deployed (URL-preservation, PLAN-V2 D.3). No
+// loading="lazy" (phase-1 fix: below-fold screenshot must render in captures).
+---
+<section id="triage" class="reveal">
+  <div class="dd-grid">
+    <div class="dd-left">
+      <p class="kicker">03</p>
+      <h2>flagship deep dive — ticket triage</h2>
+      <p class="dd-intro">The numbers behind the first card, straight from the repo's eval runs. Most portfolio AI toys generate; this one <strong>measures</strong>: prompts are versioned, and a 38-case golden set re-runs after every prompt change. One calibration iteration, reported in full — including the failure that motivated it.</p>
+      <p class="subhead">eval — one prompt iteration (triage-v1 &rarr; v2)</p>
+      <div class="tablewrap">
+      <table class="evaltable">
+        <thead><tr><th>Metric</th><th>triage-v1 baseline</th><th>triage-v2 (anchored scales)</th></tr></thead>
+        <tbody>
+          <tr><td>Category accuracy</td><td>97.4%</td><td><strong>100%</strong></td></tr>
+          <tr><td>Priority exact</td><td>31.6%</td><td><strong>68.4%</strong></td></tr>
+          <tr><td>Priority within-1</td><td>86.8%</td><td><strong>100%</strong></td></tr>
+          <tr><td>KB hit-rate@3</td><td>96.0%</td><td>96.0%</td></tr>
+          <tr><td>P1 count (expected: 2)</td><td>12 &larr; inflation caught</td><td><strong>2</strong></td></tr>
+          <tr><td>Advice citation coverage</td><td>&mdash;</td><td><strong>96%</strong> (24/25)</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="tablenote">The baseline's failure mode was measured, not guessed: the model inflated urgency even when its own rationale acknowledged a workaround. v2 anchors every scale level with examples and caps. Calibration that didn't improve is reported as-is.</p>
+    </div>
+    <div class="dd-right">
+      <p class="subhead">the dashboard</p>
+      <figure class="shot">
+        <img src="/assets/ticket-triage-dashboard.png" alt="Ticket Triage dashboard — queue view in the dark gilded theme">
+        <figcaption>Queue view — dark gilded theme, responsive from 1920px to phone width. Read-only by design: the demo works with the LLM engine down.</figcaption>
+      </figure>
+      <p class="subhead">quickstart — Python 3.10+, stdlib only</p>
+      <pre class="quickstart"><code>python triage.py init            # schema + deterministic 71-ticket corpus
+python triage.py generate
+python triage.py kb sync         # 19 KB runbooks into the DB
+python triage.py list --search vpn    # browse — no engine needed
+python triage.py run T-0042           # AI stage — any OpenAI-compatible engine
+python triage.py eval --run           # score vs the 38-case golden set
+python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</code></pre>
+      <p class="tablenote">Everything except the AI stages runs without an LLM engine — results are cached, the dashboard is read-only. 183 stdlib tests (~9 s, no network). The commands above were smoke-tested from a clean clone against a scratch DB. Full quickstart, architecture docs, and the 5-minute interview demo script: <a href="https://github.com/Pownque/ticket-triage">repo README</a>.</p>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,60 @@
+---
+// Card data shape — mirrors the projects.json contract (build_cards.py output,
+// unchanged). Validated at build time by the collection schema in
+// src/content.config.ts; a malformed card fails the build (grounding gate).
+export type CardData = {
+  id: string;
+  name: string;
+  tagline: string;
+  status: string;
+  stack: string[];
+  repo: string;
+  highlights: string[];
+  topics: string[];
+  featured: boolean;
+  order: number;
+};
+
+export type CardEntry = { id: string; data: CardData };
+
+interface Props {
+  card: CardEntry;
+  featured?: boolean;
+}
+
+const { card, featured = false } = Astro.props;
+const p = card.data;
+---
+{featured ? (
+  <article class="card featured">
+    <div class="fgrid">
+      <div class="fleft">
+        <span class="flagship-tag">flagship</span>
+        <h3>{p.name}</h3>
+        <p class="tagline">{p.tagline}</p>
+        <span class="status">{p.status}</span>
+        <ul class="chips">{p.stack.map(x => <li>{x}</li>)}</ul>
+        <p class="topics">{p.topics.join(' · ')}</p>
+      </div>
+      <div class="fright">
+        <ul class="highlights">
+          {p.highlights.map(x => <li>{x}</li>)}
+        </ul>
+        <a class="repo" href="#triage">read the eval below ↓</a>
+        <a class="repo" href={p.repo} target="_blank" rel="noopener">repository ↗</a>
+      </div>
+    </div>
+  </article>
+) : (
+  <article class="card">
+    <h3>{p.name}</h3>
+    <p class="tagline">{p.tagline}</p>
+    <span class="status">{p.status}</span>
+    <ul class="chips">{p.stack.map(x => <li>{x}</li>)}</ul>
+    <ul class="highlights">
+      {p.highlights.map(x => <li>{x}</li>)}
+    </ul>
+    <p class="topics">{p.topics.join(' · ')}</p>
+    <a class="repo" href={p.repo} target="_blank" rel="noopener">repository ↗</a>
+  </article>
+)}
