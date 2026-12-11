@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pownque — projects &amp; process</title>
+<meta name="description" content="Portfolio: AI-assisted development, local-first zero-dependency tools, and phase-gated process. IT background — Pittsburgh / remote.">
+<style>
+  :root{
+    --bg:#1a1a1d; --surface:#232326; --surface2:#2b2b2f; --border:#3a3a3f;
+    --text:#e8e6e1; --muted:#9a978f; --gold:#d4af37; --gold-dim:#a8892c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:"Cascadia Code",Consolas,"SF Mono",Menlo,monospace;
+    font-size:15px; line-height:1.55; overflow-wrap:anywhere;
+  }
+  a{color:var(--gold);text-decoration:none}
+  a:hover{color:var(--text);text-decoration:underline}
+  .wrap{max-width:980px;margin:0 auto;padding:0 20px}
+  header{padding:clamp(40px,8vw,72px) 0 clamp(28px,5vw,44px);border-bottom:1px solid var(--border)}
+  h1{font-size:clamp(28px,6vw,44px);margin:0 0 6px;letter-spacing:.5px}
+  h1 .accent{color:var(--gold)}
+  .subtitle{color:var(--gold);font-size:clamp(14px,2.5vw,17px);margin:0 0 14px}
+  .lede{max-width:60ch;margin:0}
+  nav{margin-top:22px;display:flex;gap:18px;flex-wrap:wrap}
+  section{padding:clamp(28px,5vw,44px) 0;border-bottom:1px solid var(--border)}
+  h2{font-size:clamp(18px,3.5vw,22px);color:var(--gold);margin:0 0 16px;letter-spacing:.5px}
+  h2::before{content:"// ";color:var(--gold-dim)}
+  .about{max-width:70ch}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:18px;display:flex;flex-direction:column;gap:10px}
+  .card h3{margin:0;font-size:17px}
+  .tagline{color:var(--muted);margin:0}
+  .status{display:inline-block;background:var(--surface2);border:1px solid var(--gold-dim);color:var(--gold);border-radius:999px;padding:2px 10px;font-size:12px;align-self:flex-start}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+  .chips li{background:var(--surface2);border:1px solid var(--border);color:var(--muted);border-radius:4px;padding:1px 8px;font-size:12px}
+  .highlights{margin:0;padding-left:18px}
+  .highlights li{margin:2px 0}
+  .card a.repo{margin-top:auto;font-size:13px}
+  .topics{color:var(--muted);font-size:12px;margin:0}
+  .links ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+  #card-fallback{color:var(--muted)}
+  footer{padding:28px 0 44px;color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Pownque<span class="accent">_</span></h1>
+  <p class="subtitle">IT support &rarr; AI-assisted development</p>
+  <p class="lede">I build local-first tools with eval harnesses, phase-gated plans, and zero-dependency UIs — and I keep the decision log as part of the artifact.</p>
+  <nav>
+    <a href="#about">about</a>
+    <a href="#projects">projects</a>
+    <a href="#links">links</a>
+    <a href="https://github.com/Pownque">github</a>
+  </nav>
+</div></header>
+
+<main class="wrap">
+  <section id="about">
+    <h2>about</h2>
+    <p class="about">IT-sector background (Pittsburgh / remote), moving into AI-assisted development full time. My projects share a house style: stdlib-only or vanilla-JS code with nothing to rot, golden-set evals that produce real numbers, and phase-gated plans where every decision is logged. The figures on the project cards come from the repos' own tests and eval runs.</p>
+  </section>
+
+  <section id="projects">
+    <h2>projects</h2>
+    <div class="cards" id="cards">
+      <p id="card-fallback">Loading projects… (the cards render client-side from the committed <code>projects.json</code> — JavaScript required.)</p>
+    </div>
+  </section>
+
+  <section id="links">
+    <h2>links</h2>
+    <div class="links"><ul>
+      <li><a href="https://github.com/Pownque">GitHub profile</a> — repos, evals, and process docs</li>
+      <li>Contact: open an issue on any project repo.</li>
+    </ul></div>
+  </section>
+</main>
+
+<footer><div class="wrap">
+  Hand-rolled static site — no frameworks, no build step, no CDN. Edit HTML &rarr; push &rarr; live.
+</div></footer>
+
+<script>
+(function(){
+  fetch('projects.json').then(function(r){
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    return r.json();
+  }).then(function(projects){
+    var grid=document.getElementById('cards');
+    grid.textContent='';
+    projects.sort(function(a,b){return (a.order||99)-(b.order||99);});
+    projects.forEach(function(p){
+      var card=document.createElement('article'); card.className='card';
+      var h=document.createElement('h3'); h.textContent=p.name; card.appendChild(h);
+      if(p.tagline){var t=document.createElement('p');t.className='tagline';t.textContent=p.tagline;card.appendChild(t);}
+      if(p.status){var s=document.createElement('span');s.className='status';s.textContent=p.status;card.appendChild(s);}
+      if(p.stack&&p.stack.length){
+        var ul=document.createElement('ul');ul.className='chips';
+        p.stack.forEach(function(x){var li=document.createElement('li');li.textContent=x;ul.appendChild(li);});
+        card.appendChild(ul);
+      }
+      if(p.highlights&&p.highlights.length){
+        var hl=document.createElement('ul');hl.className='highlights';
+        p.highlights.forEach(function(x){var li=document.createElement('li');li.textContent=x;hl.appendChild(li);});
+        card.appendChild(hl);
+      }
+      if(p.topics&&p.topics.length){
+        var tp=document.createElement('p');tp.className='topics';tp.textContent=p.topics.join(' \u00b7 ');card.appendChild(tp);
+      }
+      if(p.repo){
+        var a=document.createElement('a');a.className='repo';a.href=p.repo;a.target='_blank';a.rel='noopener';a.textContent='repository \u2197';card.appendChild(a);
+      }
+      grid.appendChild(card);
+    });
+  }).catch(function(err){
+    var f=document.getElementById('card-fallback');
+    if(f) f.textContent='Could not load projects.json ('+err.message+'). The data is committed in this repo — view it on GitHub.';
+  });
+})();
+</script>
+</body>
+</html>

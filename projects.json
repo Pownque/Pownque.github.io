@@ -1,0 +1,50 @@
+[
+  {
+    "id": "ticket-triage",
+    "name": "Ticket Triage Assistant",
+    "tagline": "AI-assisted IT ticket triage with a golden-set eval harness",
+    "status": "v1 complete — alpha-0.0.3",
+    "stack": ["Python 3 stdlib", "SQLite", "local LLM (OpenAI-compatible)"],
+    "repo": "https://github.com/Pownque/ticket-triage",
+    "highlights": [
+      "183 tests, ~9 s, no network",
+      "priority-exact 31.6% → 68.4% via one prompt iteration",
+      "zero-dependency gilded dashboard"
+    ],
+    "topics": ["helpdesk", "llm", "eval"],
+    "featured": true,
+    "order": 1
+  },
+  {
+    "id": "cmg-auto-accept",
+    "name": "CMG Arena Auto-Accept",
+    "tagline": "Firefox extension that auto-accepts the match-ready popup — never lose a match to the 30-second timer",
+    "status": "shipped — AMO-signed .xpi, Firefox 140+",
+    "stack": ["Vanilla JS", "MV3 WebExtension", "MutationObserver"],
+    "repo": "https://github.com/Pownque/cmg-auto-accept",
+    "highlights": [
+      "Selectors verified against the live site bundle",
+      "Reuses the site's own accept flow — no synthetic events",
+      "Text fallback survives markup renames; debounced re-clicks"
+    ],
+    "topics": ["firefox", "webextension", "automation"],
+    "featured": false,
+    "order": 2
+  },
+  {
+    "id": "subscription-manager",
+    "name": "Subscription Manager",
+    "tagline": "Zero-dependency subscription tracker with a stdlib web UI",
+    "status": "live — tab-tied server lifecycle",
+    "stack": ["Python 3 stdlib", "SQLite", "vanilla JS"],
+    "repo": "https://github.com/Pownque/subscription-manager",
+    "highlights": [
+      "No pip installs — http.server + sqlite3 only",
+      "Server stops ~7 s after the last browser tab closes",
+      "Heartbeat, goodbye beacon, and crash backstop verified in-browser"
+    ],
+    "topics": ["stdlib", "web-ui", "subscriptions"],
+    "featured": false,
+    "order": 3
+  }
+]
