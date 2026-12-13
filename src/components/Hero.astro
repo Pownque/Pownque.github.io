@@ -30,6 +30,62 @@
   </aside>
 </div></div></header>
 
+<script>
+  // M4 count-up (PLAN-V3 §M4 — owner greenlit 2026-12-13, decision 3 alt:
+  // BUILD). The DOM holds the GROUNDED finals — animate presentation, never
+  // existence: counted values are swapped in only while the panel is on
+  // screen, the final frame restores the EXACT string, and the run happens
+  // ONCE per load (the frequency rule — nav jumps never re-trigger).
+  // Reduced-motion users get the static finals (script never runs). CLS-safe:
+  // final width measured + locked via min-width before the first swap;
+  // tabular-nums while counting. Ranges ("31.6% → 68.4%") count their payoff
+  // endpoint, prefix stays put; non-numeric values ("AMO-signed") untouched.
+  (function(){
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    if(!('IntersectionObserver' in window))return;
+    var panel=document.querySelector('.proofpanel');
+    if(!panel)return;
+    function spec(v){
+      var t=v.textContent;
+      if(!/\d/.test(t))return null;
+      var m=/(\d[\d,]*(?:\.\d+)?)([^\d]*)$/.exec(t); // suffix keeps separators (" tests") so the final frame restores the EXACT string
+      if(!m)return null;
+      return {head:t.slice(0,m.index),final:parseFloat(m[1].replace(/,/g,'')),dec:(m[1].split('.')[1]||'').length,suffix:m[2]};
+    }
+    var specs=[].slice.call(panel.querySelectorAll('.val')).map(function(v){
+      var s=spec(v);return s?{v:v,s:s}:null;
+    }).filter(Boolean);
+    if(!specs.length)return;
+    var running=false;
+    function count(p){
+      var v=p.v,s=p.s;
+      v.style.minWidth=v.getBoundingClientRect().width+'px'; // lock final width (CLS 0)
+      v.classList.add('counting');
+      var t0=null,DUR=800;
+      function frame(ts){
+        if(t0===null)t0=ts;
+        var prog=Math.min((ts-t0)/DUR,1);
+        var e=1-Math.pow(1-prog,3); // ease-out cubic — the site's motion language
+        v.textContent=s.head+(s.final*e).toFixed(s.dec)+s.suffix;
+        if(prog<1){requestAnimationFrame(frame);return;}
+        v.textContent=s.head+s.final.toFixed(s.dec)+s.suffix; // exact grounded final
+        v.style.minWidth='';
+        v.classList.remove('counting');
+      }
+      requestAnimationFrame(frame);
+    }
+    var obs=new IntersectionObserver(function(entries,ob){
+      entries.forEach(function(e){
+        if(e.isIntersecting&&!running){
+          running=true;ob.disconnect();
+          setTimeout(function(){specs.forEach(count);},600); // let the M2a hero entrance settle
+        }
+      });
+    },{threshold:0.4});
+    obs.observe(panel);
+  })();
+</script>
+
 <style>
   /* Scoped additions for the restructured proof panel — NEW classes only, so
      the existing .proofpanel/.val/.lab rules stay in global.css (a file
@@ -38,4 +94,5 @@
   .proofpanel .group{padding:11px 20px 3px;font-family:var(--mono);font-size:10.5px;letter-spacing:0.09em;text-transform:uppercase;color:var(--gold-dim)}
   .proofpanel .lab .plain{display:block;font-size:13.5px;line-height:1.45;color:var(--text)}
   .proofpanel .lab .fine{display:block;margin-top:3px;font-family:var(--mono);font-size:11px;line-height:1.45;color:var(--muted)}
+  .proofpanel .val.counting{font-variant-numeric:tabular-nums} /* M4: stable digit widths while counting */
 </style>

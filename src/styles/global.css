@@ -214,6 +214,11 @@
      available width (max-width never forces overflow). The cap is reached
      at ~2487px viewport, so ultrawides stay at a readable 1840px. */
   --wrap:clamp(1240px,74vw,1840px);
+  /* M1 motion token (PLAN-V3, owner greenlit 2026-12-13): custom ease-out
+     for micro-interactions — RESEARCH-V3 §B (Kowalski): built-in curves are
+     "usually not strong enough" at UI speeds. Fast out, soft land; used on
+     every site transition + the M2 arrivals. */
+  --ease-out:cubic-bezier(0.22,1,0.36,1);
 }
 
 /* Tailwind v4 CSS-first @theme — same tokens as utilities (v2-D1) */
@@ -305,6 +310,16 @@ body{
 a{color:var(--gold-dim);text-decoration:none}
 a:hover{color:var(--text-bright);text-decoration:underline;text-underline-offset:3px}
 a:focus-visible,button:focus-visible{outline:2px solid var(--gold-dim);outline-offset:3px;border-radius:2px}
+/* M1 animated link underline (PLAN-V3): the instant hover underline becomes
+   a transitioned 1px gradient line (composite-friendly; per-line on wrapped
+   links). Inverted scoping: every `a` gets it, navbar/btn/skip opt out (they
+   carry their own hover languages). Reduced motion keeps the base instant
+   text-decoration underline. */
+@media (prefers-reduced-motion: no-preference){
+  a{background-image:linear-gradient(currentColor,currentColor);background-repeat:no-repeat;background-size:0% 1px;background-position:0 100%;transition:background-size .2s var(--ease-out),color .15s var(--ease-out)}
+  a:hover{background-size:100% 1px;text-decoration:none}
+  .navbar nav a,.btn,.skip{background-image:none}
+}
 /* ::selection (added #12 — accent-family completion; the role system lists
    selection but the code never had one). Ink = --bg (4.8:1 on sky since
    13d's #080808 shift; was 5.0:1 as page black). */
@@ -319,7 +334,7 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--gold-dim);outline-o
 .wordmark{font-weight:600;font-size:16.5px;color:var(--text-bright);letter-spacing:-0.01em;white-space:nowrap}
 .wordmark .accent{color:var(--gold-dim)}
 .navbar nav{margin-left:auto;display:flex;gap:2px;flex-wrap:wrap}
-.navbar nav a{position:relative;font-family:var(--mono);font-size:12.5px;letter-spacing:0.04em;color:var(--muted);padding:10px 12px;transition:color .15s ease}
+.navbar nav a{position:relative;font-family:var(--mono);font-size:12.5px;letter-spacing:0.04em;color:var(--muted);padding:10px 12px;transition:color .15s var(--ease-out)}
 .navbar nav a:hover{color:var(--text-bright);text-decoration:none}
 .navbar nav a.active{color:var(--gold-dim)}
 .navbar nav a.active::after{content:"";position:absolute;left:12px;right:12px;bottom:4px;height:2px;background:var(--gold-dim);border-radius:1px}
@@ -340,7 +355,7 @@ h1 .accent{color:var(--gold-dim)}
    Primary = raw sky fill + page-black ink (5.0:1; white ink fails at
    4.2 — flagged alternative). Ghost = outline. Grounded targets only. */
 .cta-row{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
-.btn{display:inline-flex;align-items:center;font-family:var(--mono);font-size:13.5px;letter-spacing:.02em;padding:11px 20px;border-radius:9px;border:1px solid transparent;text-decoration:none;transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease,color .16s ease}
+.btn{display:inline-flex;align-items:center;font-family:var(--mono);font-size:13.5px;letter-spacing:.02em;padding:11px 20px;border-radius:9px;border:1px solid transparent;text-decoration:none;transition:transform .16s var(--ease-out),box-shadow .16s var(--ease-out),border-color .16s var(--ease-out),color .16s var(--ease-out)}
 .btn:hover{text-decoration:none}
 .btn-primary{background:var(--gold);color:var(--bg);font-weight:600}
 .btn-primary:hover{color:var(--bg)}
@@ -348,6 +363,7 @@ h1 .accent{color:var(--gold-dim)}
 .btn-ghost:hover{border-color:var(--gold-dim);color:var(--gold-dim)}
 @media (prefers-reduced-motion: no-preference){
   .btn:hover{transform:translateY(-1px)}
+  .btn:active{transform:scale(0.97)} /* M1 press feedback (Kowalski: :active scale 0.97); after :hover so it wins while pressed */
   .btn-primary:hover{box-shadow:0 6px 22px -6px rgba(26,123,231,.45)}
 }
 
@@ -375,7 +391,7 @@ h1,h2,h3{color:var(--text-bright)}
    border = --highlight, dual shadow (dark short + longer soft); hover
    reveals the full gradient alongside the existing lift + glow. */
 .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.card{background:linear-gradient(180deg,color-mix(in srgb,var(--surface2) 30%,var(--surface)) 0%,var(--surface) 55%);border:1px solid var(--border);border-top-color:var(--highlight);border-radius:12px;padding:24px;display:flex;flex-direction:column;gap:10px;box-shadow:0 1px 2px rgb(0 0 0/.45),0 6px 18px -6px rgb(0 0 0/.4);transition:border-color .16s ease,transform .16s ease,box-shadow .16s ease}
+.card{background:linear-gradient(180deg,color-mix(in srgb,var(--surface2) 30%,var(--surface)) 0%,var(--surface) 55%);border:1px solid var(--border);border-top-color:var(--highlight);border-radius:12px;padding:24px;display:flex;flex-direction:column;gap:10px;box-shadow:0 1px 2px rgb(0 0 0/.45),0 6px 18px -6px rgb(0 0 0/.4);transition:border-color .16s var(--ease-out),transform .16s var(--ease-out),box-shadow .16s var(--ease-out)}
 @media (prefers-reduced-motion: no-preference){ .card:hover{border-color:var(--gold-dim);transform:translateY(-2px);box-shadow:0 2px 4px rgb(0 0 0/.5),0 10px 26px -8px rgb(0 0 0/.45);background:linear-gradient(180deg,var(--surface2) 0%,var(--surface) 55%)} }
 .card h3{margin:0;font-size:18px;font-weight:600;letter-spacing:-0.01em}
 .tagline{color:var(--muted);margin:0;font-size:14.5px}
@@ -386,7 +402,13 @@ h1,h2,h3{color:var(--text-bright)}
 .status.warn{color:var(--warn);border-color:var(--warn-dim)}
 .status.err{color:var(--err);border-color:var(--err-dim)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
-.chips li{background:var(--surface2);border:1px solid var(--border);color:var(--muted);border-radius:5px;padding:2px 8px;font-family:var(--mono);font-size:11.5px}
+.chips li{background:var(--surface2);border:1px solid var(--border);color:var(--muted);border-radius:5px;padding:2px 8px;font-family:var(--mono);font-size:11.5px;transition:border-color .16s var(--ease-out)}
+/* M1 chip micro-state (PLAN-V3): card hover lifts chip borders one step
+   (--highlight = the top-lit border family) — color-only, guarded like the
+   card hover language it echoes. */
+@media (prefers-reduced-motion: no-preference){
+  .card:hover .chips li{border-color:var(--highlight)}
+}
 /* preflight-alignment fix (phase-2): explicit longhand — the tailwind/lightningcss
    pipeline normalizes the list-style shorthand; longhand survives verbatim. Same
    rendering as prototype B (disc bullets), the one intended deviation from it. */
@@ -435,9 +457,50 @@ footer .inner{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap
        the compiled `animation:linear both rise view()` was dropped by
        every browser, so the reveal animation never ran on the live site
        (CLS-0 masked it — no animation, no shift, elements just appeared).
-       Longhands fix the class at the source. */
-    .reveal{animation-name:rise;animation-timing-function:linear;animation-fill-mode:both;animation-timeline:view();animation-range:entry 5% entry 35%}
+       Longhands fix the class at the source. Firefox addendum (12-13):
+       scroll-timeline rules ALSO need non-zero animation-duration - Firefox
+       ignores 0s-duration scroll animations entirely (MDN); 1ms is the
+       convention value and is ignored by Chromium/WebKit. */
+    .reveal{animation-name:rise;animation-duration:1ms;animation-timing-function:linear;animation-fill-mode:both;animation-timeline:view();animation-range:entry 5% entry 35%}
     @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+    /* M2b card arrival (PLAN-V3): each .card rides its OWN view() timeline
+       — position-driven, no timers (fast scroll = everything visible,
+       nothing gated). fill-mode:backwards is deliberate: `both` would hold
+       transform:none forever and kill the .card:hover lift (filled animation
+       values outrank hover rules). Range shift on odd non-featured cards =
+       left-then-right cascade within each row; the flagship (alone in its
+       row) rides the base range. Longhands per the bug note above. */
+    .card{animation-name:rise;animation-duration:1ms;animation-timing-function:linear;animation-fill-mode:backwards;animation-timeline:view();animation-range:entry 5% entry 35%}
+    .card:nth-child(odd):not(.featured){animation-range:entry 11% entry 41%}
+  }
+}
+
+/* M2a hero load-in stagger (PLAN-V3 §M2): the hook chapter's missing motion
+   peak (RESEARCH-V3 §C.1) — eyebrow → h1 → subtitle → lede → CTAs → proof
+   panel, ~55ms steps, 300ms each, total 575ms < 600ms. Opacity+translateY
+   only (CLS-safe); fill both = no flash before each delay elapses.
+   Owner greenlit 2026-12-13 (decision 2). */
+@media (prefers-reduced-motion: no-preference){
+  .hero .eyebrow,.hero h1,.hero .subtitle,.hero .lede,.hero .cta-row,.hero .proofpanel{
+    animation-name:hero-rise;animation-duration:300ms;animation-timing-function:var(--ease-out);animation-fill-mode:both;
+  }
+  .hero h1{animation-delay:55ms}
+  .hero .subtitle{animation-delay:110ms}
+  .hero .lede{animation-delay:165ms}
+  .hero .cta-row{animation-delay:220ms}
+  .hero .proofpanel{animation-delay:275ms}
+  @keyframes hero-rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+}
+
+/* M3 scroll progress (PLAN-V3 §M3): 2px support-color line at the navbar's
+   bottom edge — animation-timeline:scroll(root), zero JS, @supports-guarded
+   (unsupported browsers simply show no line — free fallback). Longhands per
+   the lightningcss bug note. Reduced motion: no line at all (the line IS the
+   motion). Owner greenlit 2026-12-13 (decision 6). */
+@media (prefers-reduced-motion: no-preference){
+  @supports (animation-timeline: scroll()){
+    .navbar::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--gold-dim);transform-origin:0 50%;animation-name:progress-line;animation-duration:1ms;animation-timing-function:linear;animation-fill-mode:both;animation-timeline:scroll(root)}
+    @keyframes progress-line{from{transform:scaleX(0)}to{transform:scaleX(1)}}
   }
 }
 
