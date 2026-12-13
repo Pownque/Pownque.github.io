@@ -1,0 +1,61 @@
+---
+// Descent — page finale: atmosphere tied to DOCUMENT position.
+// Owner, 2026-12-12: "glow effect that appears as you scroll down the page,
+// brightest at the bottom, darkest at the top … like a night sky or an
+// atmosphere — at the top pitch black … as you scroll down like going through
+// the atmosphere it has a blueing glow … at the bottom a high res portion of
+// the earth." The old glow was FIXED to the viewport ("statically at the
+// bottom no matter where I am") and its ridgeline rim strokes read as stray
+// wavy lines — retired from global.css entirely. This one is document-tied:
+// pure scroll flow, zero JS, no scroll-timeline dependency (works in every
+// browser, including his FF 162 + Chromium).
+// Earth: NASA iss061e123468 — "first rays of an orbital sunrise illuminate
+// the Earth's limb and highlight the thin blue atmosphere" (public domain,
+// credit line on-page). Screened by row-band profile, not vibes: pitch-black
+// space rows 0-20% (RGB ~1,1,1), blue-glow excess +11.7/255 rows 30-40%,
+// bright limb mid-frame; the warm bottom edge falls outside the cover crop.
+// Delivered WebP 3840x2560 q88 (409 KB, PSNR 42.6 dB vs the 5568px source).
+---
+<div class="descent">
+  <div class="atmo" aria-hidden="true"></div>
+  <p class="credit">Earth's limb at orbital sunrise &middot; NASA iss061e123468 &middot; public domain</p>
+  <img class="earth" src="/assets/earth-limb.webp" alt="" width="3840" height="2560" loading="lazy" decoding="async">
+</div>
+
+<style>
+  /* 130vh corridor = the descent: atmosphere you pass through, Earth at the
+     end. Overflow clipped so the glow never causes scrollbars. */
+  .descent{
+    position:relative;
+    height:130vh;
+    overflow:clip;
+  }
+  /* Atmosphere body: transparent at the corridor top (the page above it is
+     pitch black), blueing downward — brightest at the horizon where Earth
+     sits. Alphas gate-checked: the only text zone (the credit line, ~60% up
+     the corridor) keeps muted at >= 5.5:1 (see DECISIONS-INBOX). */
+  .atmo{
+    position:absolute;inset:0;pointer-events:none;
+    background:
+      radial-gradient(150% 62% at 50% 100%, rgba(26,123,231,.17) 0%, rgba(26,123,231,.06) 45%, rgba(26,123,231,0) 78%),
+      linear-gradient(to bottom, rgba(26,123,231,0) 0%, rgba(26,123,231,.012) 30%, rgba(26,123,231,.035) 50%, rgba(36,132,242,.06) 68%, rgba(26,123,231,.10) 100%);
+  }
+  .earth{
+    position:absolute;bottom:0;left:0;right:0;
+    width:100%;height:52vh;min-height:340px;
+    object-fit:cover;object-position:50% 42%;
+    /* the top edge melts into the atmosphere glow (mask, not a border) */
+    -webkit-mask-image:linear-gradient(to bottom, transparent 0%, rgba(0,0,0,.5) 13%, #000 32%);
+    mask-image:linear-gradient(to bottom, transparent 0%, rgba(0,0,0,.5) 13%, #000 32%);
+  }
+  .credit{
+    position:absolute;right:clamp(16px,4vw,48px);bottom:calc(52vh + 14px);
+    margin:0;font-family:var(--mono);font-size:11px;letter-spacing:.03em;
+    color:var(--muted);opacity:.9;
+  }
+  @media (max-width:640px){
+    .descent{height:110vh}
+    .earth{height:44vh;min-height:280px}
+    .credit{bottom:calc(44vh + 12px);left:16px;right:16px;text-align:center}
+  }
+</style>

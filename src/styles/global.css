@@ -25,9 +25,101 @@
   font-display: swap;
 }
 
+/* TRIAL PALETTE #12 (owner, 2026-12-11 voice 23:15-23:24): EARTH SKY —
+   owner: "primary color should be that bold Earth sky blue ... for our
+   buttons and our accent" · "background should be the black that goes to
+   a gradient as you scroll down. But not a linear gradient. Kind of like
+   a glow effect coming from the bottom" · "keep green out of our core
+   design language ... incorporate some nice graphics kind of like how he
+   did to bring that color in" (the reference site's grass graphics). The
+   "guidelines" = his color-theory principles (60-30-10, HSB +/-5
+   supporting band, B-ladder, deepen-don't-abandon) — principles, not hard
+   rules. Supersedes #11 NATURE DARK (grass accent out; #11 src backed up
+   at hermes/cache/scratch/trial11-nature-src-backup; git checkout src/
+   = the committed gilded theme).
+   SOURCE — his three reference screenshots (phone captures 1206x2622,
+   sent via Discord 12-11 19:38, Pillow-decoded; vision tooling still
+   down): the reference site's language is pure black #000000 bg +
+   off-white #f0f0f0 text + bold accent blocks. SAMPLED EXACT from the
+   images: bg #000000 · text #f0f0f0 · muted #9e9f9d stone · gold
+   #1a7be7 BOLD SKY HSB(212,89,91) — a solid 90x100 accent block (img A),
+   the "bold Earth sky blue". The vivid green block beside it (#56ad00)
+   is DECODED BUT EXCLUDED from the core language per the owner.
+   DERIVED (flagged, gate-verified; cool slate-stone family, zero green):
+   surface #0c0e12 · surface2 #151a22 (chip lift) · border #39414f
+   (decorative 2.0/1.9/1.7) · gold-dim #2484f2 = HSB(212,85,95) vs brand
+   HSB(212,89,91): dH 0.4 / dS 3.6 / dB 4.3 — INSIDE the +/-5 band (on a
+   dark theme the gate-readable supporting tone is the LIGHTER one;
+   gate-driven, band-compliant) · highlight #4b5567 = border oklch
+   L+0.075/C+0.005 (card top edge "light from above", #11 formula).
+   KEPT from #11 (owner-approved earthy semantics; re-gated vs the new
+   ladder, all pass): warn #c7a340 8.7/8.0/7.3 · warn-dim #8f752e ·
+   err #d68860 7.6/6.9/6.3 · err-dim #a86b4c. ok = the accent family
+   (no token, zero drift).
+   CONTRAST (gate >=4.5 vs bg / surface / surface2): text 18.4/17.0/15.3 ·
+   muted 7.9/7.3/6.6 · gold 5.0/4.6/4.2 — raw sky FAILS on surface2, so
+   the three chip-level accent-TEXT roles (.status, .evaltable th, .skip)
+   carry gold-dim (5.7/5.2/4.7) instead; every other gold role lands on
+   bg/surface only (deepen-don't-abandon, dark-theme direction = lighten).
+   ROLE SPLIT (owner, 2026-12-12: "a little bit too much of our primary
+   bright blue ... our bright blue should be our call to action color, one
+   that really drags the eye to either click something ... sub blues that
+   are more of a secondary supporting color" — per his principles 60-30-10,
+   HSB +/-5, B-ladder, deepen-don't-abandon): --gold (bright sky) = CTA
+   FAMILY ONLY — .btn-primary fill + hover glow, ::selection, and the
+   Descent atmosphere graphics (the 60% atmosphere). --gold-dim (#2484f2, the
+   band-compliant supporting tone) carries EVERY other accent role: links,
+   wordmark accent, nav active + underline, h1 accent, subtitle, eyebrow,
+   kicker, subhead, proof dot/val, table strong, status pill, evaltable th,
+   flagship-tag, skip, focus rings, hover borders. Gate check for the
+   reassignment: every moved role lands on bg (5.7) or surface (5.2); the
+   glow-stacked worst pixel scales 5.03->4.55 as 5.7->5.12 (still >=4.5).
+   A DARKER sub-blue is physically impossible for text roles on a dark
+   theme inside the +/-5 S band (B-ladder down fails 4.5 on near-black) —
+   the supporting tone reads "sub" by ROLE ECONOMY (bright = rare, CTA-only)
+   + slightly lower saturation, not by darkness.
+   RULES CHECKED: 60-30-10 (black+glow 60 / slate-stone structure 30 /
+   sky 10 incl. the descent graphics) · HSB +/-5 ✓ · B-ladder dark-inverted
+   (surfaces B 7/13, text roles B >= 62) ✓. GREEN: zero green tokens.
+   DESCENT (REPLACED "GLOW FROM BELOW", owner 2026-12-12): the fixed-
+   viewport glow + ridgeline graphics were retired — "statically at the
+   bottom no matter where I am", rim strokes read as stray wavy lines. The
+   atmosphere is now document-tied in Descent.astro: pitch-black page,
+   blueing radial+linear glow through the last ~130vh of scroll, NASA
+   Earth-limb image (public domain, iss061e123468, 3840px WebP) at the very
+   bottom. Bright sky #1a7be7 keeps its graphics role inside the atmosphere
+   gradient (role split intact: bright = CTA family + atmosphere graphics).
+   BUTTONS (owner: sky "for our buttons"): hero .cta-row — primary = raw
+   sky fill + page-black ink 5.0:1 (white ink would be 4.2 = FAIL, the
+   flagged alternative); ghost = outline variant. Grounded targets only
+   (#projects, the résumé PDF already linked in #links).
+   ::selection ADDED (accent-family completion; the role system lists it
+   but the code never had one): sky bg + page-black ink (5.0:1).
+   All tokens oklch() at 4/4/2 precision, round-trip EXACT vs the hexes
+   (Ottosson OKLab/LCH, sRGB D65) — #11's format convention carries over.
+   theme-color meta = #000000. Favicon/og-image/dashboard screenshot
+   still gilded/grass — re-tint at ship. Semantic mapping + card finish
+   (ProjectCard.astro, #11 addendum) unchanged and palette-neutral. */
 :root{
-  --bg:#1a1a1d; --surface:#232326; --surface2:#2b2b2f; --border:#3a3a3f;
-  --text:#e8e6e1; --muted:#9a978f; --gold:#d4af37; --gold-dim:#a8892c;
+  color-scheme:dark;
+  /* OKLCH (Tailwind v4 native). Hex equivalents, round-trip EXACT:
+     bg #000000 · surface #0c0e12 · surface2 #151a22 · border #39414f ·
+     text #f0f0f0 · muted #9e9f9d · gold #1a7be7 · gold-dim #2484f2 */
+  --bg:oklch(0 0 0);
+  --surface:oklch(0.1634 0.0091 264.28);
+  --surface2:oklch(0.2164 0.0175 259.74);
+  --border:oklch(0.3737 0.0264 261.61);
+  --text:oklch(0.9551 0.0000 89.88);
+  --muted:oklch(0.7011 0.0031 128.51);
+  --gold:oklch(0.5900 0.1841 255.46);
+  --gold-dim:oklch(0.6186 0.1861 255.38);
+  /* highlight derived from border (L+0.075/C+0.005); warn/err kept from
+     #11 (owner-approved earthy semantics), re-gated vs the new ladder */
+  --highlight:oklch(0.4478 0.0322 262.17);   /* #4b5567 */
+  --warn:oklch(0.7298 0.1230 88.74);         /* #c7a340 */
+  --warn-dim:oklch(0.5732 0.0947 88.78);     /* #8f752e */
+  --err:oklch(0.6989 0.1104 47.50);          /* #d68860 */
+  --err-dim:oklch(0.5864 0.0901 47.37);      /* #a86b4c */
   --sans:"Geist","Segoe UI",system-ui,sans-serif;
   --mono:"Geist Mono",Consolas,"SF Mono",Menlo,monospace;
   /* Fluid content column (owner, 2026-12-12: maximize screen space):
@@ -40,14 +132,19 @@
 
 /* Tailwind v4 CSS-first @theme — same tokens as utilities (v2-D1) */
 @theme {
-  --color-bg: #1a1a1d;
-  --color-surface: #232326;
-  --color-surface2: #2b2b2f;
-  --color-border: #3a3a3f;
-  --color-text: #e8e6e1;
-  --color-muted: #9a978f;
-  --color-gold: #d4af37;
-  --color-gold-dim: #a8892c;
+  --color-bg: oklch(0 0 0);
+  --color-surface: oklch(0.1634 0.0091 264.28);
+  --color-surface2: oklch(0.2164 0.0175 259.74);
+  --color-border: oklch(0.3737 0.0264 261.61);
+  --color-text: oklch(0.9551 0.0000 89.88);
+  --color-muted: oklch(0.7011 0.0031 128.51);
+  --color-gold: oklch(0.5900 0.1841 255.46);
+  --color-gold-dim: oklch(0.6186 0.1861 255.38);
+  --color-highlight: oklch(0.4478 0.0322 262.17);
+  --color-warn: oklch(0.7298 0.1230 88.74);
+  --color-warn-dim: oklch(0.5732 0.0947 88.78);
+  --color-err: oklch(0.6989 0.1104 47.50);
+  --color-err-dim: oklch(0.5864 0.0901 47.37);
   --font-sans: "Geist", "Segoe UI", system-ui, sans-serif;
   --font-mono: "Geist Mono", Consolas, "SF Mono", Menlo, monospace;
 }
@@ -60,23 +157,36 @@ body{
   font-family:var(--sans); font-size:16px; line-height:1.6;
   overflow-wrap:anywhere; -webkit-font-smoothing:antialiased;
 }
-a{color:var(--gold);text-decoration:none}
+
+/* GLOW FROM BELOW — RETIRED 2026-12-12 (owner: "two wavy blue lines that
+   look way out of place at the bottom of the screen ... they show up no
+   matter where I am on this page, but they're statically at the bottom ...
+   the gradient implementation isn't working at all"). The fixed-viewport
+   layer + ridgeline rim strokes are gone. The effect is now the
+   document-tied DESCENT (Descent.astro): pitch-black page, blueing
+   atmosphere as you scroll down, NASA Earth-limb finale at the very bottom —
+   "like going through the atmosphere". No scroll-timeline dependency. */
+
+a{color:var(--gold-dim);text-decoration:none}
 a:hover{color:var(--text);text-decoration:underline;text-underline-offset:3px}
 a:focus-visible,button:focus-visible{outline:2px solid var(--gold-dim);outline-offset:3px;border-radius:2px}
+/* ::selection (added #12 — accent-family completion; the role system lists
+   selection but the code never had one). Ink = page black, 5.0:1 on sky. */
+::selection{background:var(--gold);color:var(--bg)}
 .wrap{max-width:var(--wrap);margin:0 auto;padding:0 32px}
-.skip{position:absolute;left:-9999px;top:0;background:var(--surface2);color:var(--gold);padding:10px 16px;z-index:100;font-family:var(--mono);font-size:13px}
+.skip{position:absolute;left:-9999px;top:0;background:var(--surface2);color:var(--gold-dim);padding:10px 16px;z-index:100;font-family:var(--mono);font-size:13px}
 .skip:focus{left:12px;top:12px}
 
 /* compact sticky bar */
 .navbar{position:sticky;top:0;z-index:50;background:var(--bg);border-bottom:1px solid var(--border)}
 .navbar .inner{max-width:var(--wrap);margin:0 auto;padding:0 32px;height:64px;display:flex;align-items:center;gap:32px}
 .wordmark{font-weight:600;font-size:16.5px;color:var(--text);letter-spacing:-0.01em;white-space:nowrap}
-.wordmark .accent{color:var(--gold)}
+.wordmark .accent{color:var(--gold-dim)}
 .navbar nav{margin-left:auto;display:flex;gap:2px;flex-wrap:wrap}
 .navbar nav a{position:relative;font-family:var(--mono);font-size:12.5px;letter-spacing:0.04em;color:var(--muted);padding:10px 12px;transition:color .15s ease}
 .navbar nav a:hover{color:var(--text);text-decoration:none}
-.navbar nav a.active{color:var(--gold)}
-.navbar nav a.active::after{content:"";position:absolute;left:12px;right:12px;bottom:4px;height:2px;background:var(--gold);border-radius:1px}
+.navbar nav a.active{color:var(--gold-dim)}
+.navbar nav a.active::after{content:"";position:absolute;left:12px;right:12px;bottom:4px;height:2px;background:var(--gold-dim);border-radius:1px}
 
 /* hero — asymmetric grid, proof panel right */
 .hero{padding:clamp(56px,9vw,104px) 0 clamp(48px,7vw,80px);border-bottom:1px solid var(--border)}
@@ -84,34 +194,56 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--gold-dim);outline-o
 .eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:var(--gold-dim);margin:0 0 18px}
 .eyebrow a{color:var(--gold-dim)}
 h1{font-size:clamp(40px,5.5vw,60px);font-weight:600;letter-spacing:-0.02em;line-height:1.05;margin:0 0 12px}
-h1 .accent{color:var(--gold)}
-.subtitle{color:var(--gold);font-size:clamp(16px,2.2vw,19px);font-weight:500;margin:0 0 20px}
+h1 .accent{color:var(--gold-dim)}
+.subtitle{color:var(--gold-dim);font-size:clamp(16px,2.2vw,19px);font-weight:500;margin:0 0 20px}
 .lede{max-width:56ch;margin:0;font-size:17.5px;color:var(--text)}
 .lede .dim{color:var(--muted)}
+/* hero CTAs (trial #12 — owner: the sky blue is "for our buttons").
+   Primary = raw sky fill + page-black ink (5.0:1; white ink fails at
+   4.2 — flagged alternative). Ghost = outline. Grounded targets only. */
+.cta-row{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.btn{display:inline-flex;align-items:center;font-family:var(--mono);font-size:13.5px;letter-spacing:.02em;padding:11px 20px;border-radius:9px;border:1px solid transparent;text-decoration:none;transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease,color .16s ease}
+.btn:hover{text-decoration:none}
+.btn-primary{background:var(--gold);color:var(--bg);font-weight:600}
+.btn-primary:hover{color:var(--bg)}
+.btn-ghost{border-color:var(--border);color:var(--text)}
+.btn-ghost:hover{border-color:var(--gold-dim);color:var(--gold-dim)}
+@media (prefers-reduced-motion: no-preference){
+  .btn:hover{transform:translateY(-1px)}
+  .btn-primary:hover{box-shadow:0 6px 22px -6px rgba(26,123,231,.45)}
+}
 
 /* proof panel */
 .proofpanel{background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden}
 .proofpanel .head{display:flex;align-items:center;gap:8px;padding:14px 20px;border-bottom:1px solid var(--border)}
-.proofpanel .head .dot{width:7px;height:7px;border-radius:50%;background:var(--gold)}
+.proofpanel .head .dot{width:7px;height:7px;border-radius:50%;background:var(--gold-dim)}
 .proofpanel .head span{font-family:var(--mono);font-size:11.5px;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted)}
 .proofpanel .row{display:grid;grid-template-columns:minmax(120px,auto) 1fr;gap:16px;align-items:baseline;padding:14px 20px;border-bottom:1px solid var(--border)}
 .proofpanel .row:last-child{border-bottom:none}
-.proofpanel .val{font-weight:600;font-size:20px;color:var(--gold);letter-spacing:-0.01em;white-space:nowrap}
+.proofpanel .val{font-weight:600;font-size:20px;color:var(--gold-dim);letter-spacing:-0.01em;white-space:nowrap}
 .proofpanel .lab{font-size:13px;color:var(--muted);line-height:1.45}
 
 /* sections */
 section{padding:clamp(48px,6.5vw,80px) 0;border-bottom:1px solid var(--border);scroll-margin-top:84px}
-.kicker{font-family:var(--mono);font-size:12px;letter-spacing:0.1em;text-transform:uppercase;color:var(--gold);margin:0 0 10px}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:0.1em;text-transform:uppercase;color:var(--gold-dim);margin:0 0 10px}
 h2{font-size:clamp(26px,3.4vw,34px);font-weight:600;letter-spacing:-0.015em;margin:0 0 22px}
 .about{max-width:76ch;margin:0 0 14px}
 
-/* cards — flagship spans the grid */
+/* cards — flagship spans the grid. FINISH (owner-approved, research-video
+   technique, 2026-12-11): top-lit gradient (light from above), lighter top
+   border = --highlight, dual shadow (dark short + longer soft); hover
+   reveals the full gradient alongside the existing lift + glow. */
 .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:24px;display:flex;flex-direction:column;gap:10px;transition:border-color .16s ease,transform .16s ease}
-@media (prefers-reduced-motion: no-preference){ .card:hover{border-color:var(--gold-dim);transform:translateY(-2px)} }
+.card{background:linear-gradient(180deg,color-mix(in srgb,var(--surface2) 30%,var(--surface)) 0%,var(--surface) 55%);border:1px solid var(--border);border-top-color:var(--highlight);border-radius:12px;padding:24px;display:flex;flex-direction:column;gap:10px;box-shadow:0 1px 2px rgb(0 0 0/.45),0 6px 18px -6px rgb(0 0 0/.4);transition:border-color .16s ease,transform .16s ease,box-shadow .16s ease}
+@media (prefers-reduced-motion: no-preference){ .card:hover{border-color:var(--gold-dim);transform:translateY(-2px);box-shadow:0 2px 4px rgb(0 0 0/.5),0 10px 26px -8px rgb(0 0 0/.45);background:linear-gradient(180deg,var(--surface2) 0%,var(--surface) 55%)} }
 .card h3{margin:0;font-size:18px;font-weight:600;letter-spacing:-0.01em}
 .tagline{color:var(--muted);margin:0;font-size:14.5px}
-.status{display:inline-block;background:var(--surface2);border:1px solid var(--gold-dim);color:var(--gold);border-radius:999px;padding:3px 11px;font-family:var(--mono);font-size:11.5px;align-self:flex-start}
+/* status pill — base styling IS the ok state (sky-dim accent, zero drift).
+   warn/err wired by ProjectCard.astro's first-occurrence keyword scan.
+   (#12: text gold -> gold-dim — raw sky fails 4.5 on surface2.) */
+.status{display:inline-block;background:var(--surface2);border:1px solid var(--gold-dim);color:var(--gold-dim);border-radius:999px;padding:3px 11px;font-family:var(--mono);font-size:11.5px;align-self:flex-start}
+.status.warn{color:var(--warn);border-color:var(--warn-dim)}
+.status.err{color:var(--err);border-color:var(--err-dim)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
 .chips li{background:var(--surface2);border:1px solid var(--border);color:var(--muted);border-radius:5px;padding:2px 8px;font-family:var(--mono);font-size:11.5px}
 /* preflight-alignment fix (phase-2): explicit longhand — the tailwind/lightningcss
@@ -132,12 +264,12 @@ h2{font-size:clamp(26px,3.4vw,34px);font-weight:600;letter-spacing:-0.015em;marg
 .dd-grid{display:grid;grid-template-columns:1.05fr 0.95fr;gap:clamp(48px,3vw,76px);align-items:start}
 .dd-left{position:sticky;top:96px}
 .dd-intro{max-width:70ch;margin:0 0 18px}
-.subhead{font-family:var(--mono);font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:var(--gold);margin:26px 0 12px}
+.subhead{font-family:var(--mono);font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:var(--gold-dim);margin:26px 0 12px}
 .tablewrap{overflow-x:auto;margin:0 0 10px}
 .evaltable{border-collapse:collapse;width:100%;font-size:13.5px}
 .evaltable th,.evaltable td{border:1px solid var(--border);padding:8px 12px;text-align:left}
-.evaltable th{color:var(--gold);background:var(--surface2);font-weight:500;font-family:var(--mono);font-size:12px}
-.evaltable td strong{color:var(--gold)}
+.evaltable th{color:var(--gold-dim);background:var(--surface2);font-weight:500;font-family:var(--mono);font-size:12px}
+.evaltable td strong{color:var(--gold-dim)}
 .tablenote{color:var(--muted);font-size:13px;margin:0 0 8px;max-width:72ch}
 .shot{margin:0 0 8px}
 .shot img{max-width:100%;height:auto;border:1px solid var(--border);border-radius:12px;display:block}
@@ -156,7 +288,14 @@ footer .inner{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap
 /* guarded scroll reveals */
 @media (prefers-reduced-motion: no-preference){
   @supports (animation-timeline: view()){
-    .reveal{animation:rise linear both;animation-timeline:view();animation-range:entry 5% entry 35%}
+    /* longhands on purpose — the animation shorthand rejects a timeline
+       component in Chromium, and lightningcss merges shorthand+timeline
+       into one invalid declaration. PRE-EXISTING BUG FOUND #12 (12-11):
+       the compiled `animation:linear both rise view()` was dropped by
+       every browser, so the reveal animation never ran on the live site
+       (CLS-0 masked it — no animation, no shift, elements just appeared).
+       Longhands fix the class at the source. */
+    .reveal{animation-name:rise;animation-timing-function:linear;animation-fill-mode:both;animation-timeline:view();animation-range:entry 5% entry 35%}
     @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
   }
 }

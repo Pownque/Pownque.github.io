@@ -24,6 +24,26 @@ interface Props {
 
 const { card, featured = false } = Astro.props;
 const p = card.data;
+
+// Semantic status mapping (owner-approved, 2026-12-11): first-occurrence
+// keyword scan of the status string decides ok/warn/err. Position wins, so
+// "v1 complete — alpha-0.0.3" reads ok ("complete" precedes "alpha").
+// \b guards keep substrings ("delivery" ~ "live") from firing.
+const STATUS_KINDS: Array<[RegExp, "ok" | "warn" | "err"]> = [
+  [/archived|deprecated|discontinued|dead|broken|abandoned/, "err"],
+  [/\balpha|\bbeta|\bwip|\bpending|\bphase|draft|in.progress|\bplanned/, "warn"],
+  [/\bcomplete|\bshipped|\blive|\bpublic|\bactive|\breleased|\bstable/, "ok"],
+];
+function statusKind(s: string): "ok" | "warn" | "err" {
+  const t = s.toLowerCase();
+  let best = Infinity;
+  let kind: "ok" | "warn" | "err" = "ok";
+  for (const [re, k] of STATUS_KINDS) {
+    const m = re.exec(t);
+    if (m && m.index < best) { best = m.index; kind = k; }
+  }
+  return kind;
+}
 ---
 {featured ? (
   <article class="card featured">
@@ -32,7 +52,7 @@ const p = card.data;
         <span class="flagship-tag">flagship</span>
         <h3>{p.name}</h3>
         <p class="tagline">{p.tagline}</p>
-        <span class="status">{p.status}</span>
+        <span class={`status status-${statusKind(p.status)}`}>{p.status}</span>
         <ul class="chips">{p.stack.map(x => <li>{x}</li>)}</ul>
         <p class="topics">{p.topics.join(' · ')}</p>
       </div>
@@ -49,7 +69,7 @@ const p = card.data;
   <article class="card">
     <h3>{p.name}</h3>
     <p class="tagline">{p.tagline}</p>
-    <span class="status">{p.status}</span>
+    <span class={`status status-${statusKind(p.status)}`}>{p.status}</span>
     <ul class="chips">{p.stack.map(x => <li>{x}</li>)}</ul>
     <ul class="highlights">
       {p.highlights.map(x => <li>{x}</li>)}
