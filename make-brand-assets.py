@@ -67,7 +67,9 @@ def write_favicon_svg():
         '<rect x="14" y="40" width="36" height="9" rx="2.5" fill="%s"/></svg>\n'
         % (hexs(BG), hexs(SKY))
     )
-    (PUBLIC / "favicon.svg").write_text(svg, encoding="utf-8")
+    # write_bytes, not write_text: Windows text mode would inject CRLF and
+    # drift the working copy from the LF-normalized repo blob (eol=lf).
+    (PUBLIC / "favicon.svg").write_bytes(svg.encode("utf-8"))
 
 
 def write_favicon_ico():
