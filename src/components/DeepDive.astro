@@ -1,8 +1,11 @@
 ---
-// Flagship deep dive — v1/B content verbatim (content freeze). The dashboard
-// image uses the served URL /assets/... — the same final URL v1's relative
-// path resolves to once deployed (URL-preservation, PLAN-V2 D.3). No
-// loading="lazy" (phase-1 fix: below-fold screenshot must render in captures).
+// Flagship deep dive — v1/B content verbatim (content freeze), plus the
+// owner-requested live demo video (2026-12-12): the dashboard preview is now
+// a recorded walkthrough (queue scroll -> ticket detail -> real "Triage now"
+// batch), poster = the curated queue screenshot. The dashboard image uses the
+// served URL /assets/... — the same final URL v1's relative path resolves to
+// once deployed (URL-preservation, PLAN-V2 D.3). No loading="lazy" (phase-1
+// fix: below-fold screenshot must render in captures).
 ---
 <section id="triage" class="reveal">
   <div class="dd-grid">
@@ -27,10 +30,15 @@
       <p class="tablenote">The baseline's failure mode was measured, not guessed: the model inflated urgency even when its own rationale acknowledged a workaround. v2 anchors every scale level with examples and caps. Calibration that didn't improve is reported as-is.</p>
     </div>
     <div class="dd-right">
-      <p class="subhead">the dashboard</p>
+      <p class="subhead">the dashboard — live demo</p>
       <figure class="shot">
-        <img src="/assets/ticket-triage-dashboard.png" alt="Ticket Triage dashboard — queue view in the dark gilded theme">
-        <figcaption>Queue view — dark gilded theme, responsive from 1920px to phone width. Read-only by design: the demo works with the LLM engine down.</figcaption>
+        <video class="demo-video" controls muted playsinline preload="metadata"
+          poster="/assets/ticket-triage-dashboard.png"
+          aria-label="Recorded walkthrough of the Ticket Triage dashboard: scrolling the untriaged queue, opening a triaged ticket's card, and running a live Triage-now batch with the per-ticket feed">
+          <source src="/assets/ticket-triage-demo.mp4" type="video/mp4">
+          Your browser cannot play this video — the walkthrough is also described below.
+        </video>
+        <figcaption>Recorded walkthrough — scroll the queue, open a ticket&rsquo;s triage card and KB-grounded fix, then press <strong>Triage now</strong> for a real batch with the live per-ticket feed. Runs fully local; the dashboard itself is read-only by design (cached results serve it even with the engine down).</figcaption>
       </figure>
       <p class="subhead">quickstart — Python 3.10+, stdlib only</p>
       <pre class="quickstart"><code>python triage.py init            # schema + deterministic 71-ticket corpus
@@ -44,3 +52,45 @@ python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</
     </div>
   </div>
 </section>
+
+<script>
+  // Scroll-triggered autoplay for the dashboard demo (owner-requested; they
+  // explicitly want it to fire, so NO prefers-reduced-motion skip — controls
+  // remain visible for manual pause/scrub). Starts at ~35% visibility, pauses
+  // on exit, restarts from the top on re-entry after it ended. Muted (the
+  // recording has no audio track) so browser autoplay policies allow it.
+  // play() failures are logged, not swallowed; dataset.autoplay='armed' marks
+  // a live observer for console diagnostics.
+  const demo = document.querySelector('video.demo-video');
+  if (demo) {
+    demo.muted = true;
+    demo.dataset.autoplay = 'armed';
+    new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          if (demo.ended) demo.currentTime = 0;
+          demo.play().catch((err) => {
+            console.warn('[demo-video] autoplay blocked:', err && err.name, err && err.message);
+          });
+        } else {
+          demo.pause();
+        }
+      }
+    }, { threshold: 0.35 }).observe(demo);
+  }
+</script>
+
+<style>
+  /* Scoped so the demo video stays independent of the global palette trial
+     (global.css carries uncommitted trial changes; .shot img rules there are
+     untouched). Mirrors the figure treatment: fluid, bordered, rounded. */
+  .shot video.demo-video {
+    width: 100%;
+    height: auto;
+    display: block;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: #000;
+    aspect-ratio: 16 / 9;
+  }
+</style>
