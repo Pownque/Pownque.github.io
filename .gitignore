@@ -6,3 +6,5 @@ dist/
 node_modules/
 # logs
 npm-debug.log*
+# python bytecode
+__pycache__/
