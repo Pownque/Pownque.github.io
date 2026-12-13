@@ -9,6 +9,58 @@
 // wavy lines — retired from global.css entirely. This one is document-tied:
 // pure scroll flow, zero JS, no scroll-timeline dependency (works in every
 // browser, including his FF 162 + Chromium).
+// OWNER REVISION 2026-12-13 (local, pre-ship verdict): "lift up the image to
+// earth at the bottom. It's a little too far down. Excessive scrolling to see
+// it" → corridor 130vh → 90vh (mobile 110 → 78): the Earth's top edge now
+// enters the viewport ~62vh before the corridor arrives (was ~22vh), and at
+// rest at the page bottom it fills the lower half of the screen. "I don't
+// mind the credits, but let's make them hidden behind a little info button in
+// the bottom right corner" → the credit line is now a <details> info toggle
+// (zero JS; native click/keyboard/a11y). The gradual approach haze moved to
+// the body (global.css "ATMOSPHERIC APPROACH"): document-tied blueing over
+// the last ~260vh — "like falling down through the atmosphere" — with this
+// component's radial as the horizon concentration at the limb.
+// OWNER REVISION 2026-12-13 (EDIT-5, local, pre-ship verdict): EDIT-4's CSS
+// radial failed on three counts, all measured: (1) it was clipped by the
+// corridor box, so its alpha at the corridor's top edge (~.07-.18) drew a hard
+// horizontal step (~22 luma) against the ladder-only space above — at ALL
+// viewports; (2) at a ~37k px radius its level sets are near-linear across the
+// visible window, so the "radial from the planet's center" never read; (3) the
+// stretched 8-bit gradient banding/dithered (24-64px flat runs + Chromium
+// dither noise). FIX: the glow is now BAKED INTO THE IMAGE (make-earth-glow.py)
+// — a ring concentric with the fitted limb circle (same center/R as the alpha
+// bake), lighter blue at the limb fading to deep sky blue ~1300px out, with
+// smooth dither noise against banding. Image-space = viewport-independent
+// (rides the cover-crop at any size, no mobile override needed), literally
+// "blended into the picture", zero at the band top so the existing mask fades
+// the seam. The CSS .atmo layer is REMOVED entirely; the body ladder (below)
+// carries the document-tied approach with no edge of its own.
+// OWNER PIVOT 2026-12-13 (EDIT-7, local, pre-ship verdict): after EDIT-6 he
+// felt the baked-glow approach was "regressing" and asked to "preserve more
+// of the original picture keeping the raw black … a 2 fade approach … blue
+// fade gradient in the middle of the webpage instead of the bottom. so top
+// black. middle blue. bottom black into the space photo." → the asset is now
+// ALPHA-ONLY (make-earth-alpha.py: transparent space, ORIGINAL pixels — no
+// baked glow/bridge/grain), the blue band moved to mid-page (global.css
+// TWO-FADE), and the corridor/bottom is pure black into the photo's own raw
+// black space. EDIT-6's 78vh window + 42% object-position are KEPT: measured
+// on the alpha-only asset, the window top (asset row 364) is 100% transparent
+// across the full width at every 16:9-or-narrower aspect, so the element's
+// top edge is invisible against the page black — the mask is no longer doing
+// blend work. The old "OWNER DIRECTION: lighter gradient at the bottom" is
+// SUPERSEDED by this pivot.
+// OWNER REFINE 2026-12-13 (EDIT-8, local, pre-ship verdict): after seeing the
+// two-fade he liked it ("im liking the look of this approach more") and asked
+// to "expand the middle blue gradient a bit more" (global.css TWO-FADE
+// widened 26-74% -> 18-72%), "lift up the bottom picture more" (.earth
+// 78vh -> 90vh: the limb at the left edge rises from ~54% to ~47% of the
+// screen at rest), and "eliminate some of the dead space by putting the
+// footer info in the black space to the side of the horizon" → the Links
+// section + Footer are UNMOUNTED from index.astro and their content now lives
+// in .finale-info, an overlay in the corridor's black space to the RIGHT of
+// the horizon (the arrow in his screenshot). The corridor carries id="links"
+// so the navbar item + bottom-guard scroll-spy keep working. On narrow
+// screens the overlay compacts and top-anchors clear of the band onset.
 // Earth: NASA iss061e123468 — "first rays of an orbital sunrise illuminate
 // the Earth's limb and highlight the thin blue atmosphere" (public domain,
 // credit line on-page). Screened by row-band profile, not vibes: pitch-black
@@ -16,46 +68,165 @@
 // bright limb mid-frame; the warm bottom edge falls outside the cover crop.
 // Delivered WebP 3840x2560 q88 (409 KB, PSNR 42.6 dB vs the 5568px source).
 ---
-<div class="descent">
-  <div class="atmo" aria-hidden="true"></div>
-  <p class="credit">Earth's limb at orbital sunrise &middot; NASA iss061e123468 &middot; public domain</p>
-  <img class="earth" src="/assets/earth-limb.webp" alt="" width="3840" height="2560" loading="lazy" decoding="async">
+<div class="descent" id="links">
+  <!-- EDIT-8 (owner): "eliminate some of the dead space by putting the footer
+       info in the black space to the side of the horizon" — the old Links
+       section + Footer lines, relocated here. Desktop: right-side overlay
+       aligned to the content column's right edge, in the black space ABOVE
+       and RIGHT of the horizon band (measured clearance ~330px at 1440p).
+       Narrow screens: compact, top-anchored, clear of the band onset.
+       Content verbatim from Links.astro/Footer.astro (content freeze); those
+       components stay on disk, unmounted. -->
+  <div class="finale-info">
+    <p class="kicker">05 &middot; links</p>
+    <div class="links"><ul>
+      <li><a href="https://www.linkedin.com/in/seth-luksik-467365197/">LinkedIn — Seth Luksik</a></li>
+      <li><a href="/assets/seth-luksik-resume.pdf">Résumé (PDF)</a> <span class="dim">— one page, December 2026</span></li>
+      <li><a href="https://github.com/Pownque">GitHub — Pownque</a> <span class="dim">— profile, repos, evals, and process docs</span></li>
+      <li><span class="dim">Contact:</span> LinkedIn, or open an issue on any project repo.</li>
+    </ul></div>
+    <div class="footer-line">
+      <span>Static output &middot; no CDN &middot; no tracking</span>
+      <span>Pownque.github.io &middot; December 2026</span>
+    </div>
+  </div>
+  <img class="earth" src="/assets/earth-limb.webp" alt="" width="3840" height="2560" decoding="async">
+  <details class="credit">
+    <summary aria-label="Image credit">i</summary>
+    <div class="credit-pop">Earth's limb at orbital sunrise &middot; NASA iss061e123468 &middot; public domain</div>
+  </details>
 </div>
 
 <style>
-  /* 130vh corridor = the descent: atmosphere you pass through, Earth at the
-     end. Overflow clipped so the glow never causes scrollbars. */
+  /* 90vh corridor = the descent: the atmosphere you pass through, Earth at
+     the end. Overflow clipped so the glow never causes scrollbars. (Was
+     130vh — owner 12-13: Earth "a little too far down. Excessive scrolling
+     to see it".) */
   .descent{
     position:relative;
-    height:130vh;
+    height:90vh;
     overflow:clip;
   }
-  /* Atmosphere body: transparent at the corridor top (the page above it is
-     pitch black), blueing downward — brightest at the horizon where Earth
-     sits. Alphas gate-checked: the only text zone (the credit line, ~60% up
-     the corridor) keeps muted at >= 5.5:1 (see DECISIONS-INBOX). */
-  .atmo{
-    position:absolute;inset:0;pointer-events:none;
-    background:
-      radial-gradient(150% 62% at 50% 100%, rgba(26,123,231,.17) 0%, rgba(26,123,231,.06) 45%, rgba(26,123,231,0) 78%),
-      linear-gradient(to bottom, rgba(26,123,231,0) 0%, rgba(26,123,231,.012) 30%, rgba(26,123,231,.035) 50%, rgba(36,132,242,.06) 68%, rgba(26,123,231,.10) 100%);
-  }
+  /* No CSS atmosphere layer here. History: the .atmo radial (EDIT-4) was
+     clipped at the corridor's top edge — a hard ~22-luma step at every
+     viewport — and its level sets read linear, not radial; EDIT-5/6 moved the
+     halo into the asset as a baked glow ring. EDIT-7 retired that bake: the
+     photo's own atmosphere band is the only glow now, and the mid-page
+     TWO-FADE band in global.css carries the atmospheric hue. */
+  /* EDIT-7 (owner pivot): the asset is ALPHA-ONLY now — the window top is
+     measured 100% transparent across the full width at 16:9-and-narrower
+     aspects, so the element top melts into the page black with NO blend work
+     needed. The old 11% mask eased the baked glow's onset, which no longer
+     exists. What remains is insurance: at ultrawide aspects (>21:9) the
+     cover-crop window top grazes the faint atmosphere fringe onset (asset
+     rows ~450-520, luma 16-30), where a bare element edge could read as a
+     faint horizontal line — the "weird cutoff upper-left" he flagged in
+     EDIT-6. This 5.5% ramp (EDIT-6's smoothstep shape halved) is a no-op at
+     his 1440p/16:9 geometry (those rows are fully transparent) and only
+     softens that fringe onset on wide screens. It never approaches the
+     bright band (starts ~15% down the element).
+     EDIT-8 (owner: "lift up the bottom picture more"): 78vh -> 90vh, so the
+     element now equals the corridor height and the crop window's top row is
+     asset row ~254 (vs 364 at 78vh) — still measured 0% opaque, mask still
+     no-ops. The limb at the left edge rises from ~54% to ~47% of the screen
+     at rest; the black space above/right of the horizon grows, and that is
+     where .finale-info (below) now lives. */
   .earth{
     position:absolute;bottom:0;left:0;right:0;
-    width:100%;height:52vh;min-height:340px;
+    width:100%;height:90vh;min-height:420px;
     object-fit:cover;object-position:50% 42%;
-    /* the top edge melts into the atmosphere glow (mask, not a border) */
-    -webkit-mask-image:linear-gradient(to bottom, transparent 0%, rgba(0,0,0,.5) 13%, #000 32%);
-    mask-image:linear-gradient(to bottom, transparent 0%, rgba(0,0,0,.5) 13%, #000 32%);
+    -webkit-mask-image:linear-gradient(to bottom,
+      transparent 0%, rgba(0,0,0,.034) .6%, rgba(0,0,0,.126) 1.2%,
+      rgba(0,0,0,.259) 1.85%, rgba(0,0,0,.417) 2.45%, rgba(0,0,0,.583) 3.05%,
+      rgba(0,0,0,.741) 3.65%, rgba(0,0,0,.873) 4.3%, rgba(0,0,0,.966) 4.9%,
+      #000 5.5%);
+    mask-image:linear-gradient(to bottom,
+      transparent 0%, rgba(0,0,0,.034) .6%, rgba(0,0,0,.126) 1.2%,
+      rgba(0,0,0,.259) 1.85%, rgba(0,0,0,.417) 2.45%, rgba(0,0,0,.583) 3.05%,
+      rgba(0,0,0,.741) 3.65%, rgba(0,0,0,.873) 4.3%, rgba(0,0,0,.966) 4.9%,
+      #000 5.5%);
   }
-  .credit{
-    position:absolute;right:clamp(16px,4vw,48px);bottom:calc(52vh + 14px);
-    margin:0;font-family:var(--mono);font-size:11px;letter-spacing:.03em;
-    color:var(--muted);opacity:.9;
+
+  /* EDIT-8 (owner): "eliminate some of the dead space by putting the footer
+     info in the black space to the side of the horizon" — the unmounted
+     Links section + Footer lines, relocated here. Desktop: right-side
+     overlay aligned to the content column's right edge (--wrap centered;
+     (100% - wrap)/2 is the margin, +8px tucks it just inside), sitting in
+     the corridor's black space above/right of the band (measured clearance
+     ~250-330px at 1440p/1920x1080). Narrow screens: compact + top-anchored
+     (mobile media query below), clear of the band onset. z-index 2: over
+     the transparent top of .earth. No reveal transform — the overlay must
+     not slide over the horizon. Content verbatim from Links.astro /
+     Footer.astro (content freeze); those components stay on disk. */
+  .finale-info{
+    position:absolute;z-index:2;
+    top:clamp(20px,7vh,84px);
+    right:clamp(24px,calc((100% - var(--wrap))/2 + 8px),368px);
+    width:min(430px,calc(100% - 48px));
+    text-align:left;
+  }
+  .finale-info .links li{padding:11px 0}
+  .finale-info .footer-line{
+    display:flex;justify-content:space-between;gap:6px 18px;flex-wrap:wrap;
+    margin-top:20px;color:var(--muted);
+    font-family:var(--mono);font-size:12px;letter-spacing:.02em;
+  }
+  /* Credit behind an info button (owner 12-13) — <details>/<summary>: zero
+     JS, native toggle + keyboard + screen-reader semantics. Bottom-right
+     corner of the Earth band; chip-backed (rgba(4,8,14,.88)) so glyph and
+     panel contrast hold regardless of the image beneath the corner. */
+  .credit{position:absolute;right:clamp(16px,4vw,48px);bottom:18px;z-index:2}
+  .credit>summary{
+    list-style:none;
+    width:26px;height:26px;border-radius:50%;
+    border:1px solid var(--border);
+    background:rgba(4,8,14,.88);
+    color:var(--muted);
+    font-family:var(--mono);font-size:12.5px;font-weight:700;
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;user-select:none;
+    transition:border-color .15s ease,color .15s ease;
+  }
+  .credit>summary::-webkit-details-marker{display:none}
+  .credit>summary:hover,.credit[open]>summary{border-color:var(--gold-dim);color:var(--gold-dim)}
+  .credit>summary:focus-visible{outline:2px solid var(--gold-dim);outline-offset:3px}
+  .credit-pop{
+    position:absolute;bottom:calc(100% + 10px);right:0;
+    width:max-content;max-width:min(340px,calc(100vw - 32px));
+    padding:9px 13px;border-radius:9px;
+    border:1px solid var(--border);
+    background:rgba(4,8,14,.92);
+    -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
+    font-family:var(--mono);font-size:11px;letter-spacing:.03em;
+    color:var(--muted);line-height:1.55;
   }
   @media (max-width:640px){
-    .descent{height:110vh}
-    .earth{height:44vh;min-height:280px}
-    .credit{bottom:calc(44vh + 12px);left:16px;right:16px;text-align:center}
+    .descent{height:78vh}
+    .earth{height:62vh;min-height:320px}
+    .credit{right:16px;bottom:14px}
+    /* No .atmo override needed anymore (EDIT-5): the glow is baked into the
+       image, so it rides the cover-crop at any viewport — mobile included. */
+    /* EDIT-8: compact the relocated info on narrow screens, top-anchored.
+       The height-limited cover crop puts the faint band onset ~258px down
+       the corridor at 390x844; the compact block (kicker + 4 tight rows +
+       footer line, ~222px) clears it. Readability over the faint onset
+       would pass gates anyway (luma 16-30), but clear is clear. */
+    .finale-info{top:14px;left:20px;right:20px;width:auto}
+    .finale-info .links li{padding:8px 0;font-size:13.5px}
+    .finale-info .footer-line{margin-top:14px;font-size:11px}
+  }
+  /* EDIT-8 guard (short windows): below 800px of viewport height the 90vh
+     Earth puts the bright band so high that even a compact top-anchored
+     overlay's footer line touches it (measured illegible at 764x429: gray
+     mono over maxchan-185 glow). Fix: shrink the Earth to 62vh (min 260)
+     so the band onset drops to ~corridor y400 at 764x429 / ~y402 at
+     800x750, and compact the overlay. His 1440p / portrait / phone / 1080p
+     viewports are above 800px tall and unaffected (250-770px measured
+     clearance). */
+  @media (max-height:800px){
+    .earth{height:62vh;min-height:260px}
+    .finale-info{top:12px}
+    .finale-info .links li{padding:8px 0;font-size:13px}
+    .finale-info .footer-line{margin-top:12px;font-size:10.5px}
   }
 </style>

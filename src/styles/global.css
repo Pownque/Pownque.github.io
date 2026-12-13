@@ -100,19 +100,105 @@
    theme-color meta = #000000. Favicon/og-image/dashboard screenshot
    still gilded/grass — re-tint at ship. Semantic mapping + card finish
    (ProjectCard.astro, #11 addendum) unchanged and palette-neutral. */
+
+/* TRIAL #13 (owner, 2026-12-13): CTA accent bumped + supporting color made
+   genuinely distinct — VALUE-ONLY remap, the 12-12 role split is UNCHANGED
+   (--gold = CTA family only: btn-primary fill + hover glow, ::selection;
+   --gold-dim = every supporting role: links, wordmark, nav active, h1 accent,
+   subtitle, eyebrow, kicker, subhead, proof dot/val, table strong, status
+   pill, evaltable th, flagship-tag, skip, focus rings, hover borders).
+   Owner: "our call to action color ... is a little too muted ... bump it up
+   matching the references I gave you days ago" · "we're over using this color
+   everywhere else. It should only be used in areas that the user can click.
+   We need a less bright, less intense supporting color ... to highlight titles
+   and other important values."
+   THE PROBLEM: the old pair read as ONE blue — #1a7be7 HSB(212,89,91) vs
+   #2484f2 HSB(212,85,95) differ by only dS 3.6 / dB 4.3, so "the accent"
+   looked like it was everywhere (the owner saw it across the eval table's
+   headers/values, which are support roles).
+   THE FIX:
+     --gold     #1a7be7 HSB(212,89,91) -> #0d7eff HSB(212,95,100)  BOLDER
+     --gold-dim #2484f2 HSB(212,85,95) -> #6ba3e3 HSB(212,53,89)  MUTED
+   The CTA is now a vivid bright azure (clickable roles only); the supporting
+   tone keeps the SAME hue (212 — same family) but is far less saturated
+   (S 53 vs 95) and slightly less bright (V 89 vs the CTA's 100), so titles /
+   values / links read as the calm secondary. Hierarchy comes from the huge
+   saturation gap + role economy (bright = rare).
+   DEVIATION FLAGGED (per the HSB +/-5 rule): the supporting tone intentionally
+   LEAVES the +/-5 band — the owner asked for a clearly less-intense support
+   color, and a +/-5-compliant tone is indistinguishable from the CTA (the old
+   problem). Hue held at 212 to stay same-family; S/B moved well outside +/-5.
+   GATES (>=4.5 vs bg / surface / surface2 / atmosphere-worst #071c34):
+     support #6ba3e3 = 7.95 / 7.32 / 6.61 / 6.49  (safer than the old 5.66/5.20/4.70)
+     CTA #0d7eff: black ink on the button fill = 5.45 (white ink would be 2.9 — fail)
+   OKLCH 4/4/2, round-trip EXACT vs the hexes (Ottosson OKLab/LCH, sRGB D65).
+   NOTE 1: the 12-11 reference screenshots were pruned from scratch (24h) before
+   this round, so #0d7eff is a reasoned bolder pick from the same hue family,
+   NOT a re-sample of the reference block — owner can dial bolder/softer or
+   re-send the reference for a pixel-exact match.
+   NOTE 2: the Descent atmosphere ladder keeps the previous sky (26,123,231) —
+   it is sampled to match the Earth image's limb blues and rides the pending
+   Descent round; re-tint on request. The .btn-primary hover glow WAS updated
+   to the new CTA rgb (13,126,255) to match the fill.
+   TRIAL #13c (owner, 2026-12-13 ~15:00 ET): Apple HomePod refs RE-SENT —
+   "Do you see how bold the blue is in the examples I sent you? Our CTA blue
+   doesnt have the same punch." Pixel-sampled: the strip's blue swatch MODE
+   = #1a7be7 HSB(211.6,88.7,90.6) (x7232, dominant over runner-up x155) —
+   identical to the PRE-#13 Earth Sky CTA. NOTE 1's reasoned pick reverts to
+   the pixel-exact reference:
+     --gold #0d7eff HSB(212,95,100) -> #1a7be7 HSB(211.6,88.7,90.6)  DEEPER
+   The deeper, solid blue is the punch the refs carry; #0d7eff read neon.
+   GATES: black ink on fill 5.03 PASS (white ink 4.17 FAIL — black ink stays);
+   shape visibility vs bg 5.03 PASS; no brand-fill-on-surface2 role exists
+   (fill-vs-surface2 4.18 noted, no rule triggers it). Support #6ba3e3
+   UNCHANGED: hue Δ0.4° from the new brand (±5 rule ✓); #13's role economy
+   (bright = clickable only, muted support) stands. Promo-glow alternative
+   #0070e1 (Apple UI blue, HSB 210/100/88) FLAGGED not taken: it would flip
+   the button ink to white (4.77 PASS / black 4.40 FAIL). Hover glow rgb
+   reverts to (26,123,231); the Descent atmosphere sky (26,123,231) matches
+   the CTA again — NOTE 2's "re-tint on request" item is void. */
 :root{
   color-scheme:dark;
   /* OKLCH (Tailwind v4 native). Hex equivalents, round-trip EXACT:
-     bg #000000 · surface #0c0e12 · surface2 #151a22 · border #39414f ·
-     text #f0f0f0 · muted #9e9f9d · gold #1a7be7 · gold-dim #2484f2 */
-  --bg:oklch(0 0 0);
+     bg #080808 · surface #0c0e12 · surface2 #151a22 · border #39414f ·
+     text #b4b4b4 · text-bright #eaeaea · muted #9e9f9d · gold #1a7be7 ·
+     gold-dim #6ba3e3
+     TEXT TIERS — palette 13b (owner, 12-13): "white on black is too harsh…
+     his text is more grey toned, easier on the eyes" (Apple HomePod promo
+     refs, pixel-sampled: body-gray cluster #afb0b0-#bbbbbb, headline
+     #eaeaea-#f0f0f0). Two-tier mapping: --text = body gray (prose, lede,
+     cards); --text-bright = headings h1/h2/h3 + wordmark + link hovers.
+     Gates (bg/surface/surface2, all >=4.5): text-bright 17.5/16.1/14.5 ·
+     text 10.1/9.3/8.4 · muted 7.9/7.3/6.6 (unchanged; can't go darker —
+     surface2 gate).
+     BACKGROUND SHIFT — palette 13d (owner, 12-13): "are we using true
+     black… can we try to slighlty shift off of that. I think there is
+     color theory that says that using true black is harsh on the eyes."
+     Refs measured first: Apple promo bgs run 54% #000000 + 16% #080808
+     (2nd mode) — #080808 chosen as the Apple-grounded near-black
+     (oklch(0.1344 0.0000 89.88), round-trip EXACT). Rationale: pure
+     black maximizes text contrast -> halation/edge-glow; near-black
+     softens it (Material's dark baseline is #121212 for the same reason).
+     Gates re-run (>=4.5 all PASS): text-bright 16.7/16.1/14.5 · text
+     9.7/9.3/8.4 · muted 7.5/7.3/6.6 (bg/surface/surface2). Btn +
+     selection ink ride --bg: 5.03 -> 4.80 on --gold, PASS. Atmosphere
+     band (peak .15 over #080808 = rgb(19.7,31.7,40.1)): text 8.02 ·
+     muted 6.25 · gold-dim 6.31 · bright 13.82 — all >=4.5 WCAG; muted
+     0.25 under the ladder-era self-gate 6.5 (band stops UNCHANGED —
+     owner-approved look; dial if wanted: peak .125 restores 6.5, band
+     ~17% subtler). bg/surface fill separation 1.087 -> 1.037 (cards keep
+     lift via border + top-lit finish). theme-color meta follows (#080808).
+     Left literal-black on purpose: DeepDive video letterbox + Descent
+     rgba(0,0,0) rim vignettes (content/edge treatments, not page surface). */
+  --bg:oklch(0.1344 0.0000 89.88);
   --surface:oklch(0.1634 0.0091 264.28);
   --surface2:oklch(0.2164 0.0175 259.74);
   --border:oklch(0.3737 0.0264 261.61);
-  --text:oklch(0.9551 0.0000 89.88);
+  --text:oklch(0.7699 0.0000 89.88);
+  --text-bright:oklch(0.9370 0.0000 89.88);
   --muted:oklch(0.7011 0.0031 128.51);
   --gold:oklch(0.5900 0.1841 255.46);
-  --gold-dim:oklch(0.6186 0.1861 255.38);
+  --gold-dim:oklch(0.7030 0.1115 252.65);
   /* highlight derived from border (L+0.075/C+0.005); warn/err kept from
      #11 (owner-approved earthy semantics), re-gated vs the new ladder */
   --highlight:oklch(0.4478 0.0322 262.17);   /* #4b5567 */
@@ -132,14 +218,15 @@
 
 /* Tailwind v4 CSS-first @theme — same tokens as utilities (v2-D1) */
 @theme {
-  --color-bg: oklch(0 0 0);
+  --color-bg: oklch(0.1344 0.0000 89.88);
   --color-surface: oklch(0.1634 0.0091 264.28);
   --color-surface2: oklch(0.2164 0.0175 259.74);
   --color-border: oklch(0.3737 0.0264 261.61);
-  --color-text: oklch(0.9551 0.0000 89.88);
+  --color-text: oklch(0.7699 0.0000 89.88);
+  --color-text-bright: oklch(0.9370 0.0000 89.88);
   --color-muted: oklch(0.7011 0.0031 128.51);
   --color-gold: oklch(0.5900 0.1841 255.46);
-  --color-gold-dim: oklch(0.6186 0.1861 255.38);
+  --color-gold-dim: oklch(0.7030 0.1115 252.65);
   --color-highlight: oklch(0.4478 0.0322 262.17);
   --color-warn: oklch(0.7298 0.1230 88.74);
   --color-warn-dim: oklch(0.5732 0.0947 88.78);
@@ -152,8 +239,56 @@
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
 @media (prefers-reduced-motion: no-preference){ html{scroll-behavior:smooth} }
+/* TWO-FADE ATMOSPHERE (owner, 2026-12-13, EDIT-7 — pivot away from the
+   bottom-anchored ladder + baked-glow approach, which he felt was
+   "regressing"): "I want to see what it looks like if we preserve more of
+   the original picture keeping the raw black. lets do a 2 fade approach
+   where we have the blue fade gradient in the middle of the webpage
+   instead of the bottom. so top black. middle blue. bottom black into the
+   space photo."
+   Shape: black 0-18% · accelerating fade-IN to a .15-alpha blue peak at
+   50% (page middle) · fade-OUT to black by 72% · pure black through the
+   Descent corridor, where the alpha-only Earth asset's raw transparent
+   space IS the page black — no composite seam by construction.
+   EDIT-8 (owner, 2026-12-13, after liking the two-fade): "lets expand the
+   middle blue gradient a bit more" → band widened 26-74% -> 18-72% (the
+   bottom edge is corridor-bound: the finale needs black for the horizon +
+   the relocated links overlay; 72% ends ~4% above the corridor top at
+   1440p). Peak stays .15 — it is the text-gate ceiling, unchanged.
+   Hue lifts from brand sky (26,123,231) toward the Earth image's limb blues
+   at the peak (same sampled family as the ladder era: band avg (89,149,189),
+   brightest (121,187,240)). The Earth asset carries ALPHA ONLY now
+   (make-earth-alpha.py: transparent space, ORIGINAL pixels, no baked
+   glow/bridge/grain — those were the "regression").
+   GATE (re-measured: this band sits behind TEXT-BEARING sections, unlike
+   the old ladder whose .155+.18 stops lived in the text-free corridor):
+   worst depth = peak .15 over #000 -> (12.9,24.9,33.3):
+   text 15.65 (gate 15) · muted 6.71 (gate 6.5) · gold-dim 6.77 (gate 4.8)
+   — all pass. The old .18 peak FAILED muted (6.39) and text (14.91) at
+   mid-page depth; .15 is the highest peak that clears every gate.
+   13d ADDENDUM (bg #000 -> #080808; text line above predates 13b's
+   #f0f0f0 -> #b4b4b4): recomputed worst depth = peak .15 over #080808
+   -> rgb(19.7,31.7,40.1): text 8.02 · muted 6.25 · gold-dim 6.31 ·
+   text-bright 13.82 — all >=4.5 (WCAG floor); muted sits 0.25 under the
+   6.5 self-gate. Band stops UNCHANGED (owner-approved look). */
 body{
-  background:var(--bg); color:var(--text);
+  background-color:var(--bg);
+  background-image:linear-gradient(to bottom,
+    rgba(26,123,231,0) 0%,
+    rgba(26,123,231,0) 18%,
+    rgba(30,132,231,.02) 25%,
+    rgba(44,144,229,.05) 32%,
+    rgba(62,155,225,.09) 39%,
+    rgba(76,163,223,.13) 45%,
+    rgba(86,166,222,.15) 50%,
+    rgba(76,163,223,.13) 55%,
+    rgba(62,155,225,.09) 60%,
+    rgba(44,144,229,.05) 64%,
+    rgba(30,132,231,.02) 68%,
+    rgba(26,123,231,0) 72%,
+    rgba(26,123,231,0) 100%);
+  background-repeat:no-repeat;
+  color:var(--text);
   font-family:var(--sans); font-size:16px; line-height:1.6;
   overflow-wrap:anywhere; -webkit-font-smoothing:antialiased;
 }
@@ -168,10 +303,11 @@ body{
    "like going through the atmosphere". No scroll-timeline dependency. */
 
 a{color:var(--gold-dim);text-decoration:none}
-a:hover{color:var(--text);text-decoration:underline;text-underline-offset:3px}
+a:hover{color:var(--text-bright);text-decoration:underline;text-underline-offset:3px}
 a:focus-visible,button:focus-visible{outline:2px solid var(--gold-dim);outline-offset:3px;border-radius:2px}
 /* ::selection (added #12 — accent-family completion; the role system lists
-   selection but the code never had one). Ink = page black, 5.0:1 on sky. */
+   selection but the code never had one). Ink = --bg (4.8:1 on sky since
+   13d's #080808 shift; was 5.0:1 as page black). */
 ::selection{background:var(--gold);color:var(--bg)}
 .wrap{max-width:var(--wrap);margin:0 auto;padding:0 32px}
 .skip{position:absolute;left:-9999px;top:0;background:var(--surface2);color:var(--gold-dim);padding:10px 16px;z-index:100;font-family:var(--mono);font-size:13px}
@@ -180,16 +316,18 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--gold-dim);outline-o
 /* compact sticky bar */
 .navbar{position:sticky;top:0;z-index:50;background:var(--bg);border-bottom:1px solid var(--border)}
 .navbar .inner{max-width:var(--wrap);margin:0 auto;padding:0 32px;height:64px;display:flex;align-items:center;gap:32px}
-.wordmark{font-weight:600;font-size:16.5px;color:var(--text);letter-spacing:-0.01em;white-space:nowrap}
+.wordmark{font-weight:600;font-size:16.5px;color:var(--text-bright);letter-spacing:-0.01em;white-space:nowrap}
 .wordmark .accent{color:var(--gold-dim)}
 .navbar nav{margin-left:auto;display:flex;gap:2px;flex-wrap:wrap}
 .navbar nav a{position:relative;font-family:var(--mono);font-size:12.5px;letter-spacing:0.04em;color:var(--muted);padding:10px 12px;transition:color .15s ease}
-.navbar nav a:hover{color:var(--text);text-decoration:none}
+.navbar nav a:hover{color:var(--text-bright);text-decoration:none}
 .navbar nav a.active{color:var(--gold-dim)}
 .navbar nav a.active::after{content:"";position:absolute;left:12px;right:12px;bottom:4px;height:2px;background:var(--gold-dim);border-radius:1px}
 
-/* hero — asymmetric grid, proof panel right */
-.hero{padding:clamp(56px,9vw,104px) 0 clamp(48px,7vw,80px);border-bottom:1px solid var(--border)}
+/* hero — asymmetric grid, proof panel right. Divider line REMOVED (owner
+   12-13: "single pixel wide gray dividers between our sections … basic and
+   distracting") — spacing + the atmosphere gradient carry the structure now. */
+.hero{padding:clamp(56px,9vw,104px) 0 clamp(48px,7vw,80px)}
 .hero .grid{display:grid;grid-template-columns:1.15fr 0.85fr;gap:clamp(56px,3.5vw,88px);align-items:center}
 .eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:var(--gold-dim);margin:0 0 18px}
 .eyebrow a{color:var(--gold-dim)}
@@ -223,10 +361,13 @@ h1 .accent{color:var(--gold-dim)}
 .proofpanel .val{font-weight:600;font-size:20px;color:var(--gold-dim);letter-spacing:-0.01em;white-space:nowrap}
 .proofpanel .lab{font-size:13px;color:var(--muted);line-height:1.45}
 
-/* sections */
-section{padding:clamp(48px,6.5vw,80px) 0;border-bottom:1px solid var(--border);scroll-margin-top:84px}
+/* sections — no border-bottom divider (owner 12-13, see .hero note) */
+section{padding:clamp(48px,6.5vw,80px) 0;scroll-margin-top:84px}
 .kicker{font-family:var(--mono);font-size:12px;letter-spacing:0.1em;text-transform:uppercase;color:var(--gold-dim);margin:0 0 10px}
 h2{font-size:clamp(26px,3.4vw,34px);font-weight:600;letter-spacing:-0.015em;margin:0 0 22px}
+/* bright text tier (palette 13b): headings carry the measured Apple headline
+   gray; body prose carries the softer body gray (--text) */
+h1,h2,h3{color:var(--text-bright)}
 .about{max-width:76ch;margin:0 0 14px}
 
 /* cards — flagship spans the grid. FINISH (owner-approved, research-video
@@ -331,6 +472,15 @@ footer .inner{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap
   h1{font-size:clamp(60px,3vw,78px)}
   h2{font-size:clamp(34px,1.6vw,42px)}
 }
-@media (min-width:2200px){
-  .cards{grid-template-columns:repeat(3,minmax(0,1fr))}
-}
+/* EDIT-9 (owner decision 2026-12-13, option a): the >=2200px 3-col card
+   tier was REMOVED. At the owner's 2560w it made the harness card 513px
+   tall (5 bullets wrapping in ~581px columns) and row 1 stretched the
+   flagship to match — a measured 267px interior void (52% of the card).
+   Without the tier, >=2200w renders 2-col: the flagship spans full width
+   alone in row 1 (zero stretch, zero void) and the 4 remaining cards form
+   a dense 2x2 (~25-50px slack). The owner's scoped featured-span rule in
+   Projects.astro (grid-column:1/3 at >=2200px) no-ops harmlessly here: in
+   a 2-col grid, 1/3 = both columns = the base 1/-1 span. The wide-display
+   comment above is kept verbatim as the historical record of the 3-col
+   intent; its 3-col sentence is superseded by this note. Type tiers
+   (>=1921px h1/h2) are untouched. */
