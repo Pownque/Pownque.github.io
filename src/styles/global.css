@@ -295,6 +295,11 @@ body{
   background-repeat:no-repeat;
   color:var(--text);
   font-family:var(--sans); font-size:16px; line-height:1.6;
+  /* F2 (P1, owner pick 2B, 2026-12-13): body prose 400->380 — Geist is a
+     self-hosted VARIABLE face (weight axis 100-900, @font-face above), so
+     380 renders natively. UI chrome/colophon restored to 400 by the
+     end-of-file rule; headings + .val carry explicit 500/600. */
+  font-weight:380;
   overflow-wrap:anywhere; -webkit-font-smoothing:antialiased;
 }
 
@@ -368,7 +373,13 @@ h1 .accent{color:var(--gold-dim)}
 }
 
 /* proof panel */
-.proofpanel{background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+/* F4 (P1, owner pick 4B, 2026-12-13): top-lit finish extended to the proof
+   panel — the hook's payoff card now speaks the same surface language as
+   .card: gradient verbatim (color-mix surface2 30% → surface 55%),
+   --highlight top border, dual shadow. Panel keeps 14px radius + overflow.
+   GATE RE-RUN (color-touching pick): worst surface point = gradient top;
+   muted/gold-dim ratios vs it computed 2026-12-13 — DECISIONS P1 entry. */
+.proofpanel{background:linear-gradient(180deg,color-mix(in srgb,var(--surface2) 30%,var(--surface)) 0%,var(--surface) 55%);border:1px solid var(--border);border-top-color:var(--highlight);border-radius:14px;overflow:hidden;box-shadow:0 1px 2px rgb(0 0 0/.45),0 6px 18px -6px rgb(0 0 0/.4)}
 .proofpanel .head{display:flex;align-items:center;gap:8px;padding:14px 20px;border-bottom:1px solid var(--border)}
 .proofpanel .head .dot{width:7px;height:7px;border-radius:50%;background:var(--gold-dim)}
 .proofpanel .head span{font-family:var(--mono);font-size:11.5px;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted)}
@@ -547,3 +558,10 @@ footer .inner{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap
    comment above is kept verbatim as the historical record of the 3-col
    intent; its 3-col sentence is superseded by this note. Type tiers
    (>=1921px h1/h2) are untouched. */
+
+/* F2 restore rule (P1, owner pick 2B): UI chrome + colophon keep the
+   approved 400 while body prose rides 380. Excludes .btn-primary/
+   .wordmark/headings/.val — explicit 500/600 weights win by source order
+   or specificity. Mono labels, nav, ghost button, chips, pill, footer
+   render exactly as approved. */
+.navbar nav a,.btn-ghost,.kicker,.eyebrow,.proofpanel .head span,.chips li,.status,footer{font-weight:400}
