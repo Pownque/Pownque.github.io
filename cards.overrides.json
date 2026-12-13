@@ -13,6 +13,24 @@
     "featured": true,
     "order": 1
   },
+  "ai-harness": {
+    "private": true,
+    "name": "Local AI Agent Harness",
+    "tagline": "A local-first personal AI agent on one dedicated workstation — local inference engine, idle-gated scheduler, voice input, and evals, operated as one system",
+    "status": "active — daily driver",
+    "stack": ["Hermes Agent", "Basalt (local LLM engine)", "Python 3 stdlib", "Windows batch / PowerShell"],
+    "deepdive": "#harness",
+    "highlights": [
+      "444.8–552.8 tok/s decode on a local RTX 5090 bench (195–4,605-token prompts, engine 0.7.2)",
+      "262K context, int8 KV, RAM floor tuned to the box — 768 MiB, not defaults",
+      "One-double-click model swap: stop, flip, reload, open sessions resynced via the gateway API — zero keystrokes",
+      "24/7 ops loop: idle-gated task scheduler, state handoff file, 7 recurring cron jobs",
+      "Every AI capability ships with a measurement pass; every external claim lands in a citation ledger"
+    ],
+    "topics": ["local-llm", "ai-agents", "automation", "windows"],
+    "featured": false,
+    "order": 2
+  },
   "cmg-auto-accept": {
     "name": "CMG Arena Auto-Accept",
     "tagline": "Firefox extension that auto-accepts the match-ready popup — never lose a match to the 30-second timer",
@@ -26,7 +44,7 @@
     ],
     "topics": ["firefox", "webextension", "automation"],
     "featured": false,
-    "order": 2
+    "order": 3
   },
   "subscription-manager": {
     "name": "Subscription Manager",
@@ -40,7 +58,7 @@
     ],
     "topics": ["stdlib", "web-ui", "subscriptions"],
     "featured": false,
-    "order": 3
+    "order": 4
   },
   "Comfy-Sunset": {
     "name": "Comfy-Sunset",
@@ -55,6 +73,6 @@
     ],
     "topics": ["spicetify", "theme", "css", "spotify"],
     "featured": false,
-    "order": 4
+    "order": 5
   }
 }

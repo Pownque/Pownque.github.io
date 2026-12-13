@@ -8,8 +8,11 @@ import Hero from '../components/Hero.astro';
 import About from '../components/About.astro';
 import Projects from '../components/Projects.astro';
 import DeepDive from '../components/DeepDive.astro';
-import Links from '../components/Links.astro';
-import Footer from '../components/Footer.astro';
+import HarnessDeepDive from '../components/HarnessDeepDive.astro';
+// EDIT-8 (owner): "eliminate some of the dead space by putting the footer
+// info in the black space to the side of the horizon" — Links section and
+// Footer unmounted; their content now lives in Descent.astro's .finale-info
+// overlay. Links.astro / Footer.astro stay on disk, unmounted.
 import Descent from '../components/Descent.astro';
 ---
 <Layout>
@@ -20,8 +23,7 @@ import Descent from '../components/Descent.astro';
     <About />
     <Projects />
     <DeepDive />
-    <Links />
+    <HarnessDeepDive />
   </div></main>
-  <Footer />
   <Descent />
 </Layout>

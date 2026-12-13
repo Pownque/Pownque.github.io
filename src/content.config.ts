@@ -20,6 +20,7 @@ const projects = defineCollection({
     status: z.string(),
     stack: z.array(z.string()),
     repo: z.string(),
+    deepdive: z.string().optional(),
     highlights: z.array(z.string()),
     topics: z.array(z.string()),
     featured: z.boolean(),

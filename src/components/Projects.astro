@@ -19,3 +19,19 @@ const rest = projects.filter(p => p.id !== featured?.id);
     {rest.map(p => <ProjectCard card={p} />)}
   </div>
 </section>
+
+<style>
+  /* 5-card grid fix (harness card added 2026-12-13): at >=2200px the cards
+     grid is 3-col and the flagship spans 1 / -1 (global.css), which would
+     orphan the 4th non-featured card. Here the flagship spans 2 of 3
+     columns: flagship + first card form row 1, the remaining three form
+     row 2 — the two-full-rows pattern global.css's wide-tier comment
+     describes. Scoped :global keeps global.css untouched (it carries
+     uncommitted work); the selector's specificity (.cards .card.featured,
+     0-3-0) beats the base rule (0-2-0) regardless of source order.
+     2-col (1001-2199px) and 1-col tiers are already orphan-free with four
+     non-featured cards: 2x2 and stacked. */
+  @media (min-width:2200px){
+    :global(.cards .card.featured){grid-column:1 / 3}
+  }
+</style>

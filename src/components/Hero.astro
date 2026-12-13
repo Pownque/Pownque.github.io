@@ -1,23 +1,41 @@
 ---
-// Asymmetric hero + proof panel — prototype B verbatim. Proof-strip numbers are
+// Asymmetric hero + proof panel — prototype B base; proof-strip numbers are
 // grounded only (v2-D5): eval harness, test suite, citation coverage, AMO signing.
+// 12-13 restructure (owner: "ease them into our metrics"): intro trust line,
+// per-project group labels, plain-language row copy with method fine print.
+// Structure + copy only — colors stay token-driven (palette round is a
+// separate pending verdict).
+// 12-13: hero Résumé button REMOVED per owner ("keep the reference at the
+// bottom") — the résumé link lives in the finale links overlay (Descent).
 ---
 <header class="hero"><div class="wrap"><div class="grid">
   <div>
     <p class="eyebrow">Pittsburgh, PA &middot; remote-friendly &middot; <a href="https://github.com/Pownque">github.com/Pownque</a></p>
     <h1>Seth Luksik<span class="accent">_</span></h1>
     <p class="subtitle">IT support &rarr; AI-assisted development</p>
-    <p class="lede">I build local-first tools with eval harnesses, phase-gated plans, and zero-dependency UIs — and I keep the decision log as part of the artifact.</p>
+    <p class="lede">Local-first tools with eval harnesses, phase-gated plans, and zero-dependency UIs — decision logs kept as part of the artifact.</p>
     <div class="cta-row">
       <a class="btn btn-primary" href="#projects">See the projects</a>
-      <a class="btn btn-ghost" href="/assets/seth-luksik-resume.pdf">Résumé (PDF)</a>
     </div>
   </div>
   <aside class="proofpanel" aria-label="selected results">
     <div class="head"><span class="dot"></span><span>results</span></div>
-    <div class="row"><span class="val">31.6% &rarr; 68.4%</span><span class="lab">priority-exact accuracy, one prompt iteration (eval harness, 38-case golden set)</span></div>
-    <div class="row"><span class="val">183 tests</span><span class="lab">~9 s, no network — stdlib only</span></div>
-    <div class="row"><span class="val">96%</span><span class="lab">advice citation coverage (24/25)</span></div>
-    <div class="row"><span class="val">AMO-signed</span><span class="lab">.xpi distributed via GitHub Releases — Firefox 140+</span></div>
+    <p class="intro">Measured, not claimed — every number below comes from an automated test run on a shipped project.</p>
+    <div class="group">Ticket Triage Assistant</div>
+    <div class="row"><span class="val">31.6% &rarr; 68.4%</span><span class="lab"><span class="plain">It calls the exact right priority — more than doubled after one prompt revision</span><span class="fine">38 labeled test tickets &middot; eval harness</span></span></div>
+    <div class="row"><span class="val">183 tests</span><span class="lab"><span class="plain">The full test suite finishes in about 9 seconds</span><span class="fine">no network &middot; no dependencies &middot; stdlib only</span></span></div>
+    <div class="row"><span class="val">96%</span><span class="lab"><span class="plain">Advice cites the knowledge-base article behind it</span><span class="fine">24 of 25 recommendations traced to a source</span></span></div>
+    <div class="group">CMG Arena Auto-Accept</div>
+    <div class="row"><span class="val">AMO-signed</span><span class="lab"><span class="plain">A Firefox extension reviewed and signed by Mozilla</span><span class="fine">Firefox 140+ &middot; delivered via GitHub Releases</span></span></div>
   </aside>
 </div></div></header>
+
+<style>
+  /* Scoped additions for the restructured proof panel — NEW classes only, so
+     the existing .proofpanel/.val/.lab rules stay in global.css (a file
+     carrying the owner's uncommitted palette + Descent edits). */
+  .proofpanel .intro{margin:0;padding:12px 20px;border-bottom:1px solid var(--border);font-size:12.5px;line-height:1.5;color:var(--muted)}
+  .proofpanel .group{padding:11px 20px 3px;font-family:var(--mono);font-size:10.5px;letter-spacing:0.09em;text-transform:uppercase;color:var(--gold-dim)}
+  .proofpanel .lab .plain{display:block;font-size:13.5px;line-height:1.45;color:var(--text)}
+  .proofpanel .lab .fine{display:block;margin-top:3px;font-family:var(--mono);font-size:11px;line-height:1.45;color:var(--muted)}
+</style>

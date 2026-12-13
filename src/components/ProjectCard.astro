@@ -9,6 +9,7 @@ export type CardData = {
   status: string;
   stack: string[];
   repo: string;
+  deepdive?: string;
   highlights: string[];
   topics: string[];
   featured: boolean;
@@ -75,6 +76,7 @@ function statusKind(s: string): "ok" | "warn" | "err" {
       {p.highlights.map(x => <li>{x}</li>)}
     </ul>
     <p class="topics">{p.topics.join(' · ')}</p>
-    <a class="repo" href={p.repo} target="_blank" rel="noopener">repository ↗</a>
+    {p.deepdive && <a class="repo" href={p.deepdive}>read the deep dive ↓</a>}
+    {p.repo && <a class="repo" href={p.repo} target="_blank" rel="noopener">repository ↗</a>}
   </article>
 )}

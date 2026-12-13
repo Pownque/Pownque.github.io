@@ -19,7 +19,10 @@ Merge rule: cards.overrides.json (hand-written: name, tagline, status, stack,
 highlights, topics, featured, order) wins; the API supplies the repo URL, the
 description fallback, and topics for repos without a curated override list.
 A repo named in the overrides but missing from the public repo list aborts the
-run — no stale cards for deleted, renamed, or private repos.
+run — no stale cards for deleted or renamed repos. An override carrying
+"private": true is the explicit opt-out: its card is hand-written data only
+(no API lookup, no topics fetch, empty repo URL) — for projects with no
+public repo (the local AI harness, owner decision 2026-12-13).
 """
 from __future__ import annotations
 
@@ -59,12 +62,30 @@ def build_cards(user: str, api_base: str, overrides: dict) -> list[dict]:
     for name in sorted(overrides, key=lambda n: overrides[n].get("order", 99)):
         ov = overrides[name]
         api = public.get(name)
-        if api is None:
+        if api is None and not ov.get("private"):
             raise SystemExit(
                 f"error: repo '{name}' is in the overrides but not in the public "
                 f"repo list for {user} — refusing to write a stale card "
-                f"(deleted, renamed, or private?)"
+                f"(deleted or renamed? A hand-written no-repo card needs "
+                f'"private": true in its override)'
             )
+        if api is None:
+            # Private / no-repo card (owner decision 2026-12-13): hand-written
+            # data only — no GitHub API lookup, no topics fetch, empty repo URL.
+            cards.append({
+                "id": ov.get("id", name),
+                "name": ov.get("name", name),
+                "tagline": ov.get("tagline") or "",
+                "status": ov.get("status", ""),
+                "stack": ov.get("stack", []),
+                "repo": "",
+                "deepdive": ov.get("deepdive", ""),
+                "highlights": ov.get("highlights", []),
+                "topics": ov.get("topics", []),
+                "featured": ov.get("featured", False),
+                "order": ov.get("order", 99),
+            })
+            continue
         try:
             topics = fetch_json(f"{api_base}/repos/{user}/{name}/topics").get("names", [])
         except Exception:
@@ -76,6 +97,7 @@ def build_cards(user: str, api_base: str, overrides: dict) -> list[dict]:
             "status": ov.get("status", ""),
             "stack": ov.get("stack", []),
             "repo": api["html_url"],
+            "deepdive": ov.get("deepdive", ""),
             "highlights": ov.get("highlights", []),
             "topics": ov.get("topics") or topics[:6],
             "featured": ov.get("featured", False),
