@@ -1,6 +1,8 @@
 ---
-// Systems deep dive — the local AI harness (2026-12-13). Content: harness-story
-// SITE-DRAFT §B (owner review pending — DRAFT, not shipped). Every number is
+// Systems deep dive — Archimedes, the local AI harness (2026-12-13; named
+// "Archimedes" per owner 2026-12-13 — same name as the Discord bot). Content:
+// harness-story SITE-DRAFT §B (shipped 2026-12-13; the earlier "owner review
+// pending — DRAFT" note was stale). Every number is
 // grounded in the harness's own bench logs, cron definitions, and research
 // ledger (citation ledger: D:\AI\harness-story\citation-ledger.json). Public
 // copy rules honored: no job-lead specifics, no employer-confidential material,
@@ -12,8 +14,8 @@
   <div class="dd-grid">
     <div class="dd-left">
       <p class="kicker">04</p>
-      <h2>systems deep dive — the local ai harness</h2>
-      <p class="dd-intro">The projects above run on a personal AI harness: a local-first agent that operates a dedicated workstation around the clock — no paid APIs in the inference path. It is the machine that builds this site, sweeps job boards every morning, and keeps its own state so any session can pick up where the last one stopped. The numbers below come from the harness's own bench logs, cron definitions, and the research ledger that picked the engine.</p>
+      <h2>systems deep dive — Archimedes</h2>
+      <p class="dd-intro">The projects above run on Archimedes, a personal AI harness: a local-first agent that operates a dedicated workstation around the clock — no paid APIs in the inference path. It is the machine that builds this site, sweeps job boards every morning, and keeps its own state so any session can pick up where the last one stopped. The numbers below come from the harness's own bench logs, cron definitions, and the research ledger that picked the engine.</p>
       <p class="subhead">why it matters</p>
       <p class="dd-intro">Local-first isn't a privacy hobby — it's the constraint that forced the engineering. One consumer box, one serving slot, RAM as the binding constraint: every capability had to earn its place against a fixed memory budget, and every workflow had to survive unattended operation. That's the difference between a chatbot demo and something that runs a real workload daily.</p>
       <p class="subhead">how it works — five layers</p>

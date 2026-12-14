@@ -26,7 +26,7 @@
   },
   {
     "id": "ai-harness",
-    "name": "Local AI Agent Harness",
+    "name": "Archimedes",
     "tagline": "A local-first personal AI agent on one dedicated workstation — local inference engine, idle-gated scheduler, voice input, and evals, operated as one system",
     "status": "active — daily driver",
     "stack": [

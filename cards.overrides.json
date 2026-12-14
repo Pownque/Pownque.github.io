@@ -15,7 +15,7 @@
   },
   "ai-harness": {
     "private": true,
-    "name": "Local AI Agent Harness",
+    "name": "Archimedes",
     "tagline": "A local-first personal AI agent on one dedicated workstation — local inference engine, idle-gated scheduler, voice input, and evals, operated as one system",
     "status": "active — daily driver",
     "stack": ["Hermes Agent", "Basalt (local LLM engine)", "Python 3 stdlib", "Windows batch / PowerShell"],
