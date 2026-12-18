@@ -10,7 +10,9 @@
 // FLAG-4: demo assets = owner decision); the results table carries the column.
 // Kicker 04; Links renumbered 05; nav gains a #harness entry.
 // 2026-12-16: "what's next" gains remote wake / self-healing startup —
-// owner-directed, mirroring the HARNESS-STORY §8 roadmap entry. Copy-only.
+// owner-directed, mirroring the HARNESS-STORY §8 roadmap entry. Restyled the
+// same day into three separated rows (.layers pattern) with tightened copy —
+// owner-directed ("separated and not paragraph style", "a little more concise").
 ---
 <section id="harness" class="reveal">
   <div class="dd-grid">
@@ -46,7 +48,11 @@
       </div>
       <p class="tablenote">Every number above comes from the harness's own bench runs — identical house prompts across engines, labels read from the live engine's API rather than guessed. The bench logs and the 288-row research ledger are the receipts.</p>
       <p class="subhead">what's next</p>
-      <p class="dd-intro">Dynamic model routing — pick the model per workload, which is exactly what the one-double-click switch chain was built for — and the Flash-Next cutover decision. On the horizon after that: remote wake and self-healing startup — bringing the harness back online from an offline state without touching the box, from Wake-on-LAN through boot-triggered self-heal to an authenticated remote-boot hook.</p>
+      <ul class="layers">
+        <li><strong>Dynamic model routing.</strong> Pick the model per workload — the one-double-click switch chain was built for it.</li>
+        <li><strong>Flash-Next cutover.</strong> The staged second engine route, awaiting its decision.</li>
+        <li><strong>Remote wake / self-healing startup.</strong> Bring the harness back online from an offline state without touching the box — Wake-on-LAN, boot-triggered self-heal, or an authenticated remote-boot hook.</li>
+      </ul>
     </div>
   </div>
 </section>
