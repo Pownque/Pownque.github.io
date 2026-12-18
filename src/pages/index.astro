@@ -1,17 +1,18 @@
 ---
-// Page assembly — prototype B structure verbatim: skip link, sticky navbar,
-// hero (outside main), four sections inside main > .wrap, footer. Sections
-// carry the reveal class (guarded scroll reveals, CSS-only).
+// Page assembly — v4 display-first restructure (PLAN-V4 P1, owner-greenlit
+// 2026-12-18): hero → about → projects (five one-at-a-time moment sections)
+// → Descent finale. The in-page deep dives moved to dedicated /projects/<slug>
+// pages — DeepDive.astro / HarnessDeepDive.astro / ProjectCard.astro are
+// retired (content migrated verbatim into the detail pages). Sections carry
+// the reveal class (guarded scroll reveals, CSS-only).
 import Layout from '../layouts/Layout.astro';
 import Navbar from '../components/Navbar.astro';
 import Hero from '../components/Hero.astro';
 import About from '../components/About.astro';
 import Projects from '../components/Projects.astro';
-import DeepDive from '../components/DeepDive.astro';
-import HarnessDeepDive from '../components/HarnessDeepDive.astro';
 // EDIT-8 (owner): "eliminate some of the dead space by putting the footer
-// info in the black space to the side of the horizon" — Links section and
-// Footer unmounted; their content now lives in Descent.astro's .finale-info
+// info in the black space to the side of the horizon" — the Links section and
+// Footer stay unmounted; their content lives in Descent.astro's .finale-info
 // overlay. Links.astro / Footer.astro stay on disk, unmounted.
 import Descent from '../components/Descent.astro';
 ---
@@ -22,8 +23,6 @@ import Descent from '../components/Descent.astro';
   <main id="main"><div class="wrap">
     <About />
     <Projects />
-    <DeepDive />
-    <HarnessDeepDive />
   </div></main>
   <Descent />
 </Layout>

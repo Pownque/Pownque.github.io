@@ -1,0 +1,261 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import Navbar from '../../components/Navbar.astro';
+import { getCollection } from 'astro:content';
+import { statusKind } from '../../lib/status';
+
+// v4 display-first restructure (PLAN-V4 P1, owner-greenlit 2026-12-18):
+// dedicated detail pages at /projects/<slug> — the "details after" half of
+// the owner's direction. Built at compile time from the SAME projects.json
+// collection (zero new runtime, pipeline untouched). ticket-triage and
+// ai-harness carry the deep-dive content migrated VERBATIM from the retired
+// in-page sections (DeepDive.astro / HarnessDeepDive.astro); the other three
+// get card-plus pages (full highlights, stack, topics, repo, visual).
+//
+// Slugs are lowercase-normalized (projects.json has "Comfy-Sunset" with a
+// capital; the route is /projects/comfy-sunset).
+export async function getStaticPaths() {
+  const projects = (await getCollection('projects'))
+    .sort((a, b) => a.data.order - b.data.order);
+  return projects.map((p, i) => ({
+    params: { slug: p.id.toLowerCase() },
+    props: {
+      project: p,
+      num: i + 1,
+      total: projects.length,
+      prev: i > 0 ? projects[i - 1] : null,
+      next: i < projects.length - 1 ? projects[i + 1] : null,
+    },
+  }));
+}
+
+const { project, num, total, prev, next } = Astro.props;
+const p = project.data;
+const slug = p.id.toLowerCase();
+
+// Per-project hero visual (v4 asset phase 2026-12-18 — captured live/real-UI,
+// vision-verified, WebP; dimensions recorded for CLS).
+const VISUALS: Record<string, { src: string; alt: string; w: number; h: number; caption?: string }> = {
+  'ticket-triage': {
+    src: '/assets/ticket-triage-triaged.webp', w: 3840, h: 2160,
+    alt: 'Ticket Triage dashboard, Triaged view: tickets with P1/P2/P3 priority badges, confidence bars, and ✓-cited fix pills',
+    caption: 'The dashboard — Triaged view: priorities, confidence scores, and KB-cited fixes for all 62 triaged tickets. The 38-case golden set re-runs after every prompt change.',
+  },
+  'ai-harness': {
+    src: '/assets/archimedes-console.webp', w: 3840, h: 2240,
+    alt: 'Archimedes harness console: idle-gated scheduler status and Basalt 0.7.2 benchmark rows',
+    caption: "Harness console — scheduler status and Basalt 0.7.2 bench rows, rendered from the harness's own logs. Every number below comes from the same receipts.",
+  },
+  'cmg-auto-accept': {
+    src: '/assets/cmg-popup.webp', w: 1228, h: 914,
+    alt: 'CMG Arena Auto-Accept toolbar popup: auto-accept toggle, status line, and last-accept info',
+    caption: 'The toolbar popup — toggle auto-accept, see status and the last auto-accept time. The icon badge shows state: gold • = ON, green ✓ = just accepted a match.',
+  },
+  'subscription-manager': {
+    src: '/assets/subscription-manager.webp', w: 1784, h: 1083,
+    alt: 'Subscription Manager web UI: monthly totals, subscription table with per-row actions, and add form',
+    caption: 'The web UI — monthly totals, the table, and the add form. Demo rows shown; the server stops ~7 s after the last browser tab closes.',
+  },
+  'comfy-sunset': {
+    src: '/assets/comfy-sunset-preview.webp', w: 1920, h: 1080,
+    alt: 'Comfy-Sunset theme preview rendered in Spotify',
+    caption: 'The Sunset scheme in Spotify — one of five (Sunset, Shadow, Neon, Forest, Sakura). Previews are from the repo.',
+  },
+};
+const visual = VISUALS[slug];
+
+const isDeepDive = slug === 'ticket-triage' || slug === 'ai-harness';
+---
+
+<Layout
+  title={`${p.name} — Seth Luksik`}
+  description={p.tagline}
+  url={`https://pownque.github.io/projects/${slug}/`}
+>
+  <Navbar />
+  <main class="detail">
+    <div class="wrap">
+      <a class="back" href="/#projects">← all projects</a>
+
+      <header class="detail-head">
+        <p class="kicker">
+          project {String(num).padStart(2, '0')} / {String(total).padStart(2, '0')}
+          {p.featured && <span class="flagship-tag">&nbsp;· flagship</span>}
+        </p>
+        <h1>{p.name}</h1>
+        <p class="detail-tagline">{p.tagline}</p>
+        <div class="headrow">
+          <span class={`status status-${statusKind(p.status)}`}>{p.status}</span>
+          {p.repo && <a class="repo-link" href={p.repo} target="_blank" rel="noopener">repository ↗</a>}
+        </div>
+        <ul class="chips">{p.stack.map(x => <li>{x}</li>)}</ul>
+      </header>
+
+      {visual && (
+        <figure class="shot detail-hero">
+          <img src={visual.src} alt={visual.alt} width={visual.w} height={visual.h}>
+          {visual.caption && <figcaption>{visual.caption}</figcaption>}
+        </figure>
+      )}
+
+      <div class="detail-body">
+        {slug === 'ticket-triage' && (
+          <>
+            <p class="dd-intro">The numbers behind the flagship, straight from the repo's eval runs. Most portfolio AI toys generate; this one <strong>measures</strong>: prompts are versioned, and a 38-case golden set re-runs after every prompt change. One calibration iteration, reported in full — including the failure that motivated it.</p>
+            <p class="subhead">eval — one prompt iteration (triage-v1 &rarr; v2)</p>
+            <div class="tablewrap">
+            <table class="evaltable">
+              <thead><tr><th>Metric</th><th>triage-v1 baseline</th><th>triage-v2 (anchored scales)</th></tr></thead>
+              <tbody>
+                <tr><td>Category accuracy</td><td>97.4%</td><td><strong>100%</strong></td></tr>
+                <tr><td>Priority exact</td><td>31.6%</td><td><strong>68.4%</strong></td></tr>
+                <tr><td>Priority within-1</td><td>86.8%</td><td><strong>100%</strong></td></tr>
+                <tr><td>KB hit-rate@3</td><td>96.0%</td><td><strong>96.0%</strong></td></tr>
+                <tr><td>P1 count (expected: 2)</td><td>12 &larr; inflation caught</td><td><strong>2</strong></td></tr>
+                <tr><td>Advice citation coverage</td><td>&mdash;</td><td><strong>96% (24/25)</strong></td></tr>
+              </tbody>
+            </table>
+            </div>
+            <p class="tablenote">The baseline's failure mode was measured, not guessed: the model inflated urgency even when its own rationale acknowledged a workaround. v2 anchors every scale level with examples and caps. Calibration that didn't improve is reported as-is.</p>
+            <p class="subhead">the dashboard — live demo</p>
+            <figure class="shot">
+              <video class="demo-video" controls muted playsinline preload="metadata"
+                poster="/assets/ticket-triage-queue.webp"
+                aria-label="Recorded walkthrough of the Ticket Triage dashboard: scrolling the untriaged queue, opening a triaged ticket's card, and running a live Triage-now batch with the per-ticket feed">
+                <source src="/assets/ticket-triage-demo.mp4" type="video/mp4">
+                Your browser cannot play this video — the walkthrough is also described below.
+              </video>
+              <figcaption>Recorded walkthrough — scroll the queue, open a ticket&rsquo;s triage card and KB-grounded fix, then press <strong>Triage now</strong> for a real batch with the live per-ticket feed. Runs fully local; the dashboard itself is read-only by design (cached results serve it even with the engine down).</figcaption>
+            </figure>
+            <p class="subhead">quickstart — Python 3.10+, stdlib only</p>
+            <pre class="quickstart"><code>python triage.py init            # schema + deterministic 71-ticket corpus
+python triage.py generate
+python triage.py kb sync         # 19 KB runbooks into the DB
+python triage.py list --search vpn    # browse — no engine needed
+python triage.py run T-0042           # AI stage — any OpenAI-compatible engine
+python triage.py eval --run           # score vs the 38-case golden set
+python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</code></pre>
+            <p class="tablenote">Everything except the AI stages runs without an LLM engine — results are cached, the dashboard is read-only. 183 stdlib tests (~9 s, no network). The commands above were smoke-tested from a clean clone against a scratch DB. Full quickstart, architecture docs, and the 5-minute interview demo script: <a href="https://github.com/Pownque/ticket-triage">repo README</a>.</p>
+          </>
+        )}
+
+        {slug === 'ai-harness' && (
+          <>
+            <p class="dd-intro">Archimedes is a personal AI harness: a local-first agent that operates a dedicated workstation around the clock — no paid APIs in the inference path. It is the machine that builds this site, sweeps job boards every morning, and keeps its own state so any session can pick up where the last one stopped. The numbers below come from the harness's own bench logs, cron definitions, and the research ledger that picked the engine.</p>
+            <p class="subhead">why it matters</p>
+            <p class="dd-intro">Local-first isn't a privacy hobby — it's the constraint that forced the engineering. One consumer box, one serving slot, RAM as the binding constraint: every capability had to earn its place against a fixed memory budget, and every workflow had to survive unattended operation. That's the difference between a chatbot demo and something that runs a real workload daily.</p>
+            <p class="subhead">how it works — five layers</p>
+            <ul class="layers">
+              <li><strong>Engine.</strong> Basalt, a Blackwell-specialized inference engine, serving Qwen4-35B-A3B from a self-contained 46.2 GB pack on 127.0.0.1:8080: 262K context, int8 KV cache, single request slot, VRAM-first expert placement (~19.4 GiB). A second route — Qwen3.8-Flash-Next IQ3_XXS, 81.59 GiB pack downloaded and SHA-256-verified in 15.5 minutes — sits staged behind a one-double-click cutover.</li>
+              <li><strong>Agent framework.</strong> Hermes Agent: gateway, sessions, tools (browser, terminal, cron, skills, persistent memory, Discord). Three local TUI patches with contract tests; migrated to 1.0.2 with a documented re-application runbook.</li>
+              <li><strong>Ops layer.</strong> Seven recurring cron jobs; an idle-gated task scheduler (WSJF selection, 7-day starvation cap, contract-gated closes — 42/42 tests) that only runs when no interactive session needs the engine; and a state handoff file a 30-minute keeper cron maintains, so a fresh session resumes with full context instead of re-discovering it.</li>
+              <li><strong>Input/output.</strong> Push-to-talk voice via Parakeet STT (110M EN, int8, CPU-only — never touching the GPU pool; RTF ~0.01, a 7.4 s clip decoded in 0.06 s); image verification through the engine's own vision encoder; results delivered to Discord.</li>
+              <li><strong>Discipline layer.</strong> Skills as institutional memory; a citation ledger that owns every url→id mapping in grounded documents; eval harnesses (the ticket-triage golden set is the proof point); phase-gated plans with append-only decision logs.</li>
+            </ul>
+            <p class="subhead">results — measured, from the harness's own logs</p>
+            <div class="tablewrap">
+            <table class="evaltable">
+              <thead><tr><th>Area</th><th>Number</th><th>Source</th></tr></thead>
+              <tbody>
+                <tr><td>Decode (Basalt 0.7.2)</td><td><strong>444.8–552.8 tok/s</strong> across 195–4,605-token prompts</td><td>bench log</td></tr>
+                <tr><td>Time to first token</td><td>0.14–0.28 s</td><td>bench log</td></tr>
+                <tr><td>Engine migration</td><td>llama.cpp 183–223 → Basalt 0.6.2 349.7–392.5 → <strong>0.7.2 444.8–552.8 tok/s</strong>, identical methodology</td><td>bench logs</td></tr>
+                <tr><td>Model swap</td><td>one double-click; 54 s full chain; zero keystrokes; verified 3 ways</td><td>switch run log</td></tr>
+                <tr><td>Engine selection</td><td>15 research passes, 288 cited evidence rows, write-time integrity gate</td><td>research ledger</td></tr>
+                <tr><td>Tool-call reliability</td><td><strong>6/6</strong> structured JSON parsed and correct on every bench</td><td>bench log</td></tr>
+              </tbody>
+            </table>
+            </div>
+            <p class="tablenote">Every number above comes from the harness's own bench runs — identical house prompts across engines, labels read from the live engine's API rather than guessed. The bench logs and the 288-row research ledger are the receipts.</p>
+            <p class="subhead">what's next</p>
+            <ul class="layers">
+              <li><strong>Dynamic model routing.</strong> Pick the model per workload — the one-double-click switch chain was built for it.</li>
+              <li><strong>Flash-Next cutover.</strong> The staged second engine route, awaiting its decision.</li>
+              <li><strong>Remote wake / self-healing startup.</strong> Bring the harness back online from an offline state without touching the box — Wake-on-LAN, boot-triggered self-heal, or an authenticated remote-boot hook.</li>
+            </ul>
+          </>
+        )}
+
+        {!isDeepDive && (
+          <>
+            <p class="subhead">what it does</p>
+            <ul class="highlights detail-highlights">
+              {p.highlights.map(x => <li>{x}</li>)}
+            </ul>
+            <p class="subhead">topics</p>
+            <p class="topics-line">{p.topics.join(' · ')}</p>
+            {p.repo && (
+              <p class="dd-intro">Source: <a href={p.repo} target="_blank" rel="noopener">{p.repo.replace('https://', '')}</a></p>
+            )}
+          </>
+        )}
+      </div>
+
+      <nav class="detail-pager" aria-label="project navigation">
+        {prev
+          ? <a href={`/projects/${prev.id.toLowerCase()}/`}>← {prev.data.name}</a>
+          : <span aria-hidden="true"></span>}
+        <a class="pager-home" href="/#projects">all projects</a>
+        {next
+          ? <a href={`/projects/${next.id.toLowerCase()}/`}>{next.data.name} →</a>
+          : <span aria-hidden="true"></span>}
+      </nav>
+    </div>
+  </main>
+</Layout>
+
+<script>
+  // Scroll-triggered autoplay for the dashboard demo — migrated verbatim from
+  // DeepDive.astro (owner-requested; they explicitly want it to fire, so NO
+  // prefers-reduced-motion skip — controls remain visible for manual pause/scrub).
+  // Starts at ~35% visibility, pauses on exit, restarts from the top on re-entry
+  // after it ended. Muted (the recording has no audio track) so browser autoplay
+  // policies allow it. Only the ticket-triage page carries the video; the guard
+  // makes this a no-op everywhere else.
+  const demo = document.querySelector('video.demo-video');
+  if (demo) {
+    demo.muted = true;
+    demo.dataset.autoplay = 'armed';
+    new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          if (demo.ended) demo.currentTime = 0;
+          demo.play().catch((err) => {
+            console.warn('[demo-video] autoplay blocked:', err && err.name, err && err.message);
+          });
+        } else {
+          demo.pause();
+        }
+      }
+    }, { threshold: 0.35 }).observe(demo);
+  }
+</script>
+
+<style>
+  /* Detail-page scoped styles (v4 P1). Tokens come from global.css; the
+     .layers rule is migrated from the retired HarnessDeepDive.astro scoped
+     block (identical values). */
+  .back{display:inline-block;margin:28px 0 10px;font-family:var(--mono);font-size:13px;color:var(--muted);text-decoration:none}
+  .back:hover{color:var(--gold-dim)}
+  .detail-head{margin:6px 0 30px}
+  .detail-head h1{font-size:clamp(34px,4.4vw,52px);font-weight:600;letter-spacing:-0.02em;margin:8px 0 10px;line-height:1.08}
+  .detail-tagline{font-size:clamp(15px,1.5vw,19px);line-height:1.5;color:var(--muted);max-width:72ch;margin:0 0 18px}
+  .headrow{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+  .repo-link{font-family:var(--mono);font-size:13px;color:var(--gold-dim);text-decoration:none}
+  .repo-link:hover{text-decoration:underline}
+  .detail-hero{margin:0 0 44px}
+  .detail-hero img{width:100%;height:auto;border:1px solid var(--border);border-radius:12px;display:block;background:#000}
+  .detail-body{max-width:920px}
+  .detail-body .dd-intro{max-width:72ch}
+  .layers{list-style:none;margin:14px 0 26px;padding:0;display:grid;gap:12px}
+  .layers li{border-left:2px solid var(--border);padding-left:14px;font-size:14px;line-height:1.55;color:var(--muted)}
+  .layers li strong{color:var(--text);font-weight:600}
+  .detail-highlights{font-size:15px;max-width:72ch}
+  .detail-highlights li{margin:7px 0}
+  .topics-line{color:var(--muted);font-family:var(--mono);font-size:12.5px;margin:0 0 10px}
+  .detail-pager{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:60px 0 48px;padding-top:26px;border-top:1px solid var(--border);font-family:var(--mono);font-size:13px}
+  .detail-pager a{color:var(--muted);text-decoration:none}
+  .detail-pager a:hover{color:var(--gold-dim)}
+  .pager-home{color:var(--gold-dim)!important}
+  .shot video.demo-video{width:100%;height:auto;display:block;border:1px solid var(--border);border-radius:12px;background:#000;aspect-ratio:16/9}
+</style>

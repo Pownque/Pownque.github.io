@@ -1,13 +1,31 @@
 ---
 import '../styles/global.css';
+
+// v4 (2026-12-18, PLAN-V4 P1): head metadata is parameterized so the
+// /projects/<slug> detail pages carry their own title/description/canonical.
+// Defaults preserve the homepage values byte-for-byte.
+interface Props {
+  title?: string;
+  description?: string;
+  url?: string;
+  image?: string;
+  imageAlt?: string;
+}
+const {
+  title = 'Seth Luksik — projects & process',
+  description = 'Seth Luksik — IT support → AI-assisted development. Portfolio: local-first zero-dependency tools with eval harnesses and phase-gated process. Pittsburgh / remote.',
+  url = 'https://pownque.github.io/',
+  image = 'https://pownque.github.io/og-image.png',
+  imageAlt = 'Seth Luksik — IT support / AI-assisted development. Local-first tools with eval harnesses and phase-gated process.',
+} = Astro.props;
 ---
 <!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Seth Luksik — projects &amp; process</title>
-<meta name="description" content="Seth Luksik — IT support → AI-assisted development. Portfolio: local-first zero-dependency tools with eval harnesses and phase-gated process. Pittsburgh / remote.">
+<title>{title}</title>
+<meta name="description" content={description}>
 <meta name="theme-color" content="#080808">
 <!-- ?v=2 cache-bust (2026-12-13): versioned icon URLs force a fresh fetch after
      re-tints — owner reported a stale cached gilded favicon in a long-open tab;
@@ -17,18 +35,18 @@ import '../styles/global.css';
 <link rel="icon" href="/favicon.ico?v=2" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Seth Luksik — projects &amp; process">
-<meta property="og:description" content="Seth Luksik — IT support → AI-assisted development. Portfolio: local-first zero-dependency tools with eval harnesses and phase-gated process. Pittsburgh / remote.">
-<meta property="og:url" content="https://pownque.github.io/">
-<meta property="og:image" content="https://pownque.github.io/og-image.png">
+<meta property="og:title" content={title}>
+<meta property="og:description" content={description}>
+<meta property="og:url" content={url}>
+<meta property="og:image" content={image}>
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Seth Luksik — IT support / AI-assisted development. Local-first tools with eval harnesses and phase-gated process.">
+<meta property="og:image:alt" content={imageAlt}>
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Seth Luksik — projects &amp; process">
-<meta name="twitter:description" content="Seth Luksik — IT support → AI-assisted development. Portfolio: local-first zero-dependency tools with eval harnesses and phase-gated process. Pittsburgh / remote.">
-<meta name="twitter:image" content="https://pownque.github.io/og-image.png">
-<link rel="canonical" href="https://pownque.github.io/">
+<meta name="twitter:title" content={title}>
+<meta name="twitter:description" content={description}>
+<meta name="twitter:image" content={image}>
+<link rel="canonical" href={url}>
 </head>
 <body>
 <slot />

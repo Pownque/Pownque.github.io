@@ -1,37 +1,110 @@
 ---
-// Projects section — cards render AT BUILD TIME from the committed
-// projects.json via the typed content collection (v2 acceptance: view-source
-// shows card markup; no JS required). Sort + featured-first mirror v1's
-// client-side renderer exactly (order asc, featured card spans the grid).
+// Projects section — v4 display-first restructure (PLAN-V4 P1, owner direction:
+// "as you scroll down you're exposed to one project at a time instead of a grid
+// of all of them"). The 5-card grid is replaced by five full-viewport MOMENT
+// sections: display-level content only (name, tagline, ≤3 highlights, status,
+// one visual, details link). All detail-layer content lives on the
+// /projects/<slug> pages. Renders AT BUILD TIME from the committed
+// projects.json via the typed content collection (grounding gate unchanged).
 import { getCollection } from 'astro:content';
-import ProjectCard from './ProjectCard.astro';
+import { statusKind } from '../lib/status';
 
 const projects = (await getCollection('projects'))
   .sort((a, b) => a.data.order - b.data.order);
-const featured = projects.find(p => p.data.featured);
-const rest = projects.filter(p => p.id !== featured?.id);
+
+// Per-project moment visuals (v4 asset phase 2026-12-18 — live captures /
+// real UI / repo previews, vision-verified). Dimensions recorded for CLS.
+const MOMENT_VISUALS: Record<string, { src: string; alt: string; w: number; h: number }> = {
+  'ticket-triage': {
+    src: '/assets/ticket-triage-queue.webp', w: 3840, h: 2160,
+    alt: 'Ticket Triage dashboard: the untriaged queue with live stats — 71 tickets, 62 triaged, confidence 0.84',
+  },
+  'ai-harness': {
+    src: '/assets/archimedes-console.webp', w: 3840, h: 2240,
+    alt: 'Archimedes harness console: idle-gated scheduler status and Basalt 0.7.2 benchmark rows',
+  },
+  'cmg-auto-accept': {
+    src: '/assets/cmg-popup.webp', w: 1228, h: 914,
+    alt: 'CMG Arena Auto-Accept toolbar popup with the auto-accept toggle',
+  },
+  'subscription-manager': {
+    src: '/assets/subscription-manager.webp', w: 1784, h: 1083,
+    alt: 'Subscription Manager web UI: monthly totals, subscription table with per-row actions, and add form',
+  },
+  'Comfy-Sunset': {
+    src: '/assets/comfy-sunset-preview.webp', w: 1920, h: 1080,
+    alt: 'Comfy-Sunset theme preview rendered in Spotify',
+  },
+};
 ---
-<section id="projects" class="reveal">
-  <p class="kicker">02</p>
-  <h2>projects</h2>
-  <div class="cards">
-    {featured && <ProjectCard card={featured} featured />}
-    {rest.map(p => <ProjectCard card={p} />)}
-  </div>
-</section>
+
+<div id="projects" class="projects">
+  <header class="projects-head reveal">
+    <p class="kicker">02</p>
+    <h2>projects</h2>
+    <p class="projects-lede">Five tools, one standard. Click any project for the full story — evals, demos, and quickstarts live on its page.</p>
+  </header>
+
+  {projects.map(p => {
+    const v = MOMENT_VISUALS[p.id];
+    const href = `/projects/${p.id.toLowerCase()}/`;
+    return (
+      <section class={`moment reveal${p.data.featured ? ' flagship' : ''}`} id={p.id.toLowerCase()} aria-label={p.data.name}>
+        <div class="moment-text">
+          <p class="kicker moment-num">
+            {String(p.data.order).padStart(2, '0')}
+            {p.data.featured && <span class="flagship-tag">&nbsp;· flagship</span>}
+          </p>
+          <h3 class="moment-name"><a href={href}>{p.data.name}</a></h3>
+          <p class="moment-tagline">{p.data.tagline}</p>
+          <span class={`status status-${statusKind(p.data.status)}`}>{p.data.status}</span>
+          <ul class="highlights moment-highlights">
+            {p.data.highlights.slice(0, 3).map(x => <li>{x}</li>)}
+          </ul>
+          <a class="moment-details" href={href}>details →</a>
+        </div>
+        {v && (
+          <a class="moment-visual" href={href} tabindex="-1" aria-hidden="true">
+            <img src={v.src} alt="" width={v.w} height={v.h} loading="lazy">
+          </a>
+        )}
+      </section>
+    );
+  })}
+</div>
 
 <style>
-  /* 5-card grid fix (harness card added 2026-12-13): at >=2200px the cards
-     grid is 3-col and the flagship spans 1 / -1 (global.css), which would
-     orphan the 4th non-featured card. Here the flagship spans 2 of 3
-     columns: flagship + first card form row 1, the remaining three form
-     row 2 — the two-full-rows pattern global.css's wide-tier comment
-     describes. Scoped :global keeps global.css untouched (it carries
-     uncommitted work); the selector's specificity (.cards .card.featured,
-     0-3-0) beats the base rule (0-2-0) regardless of source order.
-     2-col (1001-2199px) and 1-col tiers are already orphan-free with four
-     non-featured cards: 2x2 and stacked. */
-  @media (min-width:2200px){
-    :global(.cards .card.featured){grid-column:1 / 3}
+  /* Moment sections (v4 P1 skeleton; P3 adds the arrival choreography, P4 the
+     surface/typography alignment). Layout language from the owner's narrowed
+     references: one project per viewport moment (jasonyuan's vertical work
+     list, owner-preferred over tiles), generous dark space between moments
+     (resend's "emerges like a scene"), chapter kickers retained (joegarner).
+     Desktop: min-height 100svh + centered two-column grid. Narrow screens:
+     auto height + stacked (a 100vh box on a phone clips content). */
+  .projects-head{padding:clamp(56px,7vw,96px) 0 clamp(8px,1.5vw,24px)}
+  .projects-lede{color:var(--muted);font-size:clamp(14px,1.3vw,16.5px);max-width:64ch;margin:-8px 0 0}
+  .moment{
+    display:grid;
+    grid-template-columns:minmax(0,5fr) minmax(0,7fr);
+    gap:clamp(32px,4vw,72px);
+    align-items:center;
+    min-height:100svh;
+    padding:clamp(48px,6vw,96px) 0;
+  }
+  .moment-text{min-width:0}
+  .moment-num{margin-bottom:14px}
+  .moment-name{font-size:clamp(30px,3.6vw,46px);font-weight:600;letter-spacing:-0.02em;line-height:1.06;margin:0 0 12px}
+  .moment-name a{color:inherit;text-decoration:none}
+  .moment-name a:hover{color:var(--gold-dim)}
+  .moment-tagline{font-size:clamp(15px,1.4vw,18px);line-height:1.5;color:var(--muted);max-width:54ch;margin:0 0 18px}
+  .moment-highlights{margin:18px 0 22px;font-size:14.5px;max-width:54ch}
+  .moment-highlights li{margin:6px 0}
+  .moment-details{font-family:var(--mono);font-size:14px;color:var(--gold-dim);text-decoration:none}
+  .moment-details:hover{text-decoration:underline}
+  .moment-visual{min-width:0;display:block}
+  .moment-visual img{width:100%;height:auto;display:block;border:1px solid var(--border);border-radius:12px;background:#000;box-shadow:0 16px 48px -16px rgb(0 0 0/.55);transition:border-color .16s var(--ease-out)}
+  .moment-visual:hover img{border-color:var(--highlight)}
+  @media (max-width:1000px){
+    .moment{grid-template-columns:1fr;min-height:0;gap:28px;padding:clamp(44px,9vw,72px) 0}
   }
 </style>

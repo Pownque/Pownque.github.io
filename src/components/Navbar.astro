@@ -1,11 +1,13 @@
 ---
-// Compact sticky bar — prototype B verbatim (owner-picked direction, 2026-12-11).
+// Compact sticky bar — prototype B structure; v4 restructure (2026-12-18,
+// PLAN-V4 P1 + owner decision 6): section links are root-absolute hash links
+// (/#about etc.) so the bar works from the homepage AND the /projects/<slug>
+// detail pages. The deep-dive/archimedes anchor entries are gone — those
+// sections became dedicated detail pages.
 const sectionLinks = [
-  { href: '#about', label: 'about' },
-  { href: '#projects', label: 'projects' },
-  { href: '#triage', label: 'deep dive' },
-  { href: '#harness', label: 'archimedes' },
-  { href: '#links', label: 'links' },
+  { href: '/#about', label: 'about' },
+  { href: '/#projects', label: 'projects' },
+  { href: '/#links', label: 'links' },
 ];
 ---
 <div class="navbar"><div class="inner">
@@ -17,21 +19,28 @@ const sectionLinks = [
 </div></div>
 
 <script>
-  // scroll-spy — prototype B + bottom-of-page guard (owner decision b, 2026-12-11);
-  // the only runtime JS on the page (~0.8 KB).
+  // scroll-spy — v4: nav links are /#id form (root-absolute), so the spy maps
+  // by hash. Pages without main section[id] (the detail pages) skip setup
+  // entirely — no bottom-guard highlight on them. Bottom guard + the
+  // authoritative-at-max-scroll behavior are preserved (owner decision b,
+  // 2026-12-11; 2026-12-12 fix). NEW in v4: the homepage moment sections
+  // (one project per viewport) map to the "projects" nav entry so the
+  // highlight persists through the one-at-a-time flow.
   (function(){
-    var links=document.querySelectorAll('.navbar nav a[href^="#"]');
+    var sections=document.querySelectorAll('main section[id]');
+    if(!sections.length)return;
+    var links=document.querySelectorAll('.navbar nav a[href*="#"]');
     var map={};
-    links.forEach(function(a){map[a.getAttribute('href').slice(1)]=a;});
+    links.forEach(function(a){
+      var h=a.getAttribute('href');var i=h.indexOf('#');
+      if(i>=0)map[h.slice(i+1)]=a;
+    });
+    var projLink=null;
+    links.forEach(function(a){if(a.getAttribute('href')==='/#projects')projLink=a;});
+    document.querySelectorAll('main section.moment').forEach(function(s){
+      if(projLink)map[s.id]=projLink;
+    });
     if(!('IntersectionObserver' in window))return;
-    // Bottom guard (owner decision b, 2026-12-11): at max scroll the last section
-    // can't reach the detection band. Force the last section active when the page
-    // rests at the bottom. No visual change.
-    // 2026-12-12 fix: the guard is now AUTHORITATIVE at max scroll — the IO
-    // callback checks it first. At the current geometry the tall #triage section
-    // still crosses the -40%/-55% band at the page bottom, so its IO callback
-    // fired after the scroll handler and overwrote #links (pre-existing on the
-    // live site at 1920x1080 and 2560x1440, found during the wide-display pass).
     function guardBottom(){
       var d=document.documentElement;
       if(scrollY<d.scrollHeight-innerHeight-2)return false;
@@ -43,13 +52,15 @@ const sectionLinks = [
       if(guardBottom())return;
       entries.forEach(function(e){
         if(e.isIntersecting){
-          links.forEach(function(a){a.classList.remove('active');});
           var a=map[e.target.id];
-          if(a)a.classList.add('active');
+          if(a){ // unmapped sections keep the previous highlight (v4)
+            links.forEach(function(x){x.classList.remove('active');});
+            a.classList.add('active');
+          }
         }
       });
     },{rootMargin:'-40% 0px -55% 0px'});
-    document.querySelectorAll('main section[id]').forEach(function(s){obs.observe(s);});
+    sections.forEach(function(s){obs.observe(s);});
     addEventListener('scroll',guardBottom,{passive:true});
     addEventListener('resize',guardBottom,{passive:true});
   })();
