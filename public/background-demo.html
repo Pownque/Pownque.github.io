@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Background band demo — previous vs current</title>
+<style>
+  :root{ --bg:#080808; }
+  *{box-sizing:border-box}
+  body{margin:0;background:#101014;color:#c8c8d0;font:14px/1.55 "Segoe UI",system-ui,sans-serif;}
+  header{padding:26px 32px 14px;border-bottom:1px solid #26262c;background:#101014;}
+  h1{font-size:18px;margin:0 0 8px;color:#e8e8ee;font-weight:600}
+  .intro{font-size:13px;color:#9a9aa6;max-width:1200px;margin:0 0 6px}
+  .intro b{color:#c8c8d0}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:16px 32px 80px;align-items:start;}
+  .col{position:relative;}
+  .label{position:sticky;top:0;z-index:10;background:#16161c;color:#d8d8e0;font:12px/1.45 ui-monospace,Consolas,monospace;padding:8px 10px;border:1px solid #26262c;border-radius:8px 8px 0 0;}
+  .label small{display:block;color:#8a8a96;font-size:11px;margin-top:2px}
+  .strip{position:relative;height:9879px;border:1px solid #26262c;border-top:none;border-radius:0 0 8px 8px;}
+  /* A — PREVIOUS: the original 13-stop fade, no dither (the build when the bands were first reported) */
+  .strip.a{background-color:var(--bg);background-image:linear-gradient(to bottom,
+    rgba(26,123,231,0) 0%,
+    rgba(26,123,231,0) 18%,
+    rgba(30,132,231,.02) 25%,
+    rgba(44,144,229,.05) 32%,
+    rgba(62,155,225,.09) 39%,
+    rgba(76,163,223,.13) 45%,
+    rgba(86,166,222,.15) 50%,
+    rgba(76,163,223,.13) 55%,
+    rgba(62,155,225,.09) 60%,
+    rgba(44,144,229,.05) 64%,
+    rgba(30,132,231,.02) 68%,
+    rgba(26,123,231,0) 72%,
+    rgba(26,123,231,0) 100%);}
+  /* B — CURRENT: smoothed 57-stop fade + independent-channel chroma dither (everything shipped since) */
+  .strip.b{background-color:var(--bg);background-image:linear-gradient(to bottom,
+    rgba(26,123,231,0) 0%,
+    rgba(26,123,231,0) 18%,
+    rgba(26,123,231,0.0010) 19%,
+    rgba(27,125,231,0.0038) 20%,
+    rgba(28,126,231,0.0078) 21%,
+    rgba(28,129,231,0.0122) 22%,
+    rgba(29,130,231,0.0162) 23%,
+    rgba(30,132,231,0.0190) 24%,
+    rgba(30,132,231,0.0200) 25%,
+    rgba(31,133,231,0.0215) 26%,
+    rgba(33,134,231,0.0256) 27%,
+    rgba(35,137,230,0.0317) 28%,
+    rgba(39,139,230,0.0383) 29%,
+    rgba(41,142,229,0.0444) 30%,
+    rgba(43,143,229,0.0485) 31%,
+    rgba(44,144,229,0.0500) 32%,
+    rgba(45,145,229,0.0520) 33%,
+    rgba(47,146,228,0.0575) 34%,
+    rgba(51,148,227,0.0655) 35%,
+    rgba(55,151,227,0.0745) 36%,
+    rgba(59,153,226,0.0825) 37%,
+    rgba(61,154,225,0.0880) 38%,
+    rgba(62,155,225,0.0900) 39%,
+    rgba(63,156,225,0.0927) 40%,
+    rgba(66,157,224,0.1000) 41%,
+    rgba(69,159,224,0.1100) 42%,
+    rgba(72,161,224,0.1200) 43%,
+    rgba(75,162,223,0.1273) 44%,
+    rgba(76,163,223,0.1300) 45%,
+    rgba(77,163,223,0.1319) 46%,
+    rgba(79,164,223,0.1369) 47%,
+    rgba(83,165,222,0.1431) 48%,
+    rgba(85,166,222,0.1481) 49%,
+    rgba(86,166,222,0.1500) 50%,
+    rgba(85,166,222,0.1481) 51%,
+    rgba(83,165,222,0.1431) 52%,
+    rgba(79,164,223,0.1369) 53%,
+    rgba(77,163,223,0.1319) 54%,
+    rgba(76,163,223,0.1300) 55%,
+    rgba(75,162,223,0.1262) 56%,
+    rgba(71,160,224,0.1162) 57%,
+    rgba(67,158,224,0.1038) 58%,
+    rgba(63,156,225,0.0938) 59%,
+    rgba(62,155,225,0.0900) 60%,
+    rgba(59,153,226,0.0841) 61%,
+    rgba(53,150,227,0.0700) 62%,
+    rgba(47,146,228,0.0559) 63%,
+    rgba(44,144,229,0.0500) 64%,
+    rgba(42,142,229,0.0456) 65%,
+    rgba(37,138,230,0.0350) 66%,
+    rgba(32,134,231,0.0244) 67%,
+    rgba(30,132,231,0.0200) 68%,
+    rgba(29,131,231,0.0171) 69%,
+    rgba(28,128,231,0.0100) 70%,
+    rgba(27,124,231,0.0029) 71%,
+    rgba(26,123,231,0) 72%,
+    rgba(26,123,231,0) 100%);}
+  .strip.b::after{content:"";position:absolute;inset:0;background-image:url(/assets/dither-noise.png);background-repeat:repeat;opacity:0.036;pointer-events:none;}
+  /* C — CURRENT fade, dither REMOVED (isolates the overlay's contribution) */
+  .strip.c{background-color:var(--bg);background-image:linear-gradient(to bottom,
+    rgba(26,123,231,0) 0%,
+    rgba(26,123,231,0) 18%,
+    rgba(26,123,231,0.0010) 19%,
+    rgba(27,125,231,0.0038) 20%,
+    rgba(28,126,231,0.0078) 21%,
+    rgba(28,129,231,0.0122) 22%,
+    rgba(29,130,231,0.0162) 23%,
+    rgba(30,132,231,0.0190) 24%,
+    rgba(30,132,231,0.0200) 25%,
+    rgba(31,133,231,0.0215) 26%,
+    rgba(33,134,231,0.0256) 27%,
+    rgba(35,137,230,0.0317) 28%,
+    rgba(39,139,230,0.0383) 29%,
+    rgba(41,142,229,0.0444) 30%,
+    rgba(43,143,229,0.0485) 31%,
+    rgba(44,144,229,0.0500) 32%,
+    rgba(45,145,229,0.0520) 33%,
+    rgba(47,146,228,0.0575) 34%,
+    rgba(51,148,227,0.0655) 35%,
+    rgba(55,151,227,0.0745) 36%,
+    rgba(59,153,226,0.0825) 37%,
+    rgba(61,154,225,0.0880) 38%,
+    rgba(62,155,225,0.0900) 39%,
+    rgba(63,156,225,0.0927) 40%,
+    rgba(66,157,224,0.1000) 41%,
+    rgba(69,159,224,0.1100) 42%,
+    rgba(72,161,224,0.1200) 43%,
+    rgba(75,162,223,0.1273) 44%,
+    rgba(76,163,223,0.1300) 45%,
+    rgba(77,163,223,0.1319) 46%,
+    rgba(79,164,223,0.1369) 47%,
+    rgba(83,165,222,0.1431) 48%,
+    rgba(85,166,222,0.1481) 49%,
+    rgba(86,166,222,0.1500) 50%,
+    rgba(85,166,222,0.1481) 51%,
+    rgba(83,165,222,0.1431) 52%,
+    rgba(79,164,223,0.1369) 53%,
+    rgba(77,163,223,0.1319) 54%,
+    rgba(76,163,223,0.1300) 55%,
+    rgba(75,162,223,0.1262) 56%,
+    rgba(71,160,224,0.1162) 57%,
+    rgba(67,158,224,0.1038) 58%,
+    rgba(63,156,225,0.0938) 59%,
+    rgba(62,155,225,0.0900) 60%,
+    rgba(59,153,226,0.0841) 61%,
+    rgba(53,150,227,0.0700) 62%,
+    rgba(47,146,228,0.0559) 63%,
+    rgba(44,144,229,0.0500) 64%,
+    rgba(42,142,229,0.0456) 65%,
+    rgba(37,138,230,0.0350) 66%,
+    rgba(32,134,231,0.0244) 67%,
+    rgba(30,132,231,0.0200) 68%,
+    rgba(29,131,231,0.0171) 69%,
+    rgba(28,128,231,0.0100) 70%,
+    rgba(27,124,231,0.0029) 71%,
+    rgba(26,123,231,0) 72%,
+    rgba(26,123,231,0) 100%);}
+  /* D — FLAT CONTROL: no gradient at all */
+  .strip.d{background-color:var(--bg);}
+  .mark{position:absolute;left:0;right:0;height:0;border-top:1px dashed rgba(232,193,90,.4);z-index:5;pointer-events:none;}
+  .mark span{position:absolute;left:6px;top:3px;font:10px/1.4 ui-monospace,Consolas,monospace;color:rgba(232,193,90,.6);background:rgba(8,8,10,.72);padding:1px 5px;border-radius:3px;white-space:nowrap;}
+</style>
+</head>
+<body>
+<header>
+  <h1>Background band demo — previous vs current</h1>
+  <p class="intro">Four full-height columns (9879px, same as the homepage) showing the same gradient zones at the same scroll positions — scroll and compare. <b>Dashed gold markers</b> sit at the fade's top edge (18%), peak (50%), and bottom edge (72%) — the zones you've been pointing at.</p>
+  <p class="intro"><b>A</b> = the background exactly as it was when you first reported the bands (original 13-stop fade, no dither). <b>B</b> = everything shipped since (smoothed 57-stop fade + chroma dither). <b>C</b> = current fade with the dither removed — tells us whether the overlay is helping or hurting. <b>D</b> = flat black, no fade at all — <b>if you see bands in D too, they are not coming from the fade</b> (monitor, browser compositing, or something else entirely). That answer decides the next fix.</p>
+</header>
+<div class="grid">
+  <div class="col">
+    <div class="label">A — PREVIOUS<small>original 13-stop fade · no dither</small></div>
+    <div class="strip a">
+      <div class="mark" style="top:1778px"><span>top edge · 18%</span></div>
+      <div class="mark" style="top:4940px"><span>peak · 50%</span></div>
+      <div class="mark" style="top:7113px"><span>bottom edge · 72%</span></div>
+    </div>
+  </div>
+  <div class="col">
+    <div class="label">B — CURRENT<small>smoothed 57-stop fade + chroma dither</small></div>
+    <div class="strip b">
+      <div class="mark" style="top:1778px"><span>top edge · 18%</span></div>
+      <div class="mark" style="top:4940px"><span>peak · 50%</span></div>
+      <div class="mark" style="top:7113px"><span>bottom edge · 72%</span></div>
+    </div>
+  </div>
+  <div class="col">
+    <div class="label">C — CURRENT, NO DITHER<small>57-stop fade · overlay removed</small></div>
+    <div class="strip c">
+      <div class="mark" style="top:1778px"><span>top edge · 18%</span></div>
+      <div class="mark" style="top:4940px"><span>peak · 50%</span></div>
+      <div class="mark" style="top:7113px"><span>bottom edge · 72%</span></div>
+    </div>
+  </div>
+  <div class="col">
+    <div class="label">D — FLAT CONTROL<small>no gradient · no dither</small></div>
+    <div class="strip d">
+      <div class="mark" style="top:1778px"><span>18%</span></div>
+      <div class="mark" style="top:4940px"><span>50%</span></div>
+      <div class="mark" style="top:7113px"><span>72%</span></div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
