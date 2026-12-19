@@ -42,6 +42,12 @@ import Descent from '../components/Descent.astro';
       const doc = document, w = window;
       // Reduced motion => engine off (matches the scroll-behavior:smooth gate).
       if (w.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      // Mobile gate (owner 2026-12-19): snap is a PC/desktop feature — inert at or
+      // below the site's layout breakpoint (1000px, Projects.astro's stack point),
+      // where the one-project-per-viewport moment design doesn't apply. Re-evaluated
+      // live: gate() runs on every scroll, so resizing across the breakpoint arms
+      // or disarms the engine without a reload.
+      const MOBILE_MQ = w.matchMedia('(max-width: 1000px)');
 
       const EXIT_PX = 48, DEAD_PX = 60, SNAP_MARGIN = 84;
       const SLOW_MODE = new URLSearchParams(location.search).get('slow') === '1';
@@ -101,6 +107,7 @@ import Descent from '../components/Descent.astro';
 
       function gate(){
         if (animating) return;
+        if (MOBILE_MQ.matches) { if (gateOn) setGate(false); return; }  // mobile: inert
         const y = w.scrollY;
         if (gateOn) {
           if (dir < 0 && y < S1 - EXIT_PX) setGate(false);
@@ -116,7 +123,7 @@ import Descent from '../components/Descent.astro';
       // position-based init (scroll restoration / load mid-block)
       (function(){
         const y = w.scrollY;
-        gateOn = y > S1 - ENTER_OUTER && y < S5 + ENTER_OUTER;
+        gateOn = !MOBILE_MQ.matches && y > S1 - ENTER_OUTER && y < S5 + ENTER_OUTER;
         anchor = nearestSnapPoint(snaps, y).pos;
       })();
 
@@ -137,6 +144,7 @@ import Descent from '../components/Descent.astro';
       }
 
       function maybeSnap(){
+        if (MOBILE_MQ.matches) return;   // mobile: never decide, even off the scroll path
         if (animating || !gateOn) return;
         // input-quiet guard: hands still on the wheel => don't fragment the gesture
         if (performance.now() - lastInputT < QUIET_MS) {
