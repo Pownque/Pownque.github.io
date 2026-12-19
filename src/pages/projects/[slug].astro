@@ -205,14 +205,14 @@ python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</
             <p class="subhead">vendor specific settings</p>
             <p class="dd-intro">Tile colors are dynamic: the plugin detects the hardware behind each sensor &mdash; CPU vendor (Intel/AMD), GPU vendor (NVIDIA/AMD) &mdash; and drives the tile palette from it. The property inspector previews every change live through the production renderer.</p>
             <p class="subhead">instant replay toggle</p>
-            <p class="dd-intro">Three-state control for NVIDIA Instant Replay (ShadowPlay): off, on, and an amber state for the case where the replay buffer runs while the overlay is disabled — with transient busy feedback and time-gated presses so a held key can&rsquo;t double-fire.</p>
-            <figure class="shot detail-hero" style="max-width:640px">
+            <p class="dd-intro">Three-state control for NVIDIA Instant Replay (ShadowPlay): off, on, and an amber state for the case where the replay buffer runs while the overlay is disabled. Every accepted press also shows the WORKING tile &mdash; instant confirmation while the 2&ndash;3s toggle payload runs &mdash; then locks the tile until the payload and its gate clear, so mashing or a held key can&rsquo;t double-fire or cycle modes.</p>
+            <figure class="shot detail-hero" style="max-width:920px">
               <img src="/assets/stream-deck-nvidia.webp" alt="NVIDIA Instant Replay Stream Deck tile states: off (red), on (green), overlay-off (amber), working (white)" width="2416" height="580" loading="lazy">
               <figcaption class="ir-captions">
-                <span><b>off</b> &mdash; replay disabled</span>
-                <span><b>on</b> &mdash; replay armed</span>
-                <span><b>overlayoff</b> &mdash; buffer running, overlay disabled</span>
-                <span><b>working</b> &mdash; transient busy feedback: instant confirmation while the 2&ndash;3s payload runs; the lock blocks mashing and double-fires</span>
+                <span><i class="ir-dot" style="--c:#ff4d4d"></i><b>off</b> &mdash; replay disabled</span>
+                <span><i class="ir-dot" style="--c:#4ade80"></i><b>on</b> &mdash; replay armed</span>
+                <span><i class="ir-dot" style="--c:#fbbf24"></i><b>overlayoff</b> &mdash; buffer running, overlay disabled</span>
+                <span><i class="ir-dot" style="--c:#d1d5db"></i><b>working</b> &mdash; transient busy feedback</span>
               </figcaption>
             </figure>
             <p class="subhead">how they&rsquo;re built</p>
@@ -308,13 +308,21 @@ python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</
      aspect ratio under the cap. */
   .detail-hero.hero-flush{width:fit-content;max-width:100%}
   .detail-hero.hero-flush img{border:none;border-radius:2.115% / 2.969%;background:transparent;width:auto;max-width:100%;max-height:48vh}
-  /* IR strip captions: real text below the tiles -- the baked-in sheet
-     subtexts shrank to ~6px at display size and were unreadable on the
-     owner's high-density monitor (2026-12-19). Four columns align under the
-     four tiles (image = 4x580 + 3x32 gaps -> centers 12/37/63/88%; figure
-     widened 500->640px when the working tile joined, owner 2026-12-19). */
-  .ir-captions{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:12px;font-size:15px;line-height:1.5;color:var(--muted);text-align:center}
+  /* IR strip captions: a state legend tied to the tiles above (owner
+     2026-12-19, round 2: the narrow 4-column text stacks read badly --
+     "mostly like reading a vertical stack of text"). Redesign: figure at
+     body width (920px) so each caption column is ~220px; short one-line
+     labels with a state-colored dot sampled from the actual tile renders
+     (#ff4d4d / #4ade80 / #fbbf24 / #d1d5db) correlate each caption with its
+     tile; the working tile's full purpose lives in the intro paragraph
+     where it reads as prose, not a wrapped tower. */
+  /* Selector bumped to .detail-hero .ir-captions (0,2,0) to out-specify
+     global.css's ".shot figcaption{max-width:64ch}" (0,1,1) -- that cap was
+     silently pinning the figcaption to 636px no matter how wide the figure
+     got, which is what kept the captions in narrow stacked columns. */
+  .detail-hero .ir-captions{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:14px;font-size:15px;line-height:1.5;color:var(--muted);text-align:center;max-width:none}
   .ir-captions b{color:var(--text-bright);font-weight:600}
+  .ir-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:7px;vertical-align:middle}
   .detail-body{max-width:920px}
   .detail-body .dd-intro{max-width:72ch}
   .layers{list-style:none;margin:14px 0 26px;padding:0;display:grid;gap:12px}
