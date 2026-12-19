@@ -107,7 +107,13 @@ const {
       }
       cancelAnimationFrame(raf);
       const docH = document.documentElement.scrollHeight;
-      const W = Math.max(window.innerWidth, document.documentElement.scrollWidth);
+      // Canvas width = CLIENT width (layout viewport, excludes scrollbars) -- NOT
+      // innerWidth/scrollWidth: those include/absorb the vertical scrollbar's 15px,
+      // and an over-wide canvas is itself an absolutely-positioned overflow source:
+      // it triggered a horizontal scrollbar (gray bar across the page bottom,
+      // covering the fade's bottom edge -- owner-reported 2026-12-19, intermittent
+      // because it only fires when the vertical scrollbar is present).
+      const W = document.documentElement.clientWidth;
       // Band expansion: S=1 -> approved 18-72% band (homepage computes S=1 exactly).
       // Short pages widen the band around the page-50% peak; the cap 1.5625 = 50/32
       // is where the rise side reaches the page top. The approved gradient FUNCTION

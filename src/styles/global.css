@@ -242,7 +242,11 @@
 }
 
 *{box-sizing:border-box}
-html,body{margin:0;padding:0}
+html{margin:0;padding:0;overflow-x:clip}  /* clip guard: document-level horizontal overflow can
+  never produce a scrollbar again (the 2026-12-19 gray-bar incident: an over-wide
+  absolutely-positioned element triggered one). Internal scrollers (.tablewrap, pre)
+  keep their own overflow-x:auto. */
+body{margin:0;padding:0}
 @media (prefers-reduced-motion: no-preference){ html{scroll-behavior:smooth} }
 /* TWO-FADE ATMOSPHERE (owner, 2026-12-13, EDIT-7 — pivot away from the
    bottom-anchored ladder + baked-glow approach, which he felt was
