@@ -108,18 +108,7 @@ const isGroup = slug === 'stream-deck-utilities';
 
       {visual && (
         <figure class={`shot detail-hero${slug === 'stream-deck-utilities' ? ' hero-flush' : ''}`} style={visual.heroW ? `max-width:${visual.heroW}px` : ''}>
-          <div class="hero-img-wrap">
-            <img src={visual.src} alt={visual.alt} width={visual.w} height={visual.h}>
-            {slug === 'stream-deck-utilities' && (
-              <div class="deck-annos" aria-hidden="true">
-                <div class="anno anno-h" style="left:0.6%;top:30.4%"><span class="anno-txt">armed &mdash; replay records</span><span class="anno-arrow-h"></span></div>
-                <div class="anno anno-h" style="left:0.6%;top:50%"><span class="anno-txt">disabled &mdash; no replay</span><span class="anno-arrow-h"></span></div>
-                <div class="anno anno-h" style="left:0.6%;top:69.6%"><span class="anno-txt">recording on, overlay hidden</span><span class="anno-arrow-h"></span></div>
-                <div class="anno anno-v" style="left:63.8%;top:78.8%"><span class="anno-arrow-v"></span><span class="anno-txt">starts/stops HWiNFO64</span></div>
-                <div class="anno anno-v" style="left:77.6%;top:78.8%"><span class="anno-arrow-v"></span><span class="anno-txt">HWiNFO not running</span></div>
-              </div>
-            )}
-          </div>
+          <img src={visual.src} alt={visual.alt} width={visual.w} height={visual.h}>
           {visual.caption && <figcaption>{visual.caption}</figcaption>}
         </figure>
       )}
@@ -301,20 +290,6 @@ python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</
      own backdrop (which matches the page tone) IS the edge, and the baked-in
      glow behind the device carries the depth (owner 2026-12-19). */
   .detail-hero.hero-flush img{border:none;border-radius:0}
-  /* device-mockup callouts (stream-deck-utilities only): CSS overlay, never
-     baked into the base image. Positions are % of the image box, matched to
-     the composite's key grid (owner 2026-12-19). Hidden on small screens. */
-  .hero-img-wrap{position:relative}
-  .deck-annos{position:absolute;inset:0;pointer-events:none}
-  .anno{position:absolute;display:flex;align-items:center;gap:7px}
-  .anno-h{transform:translateY(-50%);width:16.2%}  /* span ends at the NVIDIA tile's left edge (16.8%) */
-  .anno-txt{font-size:clamp(10px,0.62vw,12.5px);line-height:1.35;color:#e8e8e8;background:rgba(10,10,13,0.86);border:1px solid rgba(232,198,106,0.42);border-radius:6px;padding:3px 8px;max-width:clamp(110px,12vw,235px)}
-  .anno-arrow-h{flex:1;min-width:18px;height:2px;background:#e8c66a;position:relative}
-  .anno-arrow-h::after{content:"";position:absolute;right:-1px;top:-4px;border-left:8px solid #e8c66a;border-top:5px solid transparent;border-bottom:5px solid transparent}
-  .anno-v{flex-direction:column;transform:translateX(-50%);gap:4px;align-items:center}
-  .anno-arrow-v{width:2px;height:clamp(16px,1.7vw,26px);background:#e8c66a;position:relative}
-  .anno-arrow-v::before{content:"";position:absolute;top:-1px;left:-4px;border-bottom:8px solid #e8c66a;border-left:5px solid transparent;border-right:5px solid transparent}
-  @media (max-width:700px){.deck-annos{display:none}}
   .detail-body{max-width:920px}
   .detail-body .dd-intro{max-width:72ch}
   .layers{list-style:none;margin:14px 0 26px;padding:0;display:grid;gap:12px}

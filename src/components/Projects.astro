@@ -68,7 +68,7 @@ const MOMENT_VISUALS: Record<string, { src: string; alt: string; w: number; h: n
           <a class="moment-details" href={href}>details →</a>
         </div>
         {v && (
-          <a class="moment-visual" href={href} tabindex="-1" aria-hidden="true">
+          <a class={`moment-visual${p.id === 'stream-deck-utilities' ? ' flush' : ''}`} href={href} tabindex="-1" aria-hidden="true">
             <img src={v.src} alt="" width={v.w} height={v.h} loading="lazy">
           </a>
         )}
@@ -114,6 +114,10 @@ const MOMENT_VISUALS: Record<string, { src: string; alt: string; w: number; h: n
      convention as .navbar nav a,.btn,.skip in global.css. */
   .moment-visual,.moment-visual:hover{background-image:none;text-decoration:none}
   .moment-visual img{width:100%;height:auto;display:block;border:1px solid var(--border);border-radius:12px;background:#000;box-shadow:0 16px 48px -16px rgb(0 0 0/.55),0 0 0 0 rgb(255 255 255/0),0 0 0 0 rgb(255 255 255/0),0 0 0 0 rgb(255 255 255/0),0 0 0 0 rgb(255 255 255/0);transition:box-shadow .28s var(--ease-out)}
+  /* stream-deck moment runs flush (owner 2026-12-19): no frame, no radius --
+     the mockup's backdrop blends into the page; the base drop shadow and the
+     hover/tap glow layers stay. */
+  .moment-visual.flush img{border:none;border-radius:0}
   /* Hover glow — owner direction 2026-12-19, rounds 3-5. The white glow sits
      OVER the depth shadow (shadow stays; rounds 3-4 shipped it that way and the
      owner validated the look). Round 5: the old 2-layer glow (22px/23.4% +
