@@ -298,8 +298,15 @@ python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</
      border-radius matches the device's rounded-corner curve proportionally
      (native R=50 on 2364x1684 -> 2.115%/2.969% = circular at ANY display
      size) so any glow hugs the rounded silhouette instead of painting a
-     square wedge into the transparent corner notches (owner 2026-12-19). */
-  .detail-hero.hero-flush img{border:none;border-radius:2.115% / 2.969%;background:transparent}
+     square wedge into the transparent corner notches (owner 2026-12-19).
+     Viewport-height cap (owner 2026-12-19, round 2): "I should be able to
+     look at our picture and the title at the same time and potentially some
+     of the information below so I don't have to scroll up and down past the
+     picture" -- 48vh keeps header + hero + caption + a body peek on screen
+     at any window height; width:auto + max-width/max-height preserve the
+     aspect ratio under the cap. */
+  .detail-hero.hero-flush{width:fit-content;max-width:100%}
+  .detail-hero.hero-flush img{border:none;border-radius:2.115% / 2.969%;background:transparent;width:auto;max-width:100%;max-height:48vh}
   /* IR strip captions: real text below the tiles -- the baked-in sheet
      subtexts shrank to ~6px at display size and were unreadable on the
      owner's high-density monitor (2026-12-19). Three columns align under
