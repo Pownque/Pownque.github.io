@@ -68,7 +68,7 @@ const VISUALS: Record<string, { src: string; alt: string; w: number; h: number; 
     caption: 'The Sunset scheme in Spotify — one of five (Sunset, Shadow, Neon, Forest, Sakura). Previews are from the repo.',
   },
   'stream-deck-utilities': {
-    src: '/assets/stream-deck-device.webp', w: 2960, h: 2080,
+    src: '/assets/stream-deck-device.webp', w: 2540, h: 1880,
     alt: 'Stream Deck tile previews composited on a 15-key deck: NVIDIA Instant Replay states, six live HWiNFO sensor tiles, the HWiNFO toggle, and an OFFLINE example',
     caption: 'The full tile family on a 15-key deck template — NVIDIA Instant Replay states down the left column, six live HWiNFO sensor tiles at their deck positions, and the master toggle plus an OFFLINE example along the bottom. Rendered by the production renderer from the live deck profile; values are live readings from the capture moment.',
   },
@@ -289,7 +289,7 @@ python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</
   /* stream-deck hero runs flush: no frame, no corner radius -- the mockup's
      own backdrop (which matches the page tone) IS the edge, and the baked-in
      glow behind the device carries the depth (owner 2026-12-19). */
-  .detail-hero.hero-flush img{border:none;border-radius:0}
+  .detail-hero.hero-flush img{border:none;border-radius:0;background:transparent}
   .detail-body{max-width:920px}
   .detail-body .dd-intro{max-width:72ch}
   .layers{list-style:none;margin:14px 0 26px;padding:0;display:grid;gap:12px}
