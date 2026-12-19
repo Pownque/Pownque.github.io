@@ -58,10 +58,13 @@ const {
 // 0.02); noise overlays cannot fix that ("the gradient underneath was already rounded
 // before the noise arrived" -- measured 0.38->0.46). Drawing pixels with triangular
 // noise of +/-1/255 BEFORE rounding scores 0.02 in Firefox and is at most one level,
-// so it is invisible as texture. The body CSS gradient stays as instant paint +
-// fallback; this canvas covers ONLY the 18-72% band (the region with quantization
-// steps; outside it the gradient is flat base) behind content at z-index:-1.
-// Aperiodic (triangular, per-pixel): no row-coherent structure, no ordered pattern.
+// so it is invisible as texture. The body CSS gradient is the instant paint + fallback;
+// once the canvas paints its first rows it retires the CSS gradient (single source,
+// no mismatch) and the canvas covers the fade band behind content at z-index:-1.
+// Band geometry adapts to page height (owner option 2, 2026-12-19): short pages widen
+// the band around the page-50% peak so the slope never drops below ~40px/unit; tall
+// pages (the 9879px homepage) keep the approved 18-72% band exactly. Aperiodic
+// (triangular, per-pixel): no row-coherent structure, no ordered pattern.
 (() => {
   const ANCHORS = [
     [18,26,123,231,0],[25,30,132,231,.02],[32,44,144,229,.05],[39,62,155,225,.09],
@@ -89,7 +92,10 @@ const {
     return [8*(1-a) + r*a, 8*(1-a) + g*a, 8*(1-a) + b*a];
   }
   const clamp = v => v < 0 ? 0 : v > 255 ? 255 : v;
-  let cv = null, raf = 0, resizeT = 0;
+  // Slope floor: px of rise per 32 B-channel steps (40px/unit). Pages whose 18-72%
+  // band would be steeper than this get a proportionally wider band (owner option 2).
+  const TARGET_RISE = 1280;
+  let cv = null, raf = 0, resizeT = 0, bgCleared = false;
   function draw() {
     try {
       if (!cv) {
@@ -102,8 +108,15 @@ const {
       cancelAnimationFrame(raf);
       const docH = document.documentElement.scrollHeight;
       const W = Math.max(window.innerWidth, document.documentElement.scrollWidth);
-      const top = Math.round(docH * 0.18);
-      const H = Math.round(docH * 0.54);
+      // Band expansion: S=1 -> approved 18-72% band (homepage computes S=1 exactly).
+      // Short pages widen the band around the page-50% peak; the cap 1.5625 = 50/32
+      // is where the rise side reaches the page top. The approved gradient FUNCTION
+      // is untouched -- page positions remap onto it (identity at S=1).
+      const S = Math.min(1.5625, Math.max(1, TARGET_RISE / (0.32 * docH)));
+      const BT = 50 - 32 * S;   // band top, page-%
+      const BB = 50 + 22 * S;   // band bottom, page-%
+      const top = Math.round(docH * BT / 100);
+      const H = Math.round(docH * (BB - BT) / 100);
       if (H <= 0 || W <= 0) return;
       cv.width = W; cv.height = H;
       cv.style.top = top + 'px';
@@ -118,8 +131,10 @@ const {
       function chunk() {
         const yEnd = Math.min(y + CHUNK, H);
         for (; y < yEnd; y++) {
+          // Remap page position onto the approved 18-72% shape space (identity at S=1)
           const pct = (top + y) / docH * 100;
-          const c = gradAt(pct);
+          const local = (pct - BT) / (BB - BT);
+          const c = gradAt(18 + local * 54);
           const r = c[0], g = c[1], b = c[2];
           const row = y * W * 4;
           for (let x = 0; x < W; x++) {
@@ -130,11 +145,17 @@ const {
             d[i + 3] = 255;
           }
         }
-        ctx.putImageData(img, 0, 0);  // full upload per chunk: uncomputed rows stay
-                                       // transparent -> CSS gradient shows through ->
-                                       // progressive reveal. (The 5-arg dirty-rect form
-                                       // throws "Overload resolution failed" in some
-                                       // Chromium builds -- measured 2026-12-19.)
+        ctx.putImageData(img, 0, 0);  // full upload per chunk. (The 5-arg dirty-rect
+        // form throws "Overload resolution failed" in some Chromium builds --
+        // measured 2026-12-19.)
+        if (!bgCleared) {
+          // First successful paint: retire the CSS gradient so the canvas is the
+          // single source -- no CSS/canvas mismatch during the progressive reveal
+          // (uncomputed rows show flat base instead of the CSS band). If the canvas
+          // never paints, the CSS gradient (18-72%) remains as the fallback.
+          document.body.style.backgroundImage = 'none';
+          bgCleared = true;
+        }
         if (y < H) raf = requestAnimationFrame(chunk);
       }
       chunk();
