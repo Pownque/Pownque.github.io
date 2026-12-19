@@ -107,7 +107,7 @@ const isGroup = slug === 'stream-deck-utilities';
       </header>
 
       {visual && (
-        <figure class="shot detail-hero" style={visual.heroW ? `max-width:${visual.heroW}px` : ''}>
+        <figure class={`shot detail-hero${slug === 'stream-deck-utilities' ? ' hero-flush' : ''}`} style={visual.heroW ? `max-width:${visual.heroW}px` : ''}>
           <div class="hero-img-wrap">
             <img src={visual.src} alt={visual.alt} width={visual.w} height={visual.h}>
             {slug === 'stream-deck-utilities' && (
@@ -297,6 +297,10 @@ python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</
   .repo-link:hover{text-decoration:underline}
   .detail-hero{margin:0 0 44px}
   .detail-hero img{width:100%;height:auto;border:1px solid var(--border);border-radius:12px;display:block;background:#000}
+  /* stream-deck hero runs flush: no frame, no corner radius -- the mockup's
+     own backdrop (which matches the page tone) IS the edge, and the baked-in
+     glow behind the device carries the depth (owner 2026-12-19). */
+  .detail-hero.hero-flush img{border:none;border-radius:0}
   /* device-mockup callouts (stream-deck-utilities only): CSS overlay, never
      baked into the base image. Positions are % of the image box, matched to
      the composite's key grid (owner 2026-12-19). Hidden on small screens. */
