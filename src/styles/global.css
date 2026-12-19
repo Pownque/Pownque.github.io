@@ -290,64 +290,17 @@ html,body{margin:0;padding:0}
    brightness are unchanged — only the creases are gone. */
 body{
   background-color:var(--bg);
-  background-image:linear-gradient(to bottom,
-    rgba(26,123,231,0) 0%,
-    rgba(26,123,231,0) 18%,
-    rgba(26,123,231,0.0010) 19%,
-    rgba(27,125,231,0.0038) 20%,
-    rgba(28,126,231,0.0078) 21%,
-    rgba(28,129,231,0.0122) 22%,
-    rgba(29,130,231,0.0162) 23%,
-    rgba(30,132,231,0.0190) 24%,
-    rgba(30,132,231,0.0200) 25%,
-    rgba(31,133,231,0.0215) 26%,
-    rgba(33,134,231,0.0256) 27%,
-    rgba(35,137,230,0.0317) 28%,
-    rgba(39,139,230,0.0383) 29%,
-    rgba(41,142,229,0.0444) 30%,
-    rgba(43,143,229,0.0485) 31%,
-    rgba(44,144,229,0.0500) 32%,
-    rgba(45,145,229,0.0520) 33%,
-    rgba(47,146,228,0.0575) 34%,
-    rgba(51,148,227,0.0655) 35%,
-    rgba(55,151,227,0.0745) 36%,
-    rgba(59,153,226,0.0825) 37%,
-    rgba(61,154,225,0.0880) 38%,
-    rgba(62,155,225,0.0900) 39%,
-    rgba(63,156,225,0.0927) 40%,
-    rgba(66,157,224,0.1000) 41%,
-    rgba(69,159,224,0.1100) 42%,
-    rgba(72,161,224,0.1200) 43%,
-    rgba(75,162,223,0.1273) 44%,
-    rgba(76,163,223,0.1300) 45%,
-    rgba(77,163,223,0.1319) 46%,
-    rgba(79,164,223,0.1369) 47%,
-    rgba(83,165,222,0.1431) 48%,
-    rgba(85,166,222,0.1481) 49%,
-    rgba(86,166,222,0.1500) 50%,
-    rgba(85,166,222,0.1481) 51%,
-    rgba(83,165,222,0.1431) 52%,
-    rgba(79,164,223,0.1369) 53%,
-    rgba(77,163,223,0.1319) 54%,
-    rgba(76,163,223,0.1300) 55%,
-    rgba(75,162,223,0.1262) 56%,
-    rgba(71,160,224,0.1162) 57%,
-    rgba(67,158,224,0.1038) 58%,
-    rgba(63,156,225,0.0938) 59%,
-    rgba(62,155,225,0.0900) 60%,
-    rgba(59,153,226,0.0841) 61%,
-    rgba(53,150,227,0.0700) 62%,
-    rgba(47,146,228,0.0559) 63%,
-    rgba(44,144,229,0.0500) 64%,
-    rgba(42,142,229,0.0456) 65%,
-    rgba(37,138,230,0.0350) 66%,
-    rgba(32,134,231,0.0244) 67%,
-    rgba(30,132,231,0.0200) 68%,
-    rgba(29,131,231,0.0171) 69%,
-    rgba(28,128,231,0.0100) 70%,
-    rgba(27,124,231,0.0029) 71%,
-    rgba(26,123,231,0) 72%,
-    rgba(26,123,231,0) 100%);
+  /* The fade is an IMAGE, not a CSS gradient. Firefox dithers CSS gradients
+     with a structured ~8x8 pattern (~1-unit, row-coherent) that reads as faint
+     horizontal bands where the fade is steepest (~34%/~61%) -- measured in the
+     owner's Firefox captures: period-8 autocorrelation peaks in every gradient
+     column, absent in Chromium. Browsers do not dither image data, so a
+     pre-rendered strip bypasses the gradient path entirely. 8x2000 RGBA->RGB
+     strip, exact same cosine-interpolated anchors, composited over #080808,
+     stretched with background-size:100% 100% (432 bytes). The noise overlay
+     (body::after) still dithers the 8-bit steps from stretching. */
+  background-image:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAfQCAIAAABwp4kQAAABd0lEQVR42u3ZQRLDIAgAQO3kkP9/2H6g6cROJwJur3sqAoLp53m2T79Xu/gBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEgIR2tdSO7GqguJvAKpkkHVSgYAAHjsxtHhIp1HFxLX9i6TpYOKFV37hxSNkQzJwu7aXnK0+hUAwEW/URe1NNwfPzzvGD+yVtR8dP84hbsNhKTcY40tFeiJwOyjDL4vDYLow/qvM8Pl0VqXgn1j6cX3Qf3KGg4AqNfC6w+Qfdc9ylf97MOdEzSLZn2ZACBKnY8LGPU73JAMj+fVEydYPnfXdobqhaP1xapzAMAz5TyK1/nSy2vfoWj+nyebMuanpWRTxtHG0AAy787153azqITbZhktv59f35wh63z+ol86DhruZk5wbNpek5Wa+wPocEGfvOdDovtIUV8z6hxU/e9qw1wCPNbs+mxoMSn7HUd0AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAV3uWBVLzY8sX+AAAAAElFTkSuQmCC");
+  background-size:100% 100%;
   background-repeat:no-repeat;
   color:var(--text);
   font-family:var(--sans); font-size:16px; line-height:1.6;
