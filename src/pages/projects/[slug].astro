@@ -68,7 +68,11 @@ const VISUALS: Record<string, { src: string; alt: string; w: number; h: number; 
     caption: 'The Sunset scheme in Spotify — one of five (Sunset, Shadow, Neon, Forest, Sakura). Previews are from the repo.',
   },
   'stream-deck-utilities': {
-    src: '/assets/stream-deck-device.webp', w: 2364, h: 1684,
+    // heroW caps the 1.40:1 device cutout at the sibling-page hero band:
+    // 1520px -> 1083px tall, matching ticket-triage/comfy-sunset (1048) and
+    // subscription-manager (1127). Unconstrained it rendered 1776x1353 --
+    // "way too big" (owner 2026-12-19, same pattern as the CMG popup fix).
+    src: '/assets/stream-deck-device.webp', w: 2364, h: 1684, heroW: 1520,
     alt: 'Stream Deck tile previews composited on a 15-key deck: NVIDIA Instant Replay states, six live HWiNFO sensor tiles, the HWiNFO toggle, and an OFFLINE example',
     caption: 'The full tile family on a 15-key deck template — NVIDIA Instant Replay states down the left column, six live HWiNFO sensor tiles at their deck positions, and the master toggle plus an OFFLINE example along the bottom. Rendered by the production renderer from the live deck profile; values are live readings from the capture moment.',
   },
