@@ -359,23 +359,33 @@ body{
   overflow-wrap:anywhere; -webkit-font-smoothing:antialiased;
 }
 
-/* Dither overlay (owner report 2026-12-19): the TWO-FADE atmosphere quantizes
-   into faint horizontal bands — ~1-luminance-unit steps at 8-bit depth in the
-   steep zones of the fade, most visible mid-page (moments 02/04): "a band
-   going horizontally across ... pretty faint so you have to look pretty
-   close." A fixed ultra-fine grayscale SVG-noise layer breaks the quantization
-   steps — the classic banding fix. Opacity 2.2% => ~±1-unit dither variance
-   with ~3 units of black lift (imperceptible on this palette); static (no
-   motion), pointer-events:none, one GPU-composited layer. It also dithers the
-   hover glows and dark image fills, which band for the same reason. */
+/* Dither overlay (owner report 2026-12-19, rounds 1-2): two banding artifacts
+   on this dark palette, both 8-bit quantization of subtle gradients.
+   Round 1: the TWO-FADE's luminance steps + the glow's — fixed with a fine
+   grayscale noise layer (~±0.7 variance). Round 2 (owner: "the tile glow has
+   the SAME color banding issue. I haven't seen a noticeable change"): the
+   remaining bands are CHROMA steps — the blue fade IS a chroma gradient
+   (B-R swings 1→20 across the band) and the glow falloff crosses a chroma
+   boundary (bg +2 → glow core -7) — and GRAYSCALE noise has ZERO chroma
+   variance by definition, so round 1 could not touch them. Round 2 attempt A
+   (colored feTurbulence SVG, no saturate step) measured only ±0.77 chroma
+   noise: feTurbulence channels are ~67% correlated with each other, so even
+   "colored" SVG noise dithers chroma only partially. Final: a PIL-generated
+   96x96 noise tile with TRUE per-channel independence (measured correlations
+   ~0.00) at 3.6% opacity => ~±0.67 luminance AND ~±1.4 chroma variance —
+   above the ~1-unit quantization steps on both axes, ~+4 luminance lift.
+   Static, pointer-events:none, one GPU-composited layer; dithers the fade,
+   the glows, and dark image fills. Tile: /assets/dither-noise.png (25KB,
+   seed 20261219, sigma 28 mean 128). */
 body::after{
   content:"";
   position:fixed;
   inset:0;
   z-index:9999;
   pointer-events:none;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
-  opacity:0.028;
+  background-image:url(/assets/dither-noise.png);
+  background-repeat:repeat;
+  opacity:0.036;
 }
 
 /* GLOW FROM BELOW — RETIRED 2026-12-12 (owner: "two wavy blue lines that
