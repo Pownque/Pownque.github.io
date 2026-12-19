@@ -206,12 +206,13 @@ python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</
             <p class="dd-intro">Tile colors are dynamic: the plugin detects the hardware behind each sensor &mdash; CPU vendor (Intel/AMD), GPU vendor (NVIDIA/AMD) &mdash; and drives the tile palette from it. The property inspector previews every change live through the production renderer.</p>
             <p class="subhead">instant replay toggle</p>
             <p class="dd-intro">Three-state control for NVIDIA Instant Replay (ShadowPlay): off, on, and an amber state for the case where the replay buffer runs while the overlay is disabled — with transient busy feedback and time-gated presses so a held key can&rsquo;t double-fire.</p>
-            <figure class="shot detail-hero" style="max-width:500px">
-              <img src="/assets/stream-deck-nvidia.webp" alt="NVIDIA Instant Replay Stream Deck tile states: off (red), on (green), overlay-off (amber)" width="1804" height="580" loading="lazy">
+            <figure class="shot detail-hero" style="max-width:640px">
+              <img src="/assets/stream-deck-nvidia.webp" alt="NVIDIA Instant Replay Stream Deck tile states: off (red), on (green), overlay-off (amber), working (white)" width="2416" height="580" loading="lazy">
               <figcaption class="ir-captions">
                 <span><b>off</b> &mdash; replay disabled</span>
                 <span><b>on</b> &mdash; replay armed</span>
                 <span><b>overlayoff</b> &mdash; buffer running, overlay disabled</span>
+                <span><b>working</b> &mdash; transient busy feedback: instant confirmation while the 2&ndash;3s payload runs; the lock blocks mashing and double-fires</span>
               </figcaption>
             </figure>
             <p class="subhead">how they&rsquo;re built</p>
@@ -309,9 +310,10 @@ python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</
   .detail-hero.hero-flush img{border:none;border-radius:2.115% / 2.969%;background:transparent;width:auto;max-width:100%;max-height:48vh}
   /* IR strip captions: real text below the tiles -- the baked-in sheet
      subtexts shrank to ~6px at display size and were unreadable on the
-     owner's high-density monitor (2026-12-19). Three columns align under
-     the three tiles (image = 3x580 + 2x32 gaps -> centers 16/50/84%). */
-  .ir-captions{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px;font-size:15px;line-height:1.5;color:var(--muted);text-align:center}
+     owner's high-density monitor (2026-12-19). Four columns align under the
+     four tiles (image = 4x580 + 3x32 gaps -> centers 12/37/63/88%; figure
+     widened 500->640px when the working tile joined, owner 2026-12-19). */
+  .ir-captions{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:12px;font-size:15px;line-height:1.5;color:var(--muted);text-align:center}
   .ir-captions b{color:var(--text-bright);font-weight:600}
   .detail-body{max-width:920px}
   .detail-body .dd-intro{max-width:72ch}
