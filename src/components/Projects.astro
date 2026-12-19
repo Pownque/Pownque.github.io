@@ -35,6 +35,10 @@ const MOMENT_VISUALS: Record<string, { src: string; alt: string; w: number; h: n
     src: '/assets/comfy-sunset-preview.webp', w: 1920, h: 1080,
     alt: 'Comfy-Sunset theme preview rendered in Spotify',
   },
+  'stream-deck-utilities': {
+    src: '/assets/stream-deck-tiles.webp', w: 3840, h: 1582,
+    alt: 'Stream Deck sensor tiles: live values with graphs (top row) and the OFFLINE state (bottom row)',
+  },
 };
 ---
 
@@ -42,7 +46,7 @@ const MOMENT_VISUALS: Record<string, { src: string; alt: string; w: number; h: n
   <header class="projects-head reveal">
     <p class="kicker">02</p>
     <h2>projects</h2>
-    <p class="projects-lede">Five tools, one standard. Click any project for the full story — evals, demos, and quickstarts live on its page.</p>
+    <p class="projects-lede">Six tools, one standard. Click any project for the full story — evals, demos, and quickstarts live on its page.</p>
   </header>
 
   {projects.map(p => {

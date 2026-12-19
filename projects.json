@@ -130,5 +130,32 @@
     ],
     "featured": false,
     "order": 5
+  },
+  {
+    "id": "stream-deck-utilities",
+    "name": "Stream Deck Utilities",
+    "tagline": "Three sideloaded Stream Deck plugins for this workstation — state-aware toggles and live hardware-sensor tiles, verified on the physical deck",
+    "status": "live — 3 sideloaded plugins",
+    "stack": [
+      "@elgato/streamdeck SDK",
+      "Node.js",
+      "SVG tile rendering",
+      "Windows automation"
+    ],
+    "repo": "",
+    "deepdive": "",
+    "highlights": [
+      "State-aware tiles — color per on/off, an explicit OFFLINE state when the data source is down, transient busy feedback",
+      "Live HWiNFO sensor tiles — 2 s registry poll with per-tile image dedupe, clean-room SVG renderer under test coverage",
+      "Property inspector — live sensor dropdown, vendor-aware color schemes, per-sensor format and title memory"
+    ],
+    "topics": [
+      "stream-deck",
+      "elgato",
+      "automation",
+      "windows"
+    ],
+    "featured": false,
+    "order": 6
   }
 ]
