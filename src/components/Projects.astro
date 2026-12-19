@@ -102,8 +102,22 @@ const MOMENT_VISUALS: Record<string, { src: string; alt: string; w: number; h: n
   .moment-details{font-family:var(--mono);font-size:14px;color:var(--gold-dim);text-decoration:none}
   .moment-details:hover{text-decoration:underline}
   .moment-visual{min-width:0;display:block}
-  .moment-visual img{width:100%;height:auto;display:block;border:1px solid var(--border);border-radius:12px;background:#000;box-shadow:0 16px 48px -16px rgb(0 0 0/.55);transition:border-color .16s var(--ease-out)}
-  .moment-visual:hover img{border-color:var(--highlight)}
+  /* The visual wrapper is an <a> — without this opt-out the global link hover
+     language (M1 animated underline: currentColor gradient + a:hover
+     text-decoration, global.css) paints a near-white 1px underline at the
+     anchor's bottom edge that shows through the 12px border-radius corner
+     notches as stray white bars (owner-reported 2026-12-19). Same opt-out
+     convention as .navbar nav a,.btn,.skip in global.css. */
+  .moment-visual,.moment-visual:hover{background-image:none;text-decoration:none}
+  .moment-visual img{width:100%;height:auto;display:block;border:1px solid var(--border);border-radius:12px;background:#000;box-shadow:0 16px 48px -16px rgb(0 0 0/.55),0 0 0 0 rgb(255 255 255/0),0 0 0 0 rgb(255 255 255/0);transition:box-shadow .28s var(--ease-out)}
+  /* Owner direction 2026-12-19 (round 3): the black depth shadow negated the glow
+     (net effect ~zero). On hover the shadow RETRACTS (layer 1 morphs to transparent)
+     and the white glow takes over entirely (layers 2-3 grow out of white/0
+     placeholders). Same 3-layer count in both states so box-shadow interpolates
+     smoothly instead of snapping. */
+  /* Owner direction 2026-12-19 (round 4): glow intensity reduced 10%
+     (26%→23.4%, 16%→14.4%) per owner request before the public push. */
+  .moment-visual:hover img{box-shadow:0 16px 48px -16px rgb(0 0 0/.55),0 0 22px -6px color-mix(in oklch,var(--text-bright) 23.4%,transparent),0 0 56px -14px color-mix(in oklch,var(--text-bright) 14.4%,transparent)}
   @media (max-width:1000px){
     .moment{grid-template-columns:1fr;min-height:0;gap:28px;padding:clamp(44px,9vw,72px) 0}
   }

@@ -25,4 +25,184 @@ import Descent from '../components/Descent.astro';
     <Projects />
   </div></main>
   <Descent />
+  <script is:inline>
+    /* ================================================================
+       Region snap engine — v7 (native glide), feel-test #10 state.
+       Integrated from the retired snap-demo 2026-12-19 (owner: "end the
+       snap demo and just combine them in our single local build"). This is
+       the exact code that passed feel-tests #9-#10 (drag suppression +
+       first/last-project edge semantics); the #11 hardening was reverted
+       and is NOT here. Zero dependencies; homepage only (moments live
+       here — other pages find no section.moment and the engine never
+       starts). Feel-test history + failure taxonomy: portfolio-site skill
+       → references/scroll-snap.md. Test hook: ?slow=1 widens the idle /
+       direction windows for probe harnesses.
+       ================================================================ */
+    (function(){
+      const doc = document, w = window;
+      // Reduced motion => engine off (matches the scroll-behavior:smooth gate).
+      if (w.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+      const EXIT_PX = 48, DEAD_PX = 60, SNAP_MARGIN = 84;
+      const SLOW_MODE = new URLSearchParams(location.search).get('slow') === '1';
+      const IDLE_MS = SLOW_MODE ? 700 : 90;   // fallback only — scrollend path is immediate
+      const DIR_WINDOW = SLOW_MODE ? 2500 : 600;
+      const QUIET_MS = 100, RECHECK_MS = 60;  // input-quiet guard (native smooth scroll cancels gracefully)
+      const DRAG_GRACE = 400;                 // feel-test #9
+
+      function nearestSnapPoint(snaps, y){
+        let best = snaps[0], bd = Infinity;
+        for (const p of snaps) { const d = Math.abs(p - y); if (d < bd) { bd = d; best = p; } }
+        return { pos: best, dist: bd };
+      }
+
+      const moments = [...doc.querySelectorAll('section.moment')];
+      if (!moments.length) return;
+      let snaps = [], S1 = 0, S5 = 0, CAP = 210, MAX_GLIDE = 1200, ENTER_OUTER = 400;
+      function measure(){
+        snaps = moments.map(m => m.offsetTop - SNAP_MARGIN);
+        S1 = snaps[0]; S5 = snaps[snaps.length - 1];
+        let minGap = Infinity, maxGap = 0;
+        for (let i = 1; i < snaps.length; i++) {
+          const g = snaps[i] - snaps[i-1];
+          minGap = Math.min(minGap, g); maxGap = Math.max(maxGap, g);
+        }
+        CAP = Math.round(minGap * 0.25);
+        MAX_GLIDE = Math.round(maxGap * 1.25);   // no glide may span more than ~1 project gap
+        ENTER_OUTER = Math.round(minGap * 0.45); // sooner snap-in beyond first/last snap (feel-test #10)
+      }
+      measure();
+
+      let gateOn = false, animating = false;
+      let lastY = w.scrollY, dir = 0, dirTime = 0, anchor = 0, idleTimer = 0;
+      let lastInputT = 0;
+      let pointerHeld = false, pointerUpT = -1e9;   // drag suppression (feel-test #9)
+
+      // pointermove only counts as input while a button is held (drag/scrollbar);
+      // bare mouse movement must not block snapping. User input also means they
+      // took over: the browser already yielded the smooth-scroll glide gracefully.
+      function onInput(e){
+        if (e.type === 'pointerdown' && e.buttons) pointerHeld = true;
+        else if (e.type === 'pointerup' || e.type === 'pointercancel') {
+          pointerHeld = false; pointerUpT = performance.now();
+        }
+        if (e.type !== 'pointermove' || e.buttons) {
+          lastInputT = performance.now();
+          if (animating) setAnim(false);
+        }
+      }
+
+      function setGate(on){
+        if (gateOn === on) return;
+        gateOn = on;
+        if (on) anchor = nearestSnapPoint(snaps, w.scrollY).pos; // fresh anchor on entry
+      }
+      function setAnim(a){ animating = a; }
+
+      function gate(){
+        if (animating) return;
+        const y = w.scrollY;
+        if (gateOn) {
+          if (dir < 0 && y < S1 - EXIT_PX) setGate(false);
+          else if (dir > 0 && y > S5 + EXIT_PX) setGate(false);
+        } else {
+          // Outer edges: snap-IN starts sooner (ENTER_OUTER beyond the first/last
+          // snap); EXIT thresholds untouched — leaving the block stays smooth/free.
+          if (dir > 0 && y > S1 - ENTER_OUTER && y < S5 + EXIT_PX) setGate(true);
+          else if (dir < 0 && y < S5 + ENTER_OUTER && y > S1 - EXIT_PX) setGate(true);
+        }
+      }
+
+      // position-based init (scroll restoration / load mid-block)
+      (function(){
+        const y = w.scrollY;
+        gateOn = y > S1 - ENTER_OUTER && y < S5 + ENTER_OUTER;
+        anchor = nearestSnapPoint(snaps, y).pos;
+      })();
+
+      function anchorIdx(){
+        let i = snaps.indexOf(anchor);
+        if (i < 0) i = snaps.reduce((bi, p, k) => Math.abs(p - anchor) < Math.abs(snaps[bi] - anchor) ? k : bi, 0);
+        return i;
+      }
+
+      // v7: native smooth-scroll glide — no rAF loop, no hard cancel.
+      // The browser drives the animation and yields to wheel input natively.
+      function glideTo(target){
+        const y = w.scrollY;
+        if (Math.abs(target - y) < 6) return;
+        anchor = target;
+        setAnim(true);
+        w.scrollTo({ top: target, behavior: 'smooth' });
+      }
+
+      function maybeSnap(){
+        if (animating || !gateOn) return;
+        // input-quiet guard: hands still on the wheel => don't fragment the gesture
+        if (performance.now() - lastInputT < QUIET_MS) {
+          clearTimeout(idleTimer);
+          idleTimer = setTimeout(maybeSnap, RECHECK_MS);
+          return;
+        }
+        // drag suppression: pointer held (scrollbar/touch drag) or released <400ms ago
+        if (pointerHeld || performance.now() - pointerUpT < DRAG_GRACE) {
+          clearTimeout(idleTimer);
+          idleTimer = setTimeout(maybeSnap, 120);
+          return;
+        }
+        const y = w.scrollY;
+        // stale-anchor guard: the anchor is only legitimate within ~1 project gap
+        // of y; farther => direction state is stale (e.g. scrollbar drag) => safe nearest.
+        const stale = Math.abs(anchor - y) > MAX_GLIDE;
+        const d = (performance.now() - dirTime < DIR_WINDOW && !stale) ? dir : 0;
+        let target = null;
+        if (d === 0) {
+          target = nearestSnapPoint(snaps, y).pos; // no recent direction: safe nearest
+        } else if (d > 0) {
+          if (y <= anchor + DEAD_PX) {
+            // Bottom-edge smooth exit: heading down, anchor is the LAST snap and
+            // we're already below it => leave smoothly; never snap back to S5.
+            if (!(anchor === S5 && y > anchor)) target = anchor;
+          } else {
+            let k = anchorIdx() + 1;
+            while (k < snaps.length - 1 && y > snaps[k] + CAP) k++;
+            if (k < snaps.length) target = snaps[k];  // past last snap: free (footer)
+          }
+        } else {
+          if (y >= anchor - DEAD_PX) {
+            // Top-edge smooth exit: heading up, anchor is the FIRST snap and
+            // we're already above it => leave smoothly; never snap back to S1.
+            if (!(anchor === S1 && y < anchor)) target = anchor;
+          } else {
+            let k = anchorIdx() - 1;
+            while (k > 0 && y < snaps[k] - CAP) k--;
+            if (k >= 0) target = snaps[k];            // above first snap: free (hero)
+          }
+        }
+        if (target === null) return;                    // smooth exit — no snap
+        // hard clamp: worst case settles to the NEAREST project.
+        if (Math.abs(target - y) > MAX_GLIDE) target = nearestSnapPoint(snaps, y).pos;
+        if (Math.abs(target - y) > 6) glideTo(target);
+      }
+
+      function onScroll(){
+        const y = w.scrollY, dy = y - lastY;
+        if (Math.abs(dy) >= 2) { lastY = y; dir = dy > 0 ? 1 : -1; dirTime = performance.now(); }
+        gate();
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(maybeSnap, IDLE_MS);  // fallback detection
+      }
+      // Immediate activation: scrollend = scroll at rest -> clear the glide flag, decide.
+      function onScrollEnd(){ gate(); setAnim(false); clearTimeout(idleTimer); maybeSnap(); }
+      function onResize(){ measure(); }
+
+      doc.addEventListener('scroll', onScroll, {passive: true});
+      doc.addEventListener('scrollend', onScrollEnd);
+      w.addEventListener('resize', onResize);
+      ['wheel','touchstart','keydown','pointerdown','pointerup','pointercancel'].forEach(ev =>
+        w.addEventListener(ev, onInput, {passive: true}));
+      ['touchmove','pointermove'].forEach(ev =>
+        w.addEventListener(ev, onInput, {passive: true}));
+    })();
+  </script>
 </Layout>
