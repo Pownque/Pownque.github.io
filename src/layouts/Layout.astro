@@ -58,9 +58,14 @@ const {
 // 0.02); noise overlays cannot fix that ("the gradient underneath was already rounded
 // before the noise arrived" -- measured 0.38->0.46). Drawing pixels with triangular
 // noise of +/-1/255 BEFORE rounding scores 0.02 in Firefox and is at most one level,
-// so it is invisible as texture. The body CSS gradient is the instant paint + fallback;
-// once the canvas paints its first rows it retires the CSS gradient (single source,
-// no mismatch) and the canvas covers the fade band behind content at z-index:-1.
+// so it is invisible as texture. The body CSS gradient is the instant paint AND A
+// PERMANENT base under the canvas (2026-12-19 round 2): the canvas band paints
+// OPAQUE pixels that mirror the CSS stops exactly, so at rest the CSS layer is
+// invisible under it (zero mismatch) -- and if the canvas ever fails to paint or
+// is not visible in a given engine, the owner-approved CSS fade remains instead
+// of a static page. The early retirement this replaces ("single source") left the
+// page with NO fade whenever the canvas did not show (owner's FF: "the background
+// fade isn't present at all ... just a static background").
 // Band geometry adapts to page height (owner option 2, 2026-12-19): short pages widen
 // the band around the page-50% peak so the slope never drops below ~40px/unit; tall
 // pages (the 9879px homepage) keep the approved 18-72% band exactly. Aperiodic
@@ -95,7 +100,7 @@ const {
   // Slope floor: px of rise per 32 B-channel steps (40px/unit). Pages whose 18-72%
   // band would be steeper than this get a proportionally wider band (owner option 2).
   const TARGET_RISE = 1280;
-  let cv = null, raf = 0, resizeT = 0, bgCleared = false;
+  let cv = null, raf = 0, resizeT = 0;
   function draw() {
     try {
       if (!cv) {
@@ -154,14 +159,6 @@ const {
         ctx.putImageData(img, 0, 0);  // full upload per chunk. (The 5-arg dirty-rect
         // form throws "Overload resolution failed" in some Chromium builds --
         // measured 2026-12-19.)
-        if (!bgCleared) {
-          // First successful paint: retire the CSS gradient so the canvas is the
-          // single source -- no CSS/canvas mismatch during the progressive reveal
-          // (uncomputed rows show flat base instead of the CSS band). If the canvas
-          // never paints, the CSS gradient (18-72%) remains as the fallback.
-          document.body.style.backgroundImage = 'none';
-          bgCleared = true;
-        }
         if (y < H) raf = requestAnimationFrame(chunk);
       }
       chunk();
@@ -169,6 +166,17 @@ const {
   }
   window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(draw, 250); });
   window.addEventListener('load', draw);   // images settle final height -> re-geometry
+  // Geometry watchdog (2026-12-19 round 2): lazy images, font swaps, and the
+  // vertical scrollbar's arrival can all change clientWidth/docH AFTER the
+  // load-event draw. A stale canvas width overflows horizontally -- the gray
+  // bar across the page bottom -- on engines that don't honor overflow-x:clip
+  // (owner's Firefox: intermittent on the public build, EVERY load on localhost).
+  // Observing the document element re-runs draw on any size change, so the
+  // canvas can never go stale; the resize/load listeners stay as fallbacks.
+  if (window.ResizeObserver) {
+    const ro = new ResizeObserver(() => { clearTimeout(resizeT); resizeT = setTimeout(draw, 200); });
+    ro.observe(document.documentElement);
+  }
   if (document.readyState === 'complete') draw();
   else requestAnimationFrame(draw);
 })();
