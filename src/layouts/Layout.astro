@@ -50,5 +50,101 @@ const {
 </head>
 <body>
 <slot />
+<script is:inline>
+// Fade dither (owner-validated 2026-12-19, demo5 panel B: "best result we've had...
+// I don't see the issue"; renders clean on his OLED where ordered dither resonates
+// with panel mura). Mechanism: Firefox <144 / software WebRender does NOT dither CSS
+// gradients -- raw 8-bit stripes (gradients.sh measured: FF deviation 0.38 vs Chrome
+// 0.02); noise overlays cannot fix that ("the gradient underneath was already rounded
+// before the noise arrived" -- measured 0.38->0.46). Drawing pixels with triangular
+// noise of +/-1/255 BEFORE rounding scores 0.02 in Firefox and is at most one level,
+// so it is invisible as texture. The body CSS gradient stays as instant paint +
+// fallback; this canvas covers ONLY the 18-72% band (the region with quantization
+// steps; outside it the gradient is flat base) behind content at z-index:-1.
+// Aperiodic (triangular, per-pixel): no row-coherent structure, no ordered pattern.
+(() => {
+  const ANCHORS = [
+    [18,26,123,231,0],[25,30,132,231,.02],[32,44,144,229,.05],[39,62,155,225,.09],
+    [45,76,163,223,.13],[50,86,166,222,.15],[55,76,163,223,.13],[60,62,155,225,.09],
+    [64,44,144,229,.05],[68,30,132,231,.02],[72,26,123,231,0]
+  ];
+  // Anchors mirror the site's 57-stop cosine fade exactly (same values, same .15
+  // peak, composited over the #080808 base) -- verified against the CSS stops.
+  function gradAt(p) {
+    let a = 0, r = 26, g = 123, b = 231;
+    if (p > 18 && p < 72) {
+      for (let i = 0; i < ANCHORS.length - 1; i++) {
+        const A = ANCHORS[i], B = ANCHORS[i+1];
+        if (A[0] <= p && p <= B[0]) {
+          const u = (p - A[0]) / (B[0] - A[0]);
+          const s = (1 - Math.cos(Math.PI * u)) / 2;
+          r = A[1] + (B[1] - A[1]) * s;
+          g = A[2] + (B[2] - A[2]) * s;
+          b = A[3] + (B[3] - A[3]) * s;
+          a = A[4] + (B[4] - A[4]) * s;
+          break;
+        }
+      }
+    }
+    return [8*(1-a) + r*a, 8*(1-a) + g*a, 8*(1-a) + b*a];
+  }
+  const clamp = v => v < 0 ? 0 : v > 255 ? 255 : v;
+  let cv = null, raf = 0, resizeT = 0;
+  function draw() {
+    try {
+      if (!cv) {
+        cv = document.createElement('canvas');
+        cv.id = 'fade-dither';
+        cv.setAttribute('aria-hidden', 'true');
+        cv.style.cssText = 'position:absolute;left:0;top:0;z-index:-1;pointer-events:none;display:block';
+        document.body.appendChild(cv);
+      }
+      cancelAnimationFrame(raf);
+      const docH = document.documentElement.scrollHeight;
+      const W = Math.max(window.innerWidth, document.documentElement.scrollWidth);
+      const top = Math.round(docH * 0.18);
+      const H = Math.round(docH * 0.54);
+      if (H <= 0 || W <= 0) return;
+      cv.width = W; cv.height = H;
+      cv.style.top = top + 'px';
+      cv.style.width = W + 'px';
+      cv.style.height = H + 'px';
+      const ctx = cv.getContext('2d');
+      if (!ctx) return;
+      const img = ctx.createImageData(W, H);
+      const d = img.data;
+      const CHUNK = 1200; // rows per frame: ~5 frames for the 9879px homepage band
+      let y = 0;
+      function chunk() {
+        const yEnd = Math.min(y + CHUNK, H);
+        for (; y < yEnd; y++) {
+          const pct = (top + y) / docH * 100;
+          const c = gradAt(pct);
+          const r = c[0], g = c[1], b = c[2];
+          const row = y * W * 4;
+          for (let x = 0; x < W; x++) {
+            const i = row + x * 4;
+            d[i]     = clamp(Math.round(r + Math.random() + Math.random() - 1));
+            d[i + 1] = clamp(Math.round(g + Math.random() + Math.random() - 1));
+            d[i + 2] = clamp(Math.round(b + Math.random() + Math.random() - 1));
+            d[i + 3] = 255;
+          }
+        }
+        ctx.putImageData(img, 0, 0);  // full upload per chunk: uncomputed rows stay
+                                       // transparent -> CSS gradient shows through ->
+                                       // progressive reveal. (The 5-arg dirty-rect form
+                                       // throws "Overload resolution failed" in some
+                                       // Chromium builds -- measured 2026-12-19.)
+        if (y < H) raf = requestAnimationFrame(chunk);
+      }
+      chunk();
+    } catch (e) { /* fail silent: the CSS gradient remains (status quo ante) */ }
+  }
+  window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(draw, 250); });
+  window.addEventListener('load', draw);   // images settle final height -> re-geometry
+  if (document.readyState === 'complete') draw();
+  else requestAnimationFrame(draw);
+})();
+</script>
 </body>
 </html>
