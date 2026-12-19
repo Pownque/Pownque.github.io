@@ -111,8 +111,8 @@ const isGroup = slug === 'stream-deck-utilities';
       </header>
 
       {visual && (
-        <figure class={`shot detail-hero${slug === 'stream-deck-utilities' ? ' hero-flush' : ''}`} style={visual.heroW ? `max-width:${visual.heroW}px` : ''}>
-          <img src={visual.src} alt={visual.alt} width={visual.w} height={visual.h}>
+        <figure class={`shot detail-hero${slug === 'stream-deck-utilities' ? ' hero-flush' : ''}`}>
+          <img src={visual.src} alt={visual.alt} width={visual.w} height={visual.h} style={visual.heroW ? `max-width:${visual.heroW}px` : ''}>
           {visual.caption && <figcaption>{visual.caption}</figcaption>}
         </figure>
       )}
@@ -293,7 +293,10 @@ python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</
   .headrow{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:14px}
   .repo-link{font-family:var(--mono);font-size:13px;color:var(--gold-dim);text-decoration:none}
   .repo-link:hover{text-decoration:underline}
-  .detail-hero{margin:0 auto 44px}
+  .detail-hero{max-width:1080px;margin:0 auto 44px}
+  /* in-body .detail-hero figures (IR strip, demo video) sit flush with the
+     body text edge -- only the top-level hero gets the auto-centered column */
+  .detail-body .detail-hero{margin:0 0 44px}
   .detail-hero img{width:100%;height:auto;border:1px solid var(--border);border-radius:12px;display:block;background:#000}
   /* stream-deck hero runs flush: no frame box, no backdrop band. The
      border-radius matches the device's rounded-corner curve proportionally
@@ -306,7 +309,6 @@ python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</
      picture" -- 48vh keeps header + hero + caption + a body peek on screen
      at any window height; width:auto + max-width/max-height preserve the
      aspect ratio under the cap. */
-  .detail-hero.hero-flush{width:fit-content;max-width:100%}
   .detail-hero.hero-flush img{border:none;border-radius:2.115% / 2.969%;background:transparent;width:auto;max-width:100%;max-height:48vh}
   /* IR strip captions: a state legend tied to the tiles above (owner
      2026-12-19, round 2: the narrow 4-column text stacks read badly --
@@ -323,16 +325,16 @@ python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</
   .detail-hero .ir-captions{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:14px;font-size:15px;line-height:1.5;color:var(--muted);text-align:center;max-width:none}
   .ir-captions b{color:var(--text-bright);font-weight:600}
   .ir-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:7px;vertical-align:middle}
-  /* Center-focused composition (owner 2026-12-19): "most of our content is
-     on the left side of the screen and not center focused... effectively use
-     the screen real estate no matter what display type... dynamic
-     placements." Every major block (back link, header, hero, body, in-body
-     figures, pager) now shares ONE centered axis; the body column widens
-     modestly 920 -> 1080 so wide viewports earn their keep; the hero stays
-     fluid (heroW cap + 48vh max-height) and everything collapses to 100%
-     width on small displays. */
-  .detail .back{display:block;width:fit-content;margin-inline:auto}
-  .detail-body figure{margin-inline:auto}
+  /* Center-focused composition (owner 2026-12-19, rounds 1-2): round 1
+     centered the blocks but left the title/text left-aligned INSIDE the
+     column while the hero centered on the axis -> three different alignments
+     read as "wonky". Round 2 (owner: "rethink how we center the text based
+     on center screen, but without it looking like a poem"): ONE shared
+     1080px column for every block -- back link, header, hero, body, in-body
+     figures, pager -- column centered on the screen axis, contents
+     left-aligned inside it (no centered paragraph text). Everything shares
+     one left edge AND the composition sits at screen center. */
+  .detail .back{display:block;max-width:1080px;margin:28px auto 10px}
   .detail-body{max-width:min(1080px,100%);margin-inline:auto}
   .detail-body .dd-intro{max-width:72ch}
   .layers{list-style:none;margin:14px 0 26px;padding:0;display:grid;gap:12px}
