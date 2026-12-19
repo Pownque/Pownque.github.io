@@ -290,10 +290,12 @@ python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</
   .repo-link:hover{text-decoration:underline}
   .detail-hero{margin:0 0 44px}
   .detail-hero img{width:100%;height:auto;border:1px solid var(--border);border-radius:12px;display:block;background:#000}
-  /* stream-deck hero runs flush: no frame, no corner radius -- the mockup's
-     own backdrop (which matches the page tone) IS the edge, and the baked-in
-     glow behind the device carries the depth (owner 2026-12-19). */
-  .detail-hero.hero-flush img{border:none;border-radius:0;background:transparent}
+  /* stream-deck hero runs flush: no frame box, no backdrop band. The
+     border-radius matches the device's rounded-corner curve proportionally
+     (native R=50 on 2364x1684 -> 2.115%/2.969% = circular at ANY display
+     size) so any glow hugs the rounded silhouette instead of painting a
+     square wedge into the transparent corner notches (owner 2026-12-19). */
+  .detail-hero.hero-flush img{border:none;border-radius:2.115% / 2.969%;background:transparent}
   /* IR strip captions: real text below the tiles -- the baked-in sheet
      subtexts shrank to ~6px at display size and were unreadable on the
      owner's high-density monitor (2026-12-19). Three columns align under
