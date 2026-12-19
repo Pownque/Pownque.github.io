@@ -84,7 +84,7 @@
     "highlights": [
       "State-aware tiles — color per on/off, an explicit OFFLINE state when the data source is down, transient busy feedback",
       "Live HWiNFO sensor tiles — 2 s registry poll with per-tile image dedupe, clean-room SVG renderer under test coverage",
-      "Property inspector — live sensor dropdown, vendor-aware color schemes, per-sensor format and title memory"
+      "Dynamic vendor-aware colors — CPU/GPU vendor detection drives tile palettes; property inspector with live sensor dropdown and preview"
     ],
     "topics": ["stream-deck", "elgato", "automation", "windows"],
     "featured": false,

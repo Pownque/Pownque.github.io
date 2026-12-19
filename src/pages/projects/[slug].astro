@@ -68,9 +68,9 @@ const VISUALS: Record<string, { src: string; alt: string; w: number; h: number; 
     caption: 'The Sunset scheme in Spotify — one of five (Sunset, Shadow, Neon, Forest, Sakura). Previews are from the repo.',
   },
   'stream-deck-utilities': {
-    src: '/assets/stream-deck-tiles.webp', w: 3840, h: 1582,
-    alt: 'Stream Deck sensor tiles: six live tiles with values and graphs (top row) and their OFFLINE state (bottom row), rendered from the live deck profile',
-    caption: 'The sensor tile system — six live tiles (top) and the OFFLINE state (bottom), rendered by the production renderer from the live deck profile. Values are live readings from the moment of capture.',
+    src: '/assets/stream-deck-tiles.webp', w: 3840, h: 2064,
+    alt: 'Stream Deck tiles: six live sensor tiles with values and graphs, one OFFLINE example, and the NVIDIA Instant Replay tile in its off, on, overlay-off, and busy states',
+    caption: 'The tile system — six live sensor tiles on the centered position preset (live values from the capture moment), one OFFLINE example, and the NVIDIA Instant Replay tile&rsquo;s state family. Rendered by the production renderer from the live deck profile.',
   },
 };
 const visual = VISUALS[slug];
@@ -197,7 +197,7 @@ python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</
             <p class="subhead">hwinfo toggle</p>
             <p class="dd-intro">One key starts or stops HWiNFO64. The press routes through an elevated, windowless task chain — no focus steal, no console flash — then a short post-press poll reads the real state and paints the tile: red off, light blue on.</p>
             <p class="subhead">sensor tiles</p>
-            <p class="dd-intro">Six live tiles — VRAM, memory, GPU/CPU temperature, GPU/CPU usage — read from HWiNFO&rsquo;s shared-memory registry on a two-second poll. Values render through a clean-room SVG tile renderer with unit tests and golden snapshots; only changed images are pushed, so a static OFFLINE tile costs the app zero traffic. Per-sensor format and title memory survive sensor switches, and vendor-aware color schemes (Intel/AMD CPU, NVIDIA/AMD GPU) auto-follow the picked sensor. <a href="https://github.com/Pownque/hwinfosensors" target="_blank" rel="noopener">Source (alpha repo) ↗</a></p>
+            <p class="dd-intro">Six live tiles — VRAM, memory, GPU/CPU temperature, GPU/CPU usage — read from HWiNFO&rsquo;s shared-memory registry on a two-second poll. Values render through a clean-room SVG tile renderer with unit tests and golden snapshots; only changed images are pushed, so a static OFFLINE tile costs the app zero traffic. Tile colors are dynamic: the plugin detects the hardware behind each sensor &mdash; CPU vendor (Intel/AMD), GPU vendor (NVIDIA/AMD) &mdash; and drives the tile palette from it. Per-sensor format and title memory survive sensor switches, and the property inspector previews every change live through the production renderer. <a href="https://github.com/Pownque/hwinfosensors" target="_blank" rel="noopener">Source (alpha repo) ↗</a></p>
             <p class="subhead">instant replay toggle</p>
             <p class="dd-intro">Three-state control for NVIDIA Instant Replay (ShadowPlay): off, on, and an amber state for the case where the replay buffer runs while the overlay is disabled — with transient busy feedback and time-gated presses so a held key can&rsquo;t double-fire.</p>
             <p class="subhead">how they&rsquo;re built</p>
