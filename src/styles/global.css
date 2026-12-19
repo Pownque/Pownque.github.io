@@ -303,6 +303,25 @@ body{
   overflow-wrap:anywhere; -webkit-font-smoothing:antialiased;
 }
 
+/* Dither overlay (owner report 2026-12-19): the TWO-FADE atmosphere quantizes
+   into faint horizontal bands — ~1-luminance-unit steps at 8-bit depth in the
+   steep zones of the fade, most visible mid-page (moments 02/04): "a band
+   going horizontally across ... pretty faint so you have to look pretty
+   close." A fixed ultra-fine grayscale SVG-noise layer breaks the quantization
+   steps — the classic banding fix. Opacity 2.2% => ~±1-unit dither variance
+   with ~3 units of black lift (imperceptible on this palette); static (no
+   motion), pointer-events:none, one GPU-composited layer. It also dithers the
+   hover glows and dark image fills, which band for the same reason. */
+body::after{
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:9999;
+  pointer-events:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity:0.028;
+}
+
 /* GLOW FROM BELOW — RETIRED 2026-12-12 (owner: "two wavy blue lines that
    look way out of place at the bottom of the screen ... they show up no
    matter where I am on this page, but they're statically at the bottom ...
