@@ -34,8 +34,12 @@ const p = project.data;
 const slug = p.id.toLowerCase();
 
 // Per-project hero visual (v4 asset phase 2026-12-18 — captured live/real-UI,
-// vision-verified, WebP; dimensions recorded for CLS).
-const VISUALS: Record<string, { src: string; alt: string; w: number; h: number; caption?: string }> = {
+// vision-verified, WebP; dimensions recorded for CLS). heroW = optional max
+// width for the figure: small-UI captures (the CMG popup is a 300px panel shot
+// at ~4x) must NOT render at full wrap width — owner 2026-12-19: "comically
+// large ... doesn't even fit on my page ... much smaller but not too small."
+// 560px ~= 1.9x the real popup: text stays legible, half the old width.
+const VISUALS: Record<string, { src: string; alt: string; w: number; h: number; caption?: string; heroW?: number }> = {
   'ticket-triage': {
     src: '/assets/ticket-triage-triaged.webp', w: 3840, h: 2160,
     alt: 'Ticket Triage dashboard, Triaged view: tickets with P1/P2/P3 priority badges, confidence bars, and ✓-cited fix pills',
@@ -47,7 +51,7 @@ const VISUALS: Record<string, { src: string; alt: string; w: number; h: number; 
     caption: "Harness console — scheduler status and Basalt 0.7.2 bench rows, rendered from the harness's own logs. Every number below comes from the same receipts.",
   },
   'cmg-auto-accept': {
-    src: '/assets/cmg-popup.webp', w: 1200, h: 914,
+    src: '/assets/cmg-popup.webp', w: 1200, h: 914, heroW: 560,
     alt: 'CMG Arena Auto-Accept toolbar popup: auto-accept toggle, status line, and last-accept info',
     caption: 'The toolbar popup — toggle auto-accept, see status and the last auto-accept time. The icon badge shows state: gold • = ON, green ✓ = just accepted a match.',
   },
@@ -92,7 +96,7 @@ const isDeepDive = slug === 'ticket-triage' || slug === 'ai-harness';
       </header>
 
       {visual && (
-        <figure class="shot detail-hero">
+        <figure class="shot detail-hero" style={visual.heroW ? `max-width:${visual.heroW}px` : ''}>
           <img src={visual.src} alt={visual.alt} width={visual.w} height={visual.h}>
           {visual.caption && <figcaption>{visual.caption}</figcaption>}
         </figure>
