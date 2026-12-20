@@ -48,13 +48,15 @@ const VISUALS: Record<string, { src: string; alt: string; w: number; h: number; 
     caption: 'The dashboard — Triaged view: priorities, confidence scores, and KB-cited fixes for all 62 triaged tickets. The 38-case golden set re-runs after every prompt change.',
   },
   'ai-harness': {
-    // Separated presentation on the detail page (owner 2026-12-19): the
-    // cluster composite is the HOMEPAGE moment visual; the detail page keeps
-    // the standalone console hero (the brandrow above carries the logos).
-    // Re-rendered at the live 512K context -- the old capture said 262K.
-    src: '/assets/archimedes-console-512k.webp', w: 3840, h: 2240,
-    alt: 'Archimedes harness console: idle-gated scheduler status and Basalt 0.7.2 benchmark rows at the live 512K context',
-    caption: "Harness console — scheduler status and Basalt 0.7.2 bench rows at the live 512K context, rendered from the harness's own logs. Every number below comes from the same receipts.",
+    // TUI hero (owner 2026-12-19): the gilded terminal -- the CLI's own visual
+    // language -- replaces the legacy blue console on the dedicated page.
+    // Standalone (separated): the brandrow above carries the logos; the
+    // cluster composite stays the homepage-only moment visual. Caduceus emblem
+    // in the right void (rendered from hermes_cli/banner.py source art).
+    // Flush + drop-shadow hover via .hero-ring.
+    src: '/assets/archimedes-tui-hero.webp', w: 3200, h: 1800,
+    alt: 'Archimedes harness console in the gilded TUI style: idle-gated scheduler status and Basalt 0.7.2 benchmark rows at the live 512K context, with the Hermes caduceus emblem',
+    caption: "The harness console in its gilded TUI style — scheduler status, Basalt 0.7.2 bench rows, and the Hermes caduceus banner from the CLI's own art. Every number below comes from the same receipts.",
   },
   'cmg-auto-accept': {
     src: '/assets/cmg-popup.webp', w: 1200, h: 914, heroW: 560,
@@ -123,7 +125,7 @@ const isGroup = slug === 'stream-deck-utilities';
       </header>
 
       {visual && (
-        <figure class={`shot detail-hero${slug === 'stream-deck-utilities' ? ' hero-flush' : ''}`}>
+        <figure class={`shot detail-hero${slug === 'stream-deck-utilities' ? ' hero-flush' : slug === 'ai-harness' ? ' hero-ring' : ''}`}>
           <img src={visual.src} alt={visual.alt} width={visual.w} height={visual.h} style={visual.heroW ? `max-width:${visual.heroW}px` : ''}>
           {visual.caption && <figcaption>{visual.caption}</figcaption>}
         </figure>
@@ -340,6 +342,11 @@ python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</
      and blow past max-width on narrow screens; caught at 390px, 2026-12-19).
      67.4vh = 48vh x 1.404 device aspect. */
   .detail-hero.hero-flush img{border:none;border-radius:2.115% / 2.969%;background:transparent;width:min(100%,67.4vh);height:auto}
+  /* archimedes hero-ring (owner 2026-12-19): the gilded TUI terminal hero is a
+     transparent composite -- no box, no border; hover glow = two-layer
+     drop-shadow hugging the window silhouette. */
+  .detail-hero.hero-ring img{border:none;background:transparent;border-radius:0;width:min(100%,67.4vh);height:auto;transition:filter .25s var(--ease-out)}
+  .detail-hero.hero-ring img:hover{filter:drop-shadow(0 0 22px rgb(107 163 227/.5)) drop-shadow(0 0 64px rgb(107 163 227/.26))}
   /* IR strip captions: a state legend tied to the tiles above (owner
      2026-12-19, round 2: the narrow 4-column text stacks read badly --
      "mostly like reading a vertical stack of text"). Redesign: figure at
