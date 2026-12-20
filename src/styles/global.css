@@ -104,7 +104,7 @@
 /* TRIAL #13 (owner, 2026-12-13): CTA accent bumped + supporting color made
    genuinely distinct — VALUE-ONLY remap, the 12-12 role split is UNCHANGED
    (--gold = CTA family only: btn-primary fill + hover glow, ::selection;
-   --gold-dim = every supporting role: links, wordmark, nav active, h1 accent,
+   --gold-dim = every supporting role: links, wordmark, h1 accent,
    subtitle, eyebrow, kicker, subhead, proof dot/val, table strong, status
    pill, evaltable th, flagship-tag, skip, focus rings, hover borders).
    Owner: "our call to action color ... is a little too muted ... bump it up
@@ -409,8 +409,11 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--gold-dim);outline-o
 .navbar nav{margin-left:auto;display:flex;gap:2px;flex-wrap:wrap}
 .navbar nav a{position:relative;font-family:var(--mono);font-size:12.5px;letter-spacing:0.04em;color:var(--muted);padding:10px 12px;transition:color .15s var(--ease-out)}
 .navbar nav a:hover{color:var(--text-bright);text-decoration:none}
-.navbar nav a.active{color:var(--gold-dim)}
-.navbar nav a.active::after{content:"";position:absolute;left:12px;right:12px;bottom:4px;height:2px;background:var(--gold-dim);border-radius:1px}
+/* owner 2026-12-19: nav active + underline move to the CTA color (--gold).
+   Nav links are clickable -- the TRIAL #13 philosophy ("only used in areas
+   that the user can click") puts them in the CTA family. */
+.navbar nav a.active{color:var(--gold)}
+.navbar nav a.active::after{content:"";position:absolute;left:12px;right:12px;bottom:4px;height:2px;background:var(--gold);border-radius:1px}
 
 /* hero — asymmetric grid, proof panel right. Divider line REMOVED (owner
    12-13: "single pixel wide gray dividers between our sections … basic and
