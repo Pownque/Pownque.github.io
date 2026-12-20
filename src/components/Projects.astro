@@ -63,7 +63,7 @@ const MOMENT_VISUALS: Record<string, { src: string; alt: string; w: number; h: n
           <p class="moment-tagline">{p.data.tagline}</p>
           <span class={`status status-${statusKind(p.data.status)}`}>{p.data.status}</span>
           <ul class="highlights moment-highlights">
-            {p.data.highlights.slice(0, 3).map(x => <li>{x}</li>)}
+            {p.data.highlights.slice(0, 4).map(x => <li>{x}</li>)}
           </ul>
           <a class="moment-details" href={href}>details →</a>
         </div>
