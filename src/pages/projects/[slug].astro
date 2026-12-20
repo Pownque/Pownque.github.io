@@ -108,6 +108,13 @@ const isGroup = slug === 'stream-deck-utilities';
           {p.repo && <a class="repo-link" href={p.repo} target="_blank" rel="noopener">repository ↗</a>}
         </div>
         <ul class="chips">{p.stack.map(x => <li>{x}</li>)}</ul>
+        {slug === 'ai-harness' && (
+          <div class="brandrow" aria-label="built with">
+            <img src="/assets/logo-hermes-dark.png" alt="Hermes Agent" height="40">
+            <img src="/assets/logo-basalt-dark.png" class="bl-mark" alt="Basalt — local inference engine" height="30">
+            <img src="/assets/logo-qwen.png" alt="Qwen" height="40">
+          </div>
+        )}
       </header>
 
       {visual && (
@@ -160,17 +167,19 @@ python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</
 
         {slug === 'ai-harness' && (
           <>
-            <p class="dd-intro">Archimedes is a personal AI harness: a local-first agent that operates a dedicated workstation around the clock — no paid APIs in the inference path. It is the machine that builds this site, sweeps job boards every morning, and keeps its own state so any session can pick up where the last one stopped. The numbers below come from the harness's own bench logs, cron definitions, and the research ledger that picked the engine.</p>
+            <p class="dd-intro">Archimedes is a personal AI harness: a local-first agent that operates a dedicated workstation around the clock — no paid APIs in the inference path — and the same agent answers from a phone over a tailnet-only tunnel. It is the machine that builds this site, sweeps job boards every morning, and keeps its own state so any session can pick up where the last one stopped. The numbers below come from the harness's own bench logs, cron definitions, and the research ledger that picked the engine.</p>
             <p class="subhead">why it matters</p>
             <p class="dd-intro">Local-first isn't a privacy hobby — it's the constraint that forced the engineering. One consumer box, one serving slot, RAM as the binding constraint: every capability had to earn its place against a fixed memory budget, and every workflow had to survive unattended operation. That's the difference between a chatbot demo and something that runs a real workload daily.</p>
             <p class="subhead">how it works — five layers</p>
             <ul class="layers">
-              <li><strong>Engine.</strong> Basalt, a Blackwell-specialized inference engine, serving Qwen4-35B-A3B from a self-contained 46.2 GB pack on 127.0.0.1:8080: 262K context, int8 KV cache, single request slot, VRAM-first expert placement (~19.4 GiB). A second route — Qwen3.8-Flash-Next IQ3_XXS, 81.59 GiB pack downloaded and SHA-256-verified in 15.5 minutes — sits staged behind a one-double-click cutover.</li>
-              <li><strong>Agent framework.</strong> Hermes Agent: gateway, sessions, tools (browser, terminal, cron, skills, persistent memory, Discord). Three local TUI patches with contract tests; migrated to 1.0.2 with a documented re-application runbook.</li>
-              <li><strong>Ops layer.</strong> Seven recurring cron jobs; an idle-gated task scheduler (WSJF selection, 7-day starvation cap, contract-gated closes — 42/42 tests) that only runs when no interactive session needs the engine; and a state handoff file a 30-minute keeper cron maintains, so a fresh session resumes with full context instead of re-discovering it.</li>
-              <li><strong>Input/output.</strong> Push-to-talk voice via Parakeet STT (110M EN, int8, CPU-only — never touching the GPU pool; RTF ~0.01, a 7.4 s clip decoded in 0.06 s); image verification through the engine's own vision encoder; results delivered to Discord.</li>
+              <li><strong>Engine.</strong> Basalt, a Blackwell-specialized inference engine, serving Qwen4-35B-A3B from a self-contained 46.2 GB pack on 127.0.0.1:8080: the 512K context window (n_ctx 524288) runs live, int8 KV cache under a 6.0 GiB elastic cap, ~24 GiB of the RTX 5090&rsquo;s 32 GB, single request slot. A second route — Qwen3.8-Flash-Next IQ3_XXS, 81.59 GiB pack downloaded and SHA-256-verified in 15.5 minutes — sits staged behind a one-double-click cutover.</li>
+              <li><strong>Agent framework.</strong> Hermes Agent 1.0.6: gateway, sessions, tools (browser, terminal, cron, skills, persistent memory, Discord). Three local TUI patches with contract tests; version migrations carry a documented re-application runbook.</li>
+              <li><strong>Ops layer.</strong> An 11-job cron fleet; an idle-gated task scheduler (WSJF selection, 7-day starvation cap, contract-gated closes — 42/42 tests) that only runs when no interactive session needs the engine; and a state handoff file a 30-minute keeper cron maintains, so a fresh session resumes with full context instead of re-discovering it.</li>
+              <li><strong>Input/output.</strong> Push-to-talk voice via Parakeet STT (110M EN, int8, CPU-only — never touching the GPU pool; RTF ~0.01, a 7.4 s clip decoded in 0.06 s; push-to-talk rebuilt and owner-verified 2026-12-17 — pure pass-through hooks, 46/46 tests); image verification through the engine's own vision encoder; results delivered to Discord.</li>
               <li><strong>Discipline layer.</strong> Skills as institutional memory; a citation ledger that owns every url→id mapping in grounded documents; eval harnesses (the ticket-triage golden set is the proof point); phase-gated plans with append-only decision logs.</li>
             </ul>
+            <p class="subhead">reach it from anywhere — tailnet only</p>
+            <p class="dd-intro">The same Archimedes answers from a phone. The official Hermes Mobile app connects through a tailnet-only Tailscale Serve tunnel to the gateway&rsquo;s sign-in gate (OAuth) &mdash; no public exposure, no open ports &mdash; and lands in the same harness home: sessions, skills, memory, cron, and the research ledger. Verified end-to-end from an iPhone (2026-12-16); the tunnel is tailnet-only by design &mdash; no public ingress.</p>
             <p class="subhead">results — measured, from the harness's own logs</p>
             <div class="tablewrap">
             <table class="evaltable">
@@ -178,7 +187,9 @@ python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</
               <tbody>
                 <tr><td>Decode (Basalt 0.7.2)</td><td><strong>444.8–552.8 tok/s</strong> across 195–4,605-token prompts</td><td>bench log</td></tr>
                 <tr><td>Time to first token</td><td>0.14–0.28 s</td><td>bench log</td></tr>
+                <tr><td>Context window</td><td>262K &rarr; <strong>512K live</strong> (n_ctx 524288): int8 KV 6.0 GiB elastic cap, 78.9% VRAM, 189K–374K-token prompts served with no refusals</td><td>live engine + bench</td></tr>
                 <tr><td>Engine migration</td><td>llama.cpp 183–223 → Basalt 0.6.2 349.7–392.5 → <strong>0.7.2 444.8–552.8 tok/s</strong>, identical methodology</td><td>bench logs</td></tr>
+                <tr><td>Undervolt validation</td><td>decode flat with P5 + CO &minus;10: 487&ndash;530 tok/s vs 513&ndash;553 baseline; 3h03m gaming + agent co-run: 122.3 GB drawn, GPU &le; 64 &deg;C, CPU &le; 60 &deg;C</td><td>CapFrameX readout</td></tr>
                 <tr><td>Model swap</td><td>one double-click; 54 s full chain; zero keystrokes; verified 3 ways</td><td>switch run log</td></tr>
                 <tr><td>Engine selection</td><td>15 research passes, 288 cited evidence rows, write-time integrity gate</td><td>research ledger</td></tr>
                 <tr><td>Tool-call reliability</td><td><strong>6/6</strong> structured JSON parsed and correct on every bench</td><td>bench log</td></tr>
@@ -293,6 +304,15 @@ python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</
   .headrow{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:14px}
   .repo-link{font-family:var(--mono);font-size:13px;color:var(--gold-dim);text-decoration:none}
   .repo-link:hover{text-decoration:underline}
+  /* Official project marks (owner 2026-12-19): dark-variant assets straight
+     from each project -- Hermes docs (logo-dark.png), Basalt repo
+     (assets/basalt-lockup-dark.png), Qwen GitHub org avatar. Hand-balanced
+     heights: Basalt's lockup carries the wordmark, so it renders shorter
+     than the two symbol marks. */
+  .brandrow{display:flex;align-items:center;gap:30px;flex-wrap:wrap;margin:4px 0 18px}
+  .brandrow img{display:block;width:auto;height:40px;opacity:.9}
+  .brandrow img.bl-mark{height:36px}
+  .brandrow img:hover{opacity:1}
   .detail-hero{max-width:var(--col);margin:0 auto 44px}
   /* in-body .detail-hero figures (IR strip, demo video) sit flush with the
      body text edge -- only the top-level hero gets the auto-centered column */

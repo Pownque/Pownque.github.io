@@ -27,21 +27,22 @@
     {
         "id": "ai-harness",
         "name": "Archimedes",
-        "tagline": "A local-first personal AI agent on one dedicated workstation — local inference engine, idle-gated scheduler, voice input, and evals, operated as one system",
-        "status": "active — daily driver",
+        "tagline": "A local-first personal AI agent on one dedicated workstation — local inference engine, idle-gated scheduler, voice input, and evals, operated as one system and reachable from a phone over a tailnet-only tunnel",
+        "status": "active — daily driver · 512K live",
         "stack": [
-            "Hermes Agent",
-            "Basalt (local LLM engine)",
-            "Python 3 stdlib",
-            "Windows batch / PowerShell"
+            "Hermes Agent 1.0.6",
+            "Basalt 0.7.2",
+            "Qwen4-35B-A3B · 512K",
+            "Tailscale tailnet",
+            "Python 3 stdlib"
         ],
         "repo": "",
         "deepdive": "#harness",
         "highlights": [
             "444.8–552.8 tok/s decode on a local RTX 5090 bench (195–4,605-token prompts, engine 0.7.2)",
-            "262K context, int8 KV, RAM floor tuned to the box — 768 MiB, not defaults",
+            "512K context window live (n_ctx 524288) — int8 KV with a 6.0 GiB elastic cap; 189K–374K-token prompts served with no refusals",
             "One-double-click model swap: stop, flip, reload, open sessions resynced via the gateway API — zero keystrokes",
-            "24/7 ops loop: idle-gated task scheduler, state handoff file, 7 recurring cron jobs",
+            "24/7 ops loop: idle-gated task scheduler, state handoff file, 11-job cron fleet",
             "Every AI capability ships with a measurement pass; every external claim lands in a citation ledger"
         ],
         "topics": [
