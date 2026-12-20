@@ -113,6 +113,7 @@ const isGroup = slug === 'stream-deck-utilities';
             <img src="/assets/logo-hermes-dark.png" alt="Hermes Agent" height="40">
             <img src="/assets/logo-basalt-dark.png" class="bl-mark" alt="Basalt — local inference engine" height="30">
             <img src="/assets/logo-qwen.png" alt="Qwen" height="40">
+            <img src="/assets/logo-tailscale-white.svg" class="bl-mark" alt="Tailscale — tailnet VPN" height="36">
           </div>
         )}
       </header>
@@ -307,8 +308,8 @@ python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</
   /* Official project marks (owner 2026-12-19): dark-variant assets straight
      from each project -- Hermes docs (logo-dark.png), Basalt repo
      (assets/basalt-lockup-dark.png), Qwen GitHub org avatar. Hand-balanced
-     heights: Basalt's lockup carries the wordmark, so it renders shorter
-     than the two symbol marks. */
+     heights: the wordmark lockups (Basalt, Tailscale) render shorter (36px)
+     than the symbol marks (40px) for optical balance. */
   .brandrow{display:flex;align-items:center;gap:30px;flex-wrap:wrap;margin:4px 0 18px}
   .brandrow img{display:block;width:auto;height:40px;opacity:.9}
   .brandrow img.bl-mark{height:36px}
