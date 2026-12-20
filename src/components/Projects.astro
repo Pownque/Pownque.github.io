@@ -100,8 +100,11 @@ const MOMENT_VISUALS: Record<string, { src: string; alt: string; w: number; h: n
   .moment-text{min-width:0}
   .moment-num{margin-bottom:14px}
   .moment-name{font-size:clamp(30px,3.6vw,46px);font-weight:600;letter-spacing:-0.02em;line-height:1.06;margin:0 0 12px}
-  .moment-name a{color:inherit;text-decoration:none}
-  .moment-name a:hover{color:var(--gold-dim)}
+  .moment-name a{color:inherit;text-decoration:none;transition:color .15s var(--ease-out)}
+  /* owner 2026-12-19: project-title highlight uses the CTA color (--gold) --
+     titles are clickable, so they join the CTA family (same rationale as the
+     nav active state; --gold-dim stays the supporting tone). */
+  .moment-name a:hover{color:var(--gold)}
   .moment-tagline{font-size:clamp(15px,1.4vw,18px);line-height:1.5;color:var(--muted);max-width:54ch;margin:0 0 18px}
   .moment-highlights{margin:18px 0 22px;font-size:14.5px;max-width:54ch}
   .moment-highlights li{margin:6px 0}
