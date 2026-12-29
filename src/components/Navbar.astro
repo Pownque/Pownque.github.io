@@ -7,18 +7,57 @@
 const sectionLinks = [
   { href: '/#about', label: 'about' },
   { href: '/#projects', label: 'projects' },
+  // MAP gateway button (owner order 2026-12-28 ~00:50 ET: "change the road
+  // map button in the header to be just map" -> /map/ landing page with two
+  // large clickable texts: LEFT "Archimedes Infrastructure Flowchart" ->
+  // /harness/, RIGHT "Timeline Roadmap" -> /roadmap/). A PAGE link, not a
+  // section hash link: the scroll-spy selector a[href*="#"] skips it, so it
+  // gets no spy target — instead the script below gives it an explicit
+  // .active on the gateway family (/map/, /harness/, /roadmap/ = MAP's
+  // territory; nav-highlight round 2026-12-28) and skips the spy + bottom
+  // guard there, so the guard can no longer paint LINKS on those pages.
+  // Uppercase + hover/active bar mechanics are inherited from the shared
+  // .navbar nav a rules automatically. (Was the roadmap page button —
+  // owner order 2026-12-26 ~21:35 ET; /roadmap/ stays directly reachable,
+  // now via the gateway page.)
+  { href: '/map/', label: 'map' },
   { href: '/#links', label: 'links' },
 ];
 ---
 <div class="navbar"><div class="inner">
-  <span class="wordmark">Seth Luksik<span class="accent">_</span></span>
+  {/* PPR 2026-12-23 item 6a: wordmark is a real home link (owner: "if you
+      click my name it should return to home. Currently does nothing.").
+      Styling unchanged; the navbar opts out of the link underline (global
+      .wordmark rules). Not a scroll-spy target (no hash). */}
+  <a class="wordmark" href="/">Seth Luksik<span class="accent">_</span></a>
   <nav aria-label="sections">
     {sectionLinks.map(l => <a href={l.href}>{l.label}</a>)}
-    <a href="https://github.com/Pownque" target="_blank" rel="noopener">github ↗</a>
+    {/* HEADER HOVER BARS spec item 6 (owner 2026-12-24): GITHUB parity — the
+        nav-cta pill treatment is REMOVED (global.css tombstone at the 6d slot);
+        github is now the fourth identical nav link (same type, same hover bar,
+        same active behavior). The "↗" arrow is desktop-hidden via .nav-arrow
+        (global.css, min-width:1101px) so the 390px mobile render stays
+        byte-identical (mobile hold) — one-line flip if the owner wants the
+        arrow gone everywhere. Not a spy target (no hash). href/target/rel
+        unchanged. */}
+    <a href="https://github.com/Pownque" target="_blank" rel="noopener">github<span class="nav-arrow"> ↗</span></a>
   </nav>
 </div></div>
 
 <script>
+  // PPR 2026-12-23 item 6b: transparent-at-top -> solid-on-scroll bar state.
+  // The .scrolled class toggles past a small threshold; the CSS transition
+  // (global.css, guarded by prefers-reduced-motion) carries the fade. Runs on
+  // every viewport — the header scroll behavior is the one deliberate
+  // all-viewport exception in the mobile hold (item 4).
+  (function(){
+    var nb=document.querySelector('.navbar');
+    if(!nb)return;
+    function onScroll(){nb.classList.toggle('scrolled',scrollY>8);}
+    addEventListener('scroll',onScroll,{passive:true});
+    onScroll();
+  })();
+
   // scroll-spy — v4: nav links are /#id form (root-absolute), so the spy maps
   // by hash. Pages without main section[id] (the detail pages) skip setup
   // entirely — no bottom-guard highlight on them. Bottom guard + the
@@ -26,7 +65,21 @@ const sectionLinks = [
   // 2026-12-11; 2026-12-12 fix). NEW in v4: the homepage moment sections
   // (one project per viewport) map to the "projects" nav entry so the
   // highlight persists through the one-at-a-time flow.
+  // NAV-HIGHLIGHT ROUND 2026-12-28: the gateway family (/map/, /harness/,
+  // /roadmap/) is MAP's territory — the MAP link gets .active explicitly and
+  // the spy + bottom guard are skipped there entirely. (Before this, /harness/
+  // carried section#hf-stage so setup ran, and the guard's max-scroll LINKS
+  // highlight mis-fired on the short page; /map/ + /roadmap/ early-returned
+  // with no highlight at all. Homepage path: untouched — the early return
+  // only matches those three pathnames.)
   (function(){
+    var p=location.pathname;
+    function inFamily(pre){return p===pre||p.indexOf(pre+'/')===0;}
+    if(inFamily('/map')||inFamily('/harness')||inFamily('/roadmap')){
+      var mapLink=document.querySelector('.navbar nav a[href="/map/"]');
+      if(mapLink)mapLink.classList.add('active');
+      return;
+    }
     var sections=document.querySelectorAll('main section[id]');
     if(!sections.length)return;
     var links=document.querySelectorAll('.navbar nav a[href*="#"]');
@@ -40,7 +93,6 @@ const sectionLinks = [
     document.querySelectorAll('main section.moment').forEach(function(s){
       if(projLink)map[s.id]=projLink;
     });
-    if(!('IntersectionObserver' in window))return;
     function guardBottom(){
       var d=document.documentElement;
       if(scrollY<d.scrollHeight-innerHeight-2)return false;
@@ -48,20 +100,43 @@ const sectionLinks = [
       if(map.links)map.links.classList.add('active');
       return true;
     }
-    var obs=new IntersectionObserver(function(entries){
+    // THRESHOLD REALIGNED (owner 2026-12-24, DVR repro + frames): the old
+    // observer band (-40%/-55%) never aligned with where hash clicks land —
+    // a section shorter than the band offset (about ≈ 35-40%vh) sat entirely
+    // below the 40-45% strip, so clicking "about" left the previous highlight
+    // stuck until a manual scroll pushed something else through the band.
+    // The spy is now position-based: active = the last section whose top has
+    // passed a reading line just below the sticky header — exactly where a
+    // hash click lands a section, so the clicked target highlights
+    // immediately. Moment→projects mapping, unmapped-keeps-previous, and the
+    // bottom guard (owner decision b, 2026-12-11/12) are unchanged.
+    var headerH=(document.querySelector('.navbar')||{offsetHeight:64}).offsetHeight;
+    // Reading line sits BELOW the hash-landing offset (sections carry
+    // scroll-margin-top:84px — a clicked section settles with its top at 84px,
+    // so the line must be past that or a reduced-motion instant landing would
+    // leave the clicked section below it): headerH(65)+32 = 97 > 84.
+    // Spy targets = every mapped element IN DOCUMENT ORDER — not just
+    // main section[id]: the homepage wraps the moment sections in #projects
+    // and the links block lives outside <main>, so the old observer list
+    // could never highlight those two nav entries by position at all.
+    var spyEls=Array.prototype.filter.call(document.querySelectorAll('[id]'),function(el){return !!map[el.id];});
+    function updateSpy(){
       if(guardBottom())return;
-      entries.forEach(function(e){
-        if(e.isIntersecting){
-          var a=map[e.target.id];
-          if(a){ // unmapped sections keep the previous highlight (v4)
-            links.forEach(function(x){x.classList.remove('active');});
-            a.classList.add('active');
-          }
-        }
-      });
-    },{rootMargin:'-40% 0px -55% 0px'});
-    sections.forEach(function(s){obs.observe(s);});
-    addEventListener('scroll',guardBottom,{passive:true});
-    addEventListener('resize',guardBottom,{passive:true});
+      var line=scrollY+headerH+32;
+      var current=null;
+      for(var i=0;i<spyEls.length;i++){
+        var top=spyEls[i].getBoundingClientRect().top+scrollY;
+        if(top<=line)current=spyEls[i];
+      }
+      if(!current)return; // above the first mapped section: keep previous (v4)
+      var a=map[current.id];
+      if(a){ // unmapped sections keep the previous highlight (v4)
+        links.forEach(function(x){x.classList.remove('active');});
+        a.classList.add('active');
+      }
+    }
+    addEventListener('scroll',updateSpy,{passive:true});
+    addEventListener('resize',updateSpy,{passive:true});
+    updateSpy();
   })();
 </script>

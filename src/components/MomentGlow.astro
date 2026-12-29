@@ -1,0 +1,563 @@
+---
+// MomentGlow — the owner-approved FIXED GlowFX glow (winner recipe C×T3l) as a
+// PAINTED field, landed on every homepage project moment background.
+//
+// Recipe (verbatim, 2026-12-26 ~01:25 ET owner directive):
+//   variant: C×T3l · union-shaped mask · blend=plus-lighter · intensity=1.3 ·
+//   mode=static · dither=off · layers=2 [12@0.18, 70@0.60]
+//
+// Rendering architecture ported 1:1 from the reference implementation the
+// owner approved (glow-demo/index.html — the "fix variant he just looked at"):
+//   - The glow field is painted in FLOAT on a canvas: the treatment's blur
+//     layers are summed over the shape mask, a ±1/255 triangular (Irwin–Hall
+//     n=2) noise is added BEFORE the single rounding step, then rounded once.
+//     This is what erased the banding rings (CSS filter:blur() quantizes to
+//     8-bit AFTER blurring -> wide plateaus + a hard outer shelf).
+//   - Box-blur^3 (O(N) running-sum, zero-padded) reproduces the Gaussian
+//     falloff to <0.5 luma: three separable passes, w=round(sqrt(4σ²+1)) forced
+//     odd, σ = blur px 1:1.
+//   - The noise is GATED to the glow region (off below +0.4 luma of field
+//     strength, full by +0.8) so the flat page background stays grain-free
+//     (luma std 0.0 outside the glow).
+//   - 'dither=off' refers to the dither OVERLAY toggle; the painted field's
+//     built-in gated pre-rounding dither is PART OF THE FIX and stays ON.
+//   - The field sits GPAD=260px outside the host on every side (absolute, out
+//     of flow) so the glow fades out freely — no clip, zero layout shift.
+//     At the owner's 2560/1920 widths the 260px overhang fits the viewport
+//     margins (measured: scrollWidth-clientWidth = 0 at both).
+//   - MOBILE GATE (<=1000px): no field is painted at or below the site's
+//     established desktop gate (same convention as the scroll-snap engine) —
+//     390px is the owner's NO-CHANGE regression target and the 260px overhang
+//     cannot fit a ~335px mobile host without widening scrollWidth (+240
+//     measured) or clamping the fade into a hard edge (~34% alpha). Mobile
+//     stays pixel-identical to pre-glow; crossing the gate re-pumps.
+//   - CRITICAL blend-isolation reality (verified empirically on this site):
+//     the moment sections carry `.reveal`, a scroll-driven
+//     animation-timeline:view() animation. With animation-fill-mode:both the
+//     FILLED `to` state is held forever, and Chromium computes a filled
+//     `transform:none` keyframe as an IDENTITY matrix `matrix(1,0,0,1,0,0)`
+//     (it never computes to `none`). ANY transform creates a stacking context,
+//     which ISOLATES the canvas's mix-blend-mode:plus-lighter from the page
+//     backdrop — a synthetic probe confirmed an opaque plus-lighter canvas
+//     under an identity-transform ancestor covers the backdrop instead of
+//     blending. This isolation was the residual middle-black-band defect.
+//   - THE FIX (copy the demo — remove the isolation at its source instead of
+//     working around it): global.css `.reveal` now uses
+//     animation-fill-mode:backwards (matching the `.card` rule in the same
+//     block), so after the reveal the section drops to its base style
+//     (transform:none, opacity 1) — NO stacking context — and the canvas's
+//     plus-lighter blends against the REAL page backdrop exactly like the
+//     glow-demo reference. Verified on the live section: rest computed
+//     transform `both`=matrix(1,0,0,1,0,0), `backwards`=none.
+//   - => intensity is painted into RGB with alpha=255 (OPAQUE canvas), demo
+//     renderGlow verbatim: plus-lighter ADDS the field to the page backdrop
+//     (black glow=0 adds 0 -> backdrop shows through; the glow adds light on
+//     top). The earlier alpha-encoding workaround (intensity in the alpha
+//     channel to survive isolation) is REMOVED — it changed the blend math
+//     and did not reproduce the demo's additive look.
+//   - The glow container carries NO z-index and no other stacking-context
+//     property of its own. The img sibling paints above it (position:relative;
+//     z-index:2 on the organic moment), so the additive glow stays a halo
+//     around the visual instead of tinting it.
+//   - NO reveal gate / visibility toggle is needed: the canvas fades + slides
+//     in with the section's own `.reveal`. Under prefers-reduced-motion there
+//     is no reveal animation -> no transform -> no isolation -> the static
+//     glow blends against the backdrop with zero animation dependency.
+//
+// HOVER SWAP REWORK (2026-12-26 ~20:50 ET, owner ruling: "soft blakc glow
+// shadow when not hovered over. shadow removes and glow effect applied when
+// hovered over"):
+//   - The painted field (recipe C×T3l verbatim, flat intensity 1.3) is the
+//     ONE and ONLY glow layer: hidden at rest (opacity 0 — the rest state
+//     carries the soft black CSS shadow on the moment visuals instead,
+//     Projects.astro) and faded IN on host hover. The old WHITE box-shadow
+//     hover ladder is removed entirely; hover box-shadow fades to zero in
+//     sync (Projects.astro).
+//   - The former HOT layer (second canvas re-shaded at intensity x
+//     HOVER_GAIN 1.35, crossfaded over the rest layer) was REMOVED this
+//     round: diagnosis showed the boosted hot layer alpha-clips 23.64% of
+//     pixels vs the demo's zero-clip at flat 1.3, and the owner's recurring
+//     complaint is site glow != demo glow. Fading the rest canvas in on
+//     hover renders the winner recipe verbatim (one shade pass, less paint
+//     cost than the old two-pass rest+hot). Route kept: CSS opacity fade
+//     (compositor-only), NOT a per-frame canvas repaint — a rAF re-shade
+//     ramp would re-upload ~6MB of ImageData per frame alongside the snap
+//     engine (frame-time spike); the fade costs zero JS during hover.
+//   - F6 animation language REUSED (pager round report 2026-12-26 §2):
+//     hover micro .16s, --ease-out cubic-bezier(.22,1,.36,1), compositor-
+//     only opacity, >1000px gate (snap-engine MOBILE_MQ convention); the
+//     transition is gated prefers-reduced-motion: no-preference -> reduced
+//     motion swaps the state INSTANTLY (no ramp). The Projects.astro
+//     shadow fade-out uses the same .16s/--ease-out vocabulary so the
+//     shadow-removes and glow-arrives halves of the swap read as one move.
+//   - MOBILE: the <=1000px gate removes the canvas — 390px renders
+//     byte-identical to pre-round (no canvas exists there; the CSS swap
+//     rules are all >1000px-gated).
+//   - The legacy .glow-bloom system (masked-bloom markup on the ai-harness
+//     moment + detail hero, .glow-host wiring, .glow-lit) was REMOVED in
+//     the earlier 2026-12-26 glow rework round — Projects.astro /
+//     [slug].astro / global.css; see that report.
+//
+// Per-moment mask: the silhouette rides in the mask's ALPHA channel (RGB flat
+// white). ai-harness uses the DEDICATED union-snapped mask asset
+// (archimedes-glow-union-mask.png — transferred from the owner-approved glow
+// demo, 2026-12-26): a FILLED merged blob = terminal window base UNION the
+// five DILATED ink marks UNION the caduceus emblem (per-pixel max), so the
+// painted field is one continuous halo. CAVEAT that caused the pre-transfer
+// defect: the composite's OWN alpha (archimedes-hero.webp) is NOT this — it is
+// a union WITH transparent gaps (sparse ink marks), which paints edge bands +
+// a hollow black middle instead of the continuous halo (see the
+// glow-union-mask-transfer report). The remaining moments' visuals are opaque captures whose
+// rendered silhouette is their frame, so their mask is a rounded rect
+// synthesized to MATCH the moment's own rendered border-radius (framed 12px /
+// flush 2.115%·2.969%) — a square mask over a rounded frame would paint
+// wedges into the corner notches (documented trap).
+//
+// Token architecture reused: --glow-color (RGB triplet, sky-dim default) and
+// --glow-intensity (scoped to 1.3 here per the recipe; the global token stays
+// 1, so detail pages / cards / CTA glows are untouched).
+interface Props {
+  mg:
+    | { shape: 'alpha'; mask: string }
+    | { shape: 'rect'; radius?: number; rxPct?: number; ryPct?: number };
+}
+const { mg } = Astro.props;
+---
+
+<span class="mg-field" data-mg={JSON.stringify(mg)}></span>
+
+<style>
+  /* NO z-index and NO other stacking-context property here — see the blend-
+     isolation note above. position:absolute + inset:0 fills the .moment-visual
+     host (which carries position:relative); the painted canvas overhangs it by
+     GPAD on every side. --glow-intensity scoped to the winner recipe's 1.3. */
+  .mg-field{
+    position:absolute;inset:0;pointer-events:none;
+    --glow-intensity:1.3;
+  }
+</style>
+
+<style is:global>
+  /* Hover-dynamic glow — REST-SHADOW / HOVER-GLOW swap (owner ruling
+     2026-12-26 ~20:50 ET: "soft blakc glow shadow when not hovered over.
+     shadow removes and glow effect applied when hovered over"). The
+     canvases are JS-created (no scoped cid), so these rules are is:global;
+     the mg- prefix keeps them collision-safe.
+     SINGLE glow layer: mg-rest = the owner-approved painted field (recipe
+     C×T3l verbatim, flat intensity 1.3 — the demo's zero-clip look). It is
+     HIDDEN at rest (opacity 0; the rest state carries the CSS black shadow
+     instead, see Projects.astro) and FADES IN on host hover. The former HOT
+     layer (a second canvas re-shaded at intensity x HOVER_GAIN 1.35) was
+     REMOVED this round: the owner's ruling is that hover shows the winner
+     recipe FLAT at 1.3, and the x1.35 boost alpha-clipped the hot layer
+     (23.64% of pixels vs the demo's zero-clip) — site glow != demo glow.
+     Fading the rest canvas in on hover renders the recipe verbatim.
+     F6 animation language (pager round report 2026-12-26 §2 — REUSED):
+     hover micro .16s, --ease-out cubic-bezier(.22,1,.36,1),
+     compositor-only opacity. GATES: >1000px (the snap engine's MOBILE_MQ
+     convention — mobile never paints a canvas, so the 390px render is
+     byte-identical) and the transition itself under
+     prefers-reduced-motion: no-preference — under reduced motion the
+     layer swaps INSTANTLY (state change, no ramp). */
+  .mg-field .mg-rest{opacity:0}
+  @media (min-width:1001px){
+    .mg-field.mg-hover .mg-rest{opacity:1}
+  }
+  @media (min-width:1001px) and (prefers-reduced-motion: no-preference){
+    .mg-field .mg-rest{transition:opacity .16s var(--ease-out)}
+  }
+</style>
+
+<script>
+(() => {
+  if ((window as any).__momentGlowInit) return; // idempotent even if bundled per-instance
+  (window as any).__momentGlowInit = true;
+
+  // ---- winner recipe constants (glow-demo/index.html, verbatim) ----
+  const GPAD = 260;                        // painted-field overhang beyond the host, every side
+  const LAYERS: [number, number][] = [[12, 0.18], [70, 0.60]]; // T3l: wide soft wash + hot core
+  const CHUNK = 1200;                      // rows per rAF frame (Layout.astro fade-dither convention)
+
+  const imgFromURL = (u: string) => new Promise<HTMLImageElement>((res, rej) => {
+    const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = u;
+  });
+
+  // scale a mask image to W×H -> Float32Array of alpha/255 (silhouette in ALPHA;
+  // L-mode/gray sources are silently full-rect — the documented mask trap)
+  function alphaMask(im: HTMLImageElement, W: number, H: number): Float32Array {
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d', { willReadFrequently: true })!;
+    x.drawImage(im, 0, 0, W, H);
+    const d = x.getImageData(0, 0, W, H).data;
+    const a = new Float32Array(W * H);
+    for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3] / 255;
+    return a;
+  }
+
+  // synthesized rounded-rect silhouette matching a moment's rendered frame
+  function roundedRectMask(W: number, H: number, rx: number, ry: number): Float32Array {
+    rx = Math.max(0, Math.min(rx, W / 2)); ry = Math.max(0, Math.min(ry, H / 2));
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d', { willReadFrequently: true })!;
+    x.fillStyle = '#fff';
+    x.beginPath();
+    if (rx === 0 && ry === 0) {
+      x.rect(0, 0, W, H);
+    } else {
+      x.moveTo(rx, 0);
+      x.lineTo(W - rx, 0); x.quadraticCurveTo(W, 0, W, ry);
+      x.lineTo(W, H - ry); x.quadraticCurveTo(W, H, W - rx, H);
+      x.lineTo(rx, H); x.quadraticCurveTo(0, H, 0, H - ry);
+      x.lineTo(0, ry); x.quadraticCurveTo(0, 0, rx, 0);
+      x.closePath();
+    }
+    x.fill();
+    const d = x.getImageData(0, 0, W, H).data;
+    const a = new Float32Array(W * H);
+    for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3] / 255;
+    return a;
+  }
+
+  // O(N) running-sum box blur; zero outside the array (demo boxPass, verbatim)
+  function boxPass(src: Float32Array, dst: Float32Array, w: number, W: number, H: number, horiz: boolean) {
+    const r = (w - 1) >> 1;
+    if (horiz) {
+      for (let y = 0; y < H; y++) {
+        const row = y * W; let s = 0;
+        for (let k = -r; k <= r; k++) { const x = k; if (x >= 0 && x < W) s += src[row + x]; }
+        for (let x = 0; x < W; x++) {
+          dst[row + x] = s / w;
+          const ax = x + r + 1; if (ax < W) s += src[row + ax];
+          const rx = x - r; if (rx >= 0) s -= src[row + rx];
+        }
+      }
+    } else {
+      for (let x = 0; x < W; x++) {
+        let s = 0;
+        for (let k = -r; k <= r; k++) { const y = k; if (y >= 0 && y < H) s += src[k * W + x]; }
+        for (let y = 0; y < H; y++) {
+          dst[y * W + x] = s / w;
+          const ay = y + r + 1; if (ay < H) s += src[ay * W + x];
+          const ry = y - r; if (ry >= 0) s -= src[ry * W + x];
+        }
+      }
+    }
+  }
+
+  // 3 box passes ~= Gaussian (box-blur^3, <0.5 luma); w forced odd, σ 1:1
+  function blurField(comp: Float32Array, sigma: number, W: number, H: number): Float32Array {
+    let w = Math.round(Math.sqrt(4 * sigma * sigma + 1)); if (w % 2 === 0) w++;
+    const N = W * H;
+    const a = Float32Array.from(comp), b = new Float32Array(N);
+    for (let p = 0; p < 3; p++) { boxPass(a, b, w, W, H, true); boxPass(b, a, w, W, H, false); }
+    return a;
+  }
+
+  // Chunked pre-rounding shade pass (Layout.astro convention): field scaled
+  // by `scale`, gated triangular ±1/255 added BEFORE a single round, full
+  // putImageData per chunk (the 5-arg dirty-rect form throws). Noise is
+  // gated off where the field is weak, so the flat page background outside
+  // the glow stays grain-free (luma std 0.0).
+  // INTENSITY RIDES RGB, alpha stays 255 (OPAQUE canvas) — demo renderGlow
+  // verbatim (glow-demo/index.html). The smooth falloff is RGB = GRGB*f and
+  // the per-channel ±1 triangular (Irwin–Hall n=2) noise is added to RGB
+  // BEFORE the single rounding step — that is the anti-banding dither (it
+  // erased the plateau rings). plus-lighter then ADDS the field to the page
+  // backdrop: black (f=0) adds 0 so the backdrop shows through, the glow adds
+  // light on top. This additive recipe is only correct because the host
+  // section's reveal no longer isolates the canvas (global.css .reveal
+  // fill-mode:backwards -> transform:none at rest -> no stacking context);
+  // the former alpha-encoding workaround that sidestepped isolation is REMOVED
+  // (it changed the blend math and did not reproduce the demo).
+  function shadePass(ctx: CanvasRenderingContext2D, img: ImageData, fb: Float32Array,
+    FW: number, FH: number, GRGB: number[], GLUMA: number, scale: number, onDone: () => void) {
+    const d = img.data;
+    let y = 0;
+    const chunk = () => {
+      const yEnd = Math.min(y + CHUNK, FH);
+      for (; y < yEnd; y++) {
+        const row = y * FW;
+        for (let x = 0; x < FW; x++) {
+          const i = row + x, p = i * 4;
+          const f = fb[i] * scale; // field scaled by intensity (glow-only; plus-lighter adds page bg)
+          // gate the dither to the glow region (off below +0.4 luma of field
+          // strength, full by +0.8) so the flat page background stays grain-free.
+          let g = (GLUMA * f - 0.4) / 0.4; if (g < 0) g = 0; else if (g > 1) g = 1;
+          // demo renderGlow per-pixel math VERBATIM: per-channel triangular
+          // (Irwin–Hall n=2) noise added to RGB BEFORE the single rounding
+          // step; alpha stays 255 (opaque canvas).
+          const r0 = GRGB[0] * f + (Math.random() + Math.random() - 1) * g;
+          const g0 = GRGB[1] * f + (Math.random() + Math.random() - 1) * g;
+          const b0 = GRGB[2] * f + (Math.random() + Math.random() - 1) * g;
+          d[p] = r0 < 0 ? 0 : r0 > 255 ? 255 : (r0 + 0.5 | 0);
+          d[p + 1] = g0 < 0 ? 0 : g0 > 255 ? 255 : (g0 + 0.5 | 0);
+          d[p + 2] = b0 < 0 ? 0 : b0 > 255 ? 255 : (b0 + 0.5 | 0);
+          // BLEND-ISOLATION FIX (2026-12-27): alpha stays 255 (opaque canvas,
+          // demo renderGlow verbatim). The former fa-fade workaround (linear
+          // alpha ramp below FLOOR=0.05 to let the page show through) was a
+          // band-aid for the isolation defect: the .moment.reveal section's
+          // animation-timeline:view() keeps a compositing isolation group even
+          // at rest (computed transform:none), so plus-lighter could not reach
+          // the page backdrop and the opaque canvas's black far field painted
+          // as TRUE BLACK (#000). The REAL fix is on the section itself:
+          // global.css `.moment{background:var(--bg)}` gives the isolation group
+          // a #080808 backdrop identical to the page, so plus-lighter blends
+          // additively against it — same visual result as blending with the page,
+          // no fa-fade needed. Demo-verbatim alpha=255 + RGB=glow is cleaner and
+          // matches the reference exactly (far-field RGB≈0 adds 0 → backdrop shows).
+          d[p + 3] = 255;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      if (y < FH) requestAnimationFrame(chunk);
+      else onDone();
+    };
+    chunk();
+  }
+
+  async function paintField(el: HTMLElement): Promise<boolean> {
+    const host = el.parentElement as HTMLElement | null; // .moment-visual
+    if (!host) return false;
+    const W = Math.round(host.getBoundingClientRect().width);
+    const H = Math.round(host.getBoundingClientRect().height);
+    if (W <= 0 || H <= 0) return false; // not laid out yet — pump retries
+
+    const cfg = JSON.parse(el.dataset.mg || '{}');
+    // tokens: --glow-color (RGB triplet) + --glow-intensity (scoped 1.3)
+    const cs = getComputedStyle(el);
+    const rawColor = (cs.getPropertyValue('--glow-color') || '').trim();
+    let GRGB = rawColor ? rawColor.split(/[\s,]+/).map(Number).filter((n: number) => !isNaN(n)) : [];
+    if (GRGB.length < 3) GRGB = [107, 163, 227]; // sky-dim fallback (site token default)
+    let inten = parseFloat(cs.getPropertyValue('--glow-intensity')); if (!inten || inten <= 0) inten = 1.3;
+    const GLUMA = 0.2126 * GRGB[0] + 0.7152 * GRGB[1] + 0.0722 * GRGB[2];
+
+    // build the silhouette mask at the host's rendered size
+    let mask: Float32Array;
+    if (cfg.shape === 'alpha' && cfg.mask) {
+      const im = await imgFromURL(cfg.mask); // init awaits mask decode (demo discipline)
+      mask = alphaMask(im, W, H);
+    } else if (cfg.shape === 'rect') {
+      const rx = cfg.rxPct != null ? cfg.rxPct / 100 * W : (cfg.radius || 0);
+      const ry = cfg.ryPct != null ? cfg.ryPct / 100 * H : (cfg.radius || 0);
+      mask = roundedRectMask(W, H, rx, ry);
+    } else {
+      el.dataset.mgFailed = '1'; // bad config — do not retry in a loop
+      return false;
+    }
+
+    const FW = W + 2 * GPAD, FH = H + 2 * GPAD, N = FW * FH;
+    // composite the mask into the padded field at (GPAD, GPAD), gain 1
+    const comp = new Float32Array(N);
+    for (let y = 0; y < H; y++) {
+      const dr = (y + GPAD) * FW + GPAD, sr = y * W;
+      for (let x = 0; x < W; x++) comp[dr + x] = mask[sr + x];
+    }
+    // sum the treatment's blur layers (T3l) into the field
+    const fb = new Float32Array(N);
+    for (const [sigma, g] of LAYERS) {
+      const bl = blurField(comp, sigma, FW, FH);
+      for (let i = 0; i < N; i++) fb[i] += g * bl[i];
+    }
+
+    // Canvas (created once per field, reused on repaint); NO z-index
+    // anywhere. mg-rest = the owner-approved painted field, recipe C×T3l
+    // verbatim at flat intensity 1.3 — and the ONLY glow layer: hidden at
+    // rest (the rest state carries the CSS black shadow, Projects.astro),
+    // faded in on host hover. The former HOT layer (second canvas re-shaded
+    // at intensity x HOVER_GAIN 1.35, crossfaded in on hover) was REMOVED
+    // in the 2026-12-26 rest-shadow/hover-swap round: the owner's ruling is
+    // that hover shows the winner recipe FLAT at 1.3 (the demo's zero-clip
+    // intensity); the x1.35 boost alpha-clipped 23.64% of the hot layer's
+    // pixels vs the demo's zero-clip (site glow != demo glow). Fading this
+    // rest canvas in on hover renders the recipe verbatim, single paint
+    // pass. opacity is owned by the CSS rules (rest:0 / hover:1), NOT
+    // inline — an inline opacity would beat the hover rule.
+    let canR = el.querySelector('canvas.mg-rest') as HTMLCanvasElement | null;
+    if (!canR) {
+      el.querySelectorAll('canvas').forEach(c => c.remove()); // clear strays (incl. any pre-rework mg-hot canvas)
+      canR = document.createElement('canvas');
+      canR.className = 'mg-rest';
+      canR.setAttribute('aria-hidden', 'true');
+      el.appendChild(canR);
+    }
+    canR.width = FW; canR.height = FH;
+    canR.style.cssText =
+      `position:absolute;left:${-GPAD}px;top:${-GPAD}px;width:${FW}px;height:${FH}px;` +
+      `mix-blend-mode:plus-lighter;display:block;pointer-events:none`;
+    const ctxR = canR.getContext('2d');
+    if (!ctxR) return false;
+
+    // One shade pass over the blurred field: the owner-approved recipe at
+    // `inten` (flat 1.3), verbatim. This is what hover fades in.
+    const imgR = ctxR.createImageData(FW, FH);
+    await new Promise<void>(res => shadePass(ctxR, imgR, fb, FW, FH, GRGB, GLUMA, inten, res));
+    el.dataset.mgPainted = `${W}x${H}`;
+    return true;
+  }
+
+  // ---- orchestration: lazy paint-on-visible (IntersectionObserver, 200px
+  //      ahead) + debounced resize repaint. Event-driven pump (IO / passive
+  //      scroll / ResizeObserver / post-paint), rAF-coalesced — never a
+  //      continuous per-frame render loop. ----
+  const fields = Array.from(document.querySelectorAll<HTMLElement>('.mg-field'));
+  if (!fields.length) return;
+  let pumpRaf = 0;
+
+  // MOBILE GATE (<=1000px): the field is NOT painted at or below the site's
+  // established desktop gate (same convention as the homepage scroll-snap
+  // engine). Owner standing rule: the layout rework scopes to PC and 390px is
+  // a NO-CHANGE regression target — and the 260px overhang cannot fit a
+  // ~335px-wide mobile host without either widening scrollWidth (breaking the
+  // zero-overflow invariant; measured +240 at 390) or clamping the fade into
+  // a hard cutoff edge (~34% alpha at the clamp — the exact artifact this
+  // recipe erases). At <=1000px any canvas is removed and none is painted, so
+  // mobile stays pixel-identical to pre-glow. Crossing the gate re-pumps.
+  const DESKTOP_MQ = window.matchMedia('(min-width:1001px)');
+
+  function pump() {
+    if (pumpRaf) return;
+    pumpRaf = requestAnimationFrame(() => {
+      pumpRaf = 0;
+      const desktop = DESKTOP_MQ.matches;
+      for (const el of fields) {
+        if (el.dataset.mgFailed) continue;
+        if (!desktop) {
+          // MOBILE GATE: the canvas comes off — at <=1000px no canvas
+          // exists at all, so 390px renders byte-identical to pre-round.
+          const cans = el.querySelectorAll('canvas');
+          if (cans.length) { cans.forEach(c => c.remove()); delete el.dataset.mgPainted; }
+          continue;
+        }
+        // Paint ONCE when the field has been seen (IntersectionObserver) and the
+        // host is laid out. No reveal gate / visibility toggle: the host section's
+        // reveal no longer isolates the canvas (global.css .reveal
+        // fill-mode:backwards -> transform:none at rest -> no stacking context),
+        // so the opaque plus-lighter canvas blends against the page backdrop like
+        // the demo — the canvas simply fades + slides in with the section's own
+        // reveal, so there is no pop and nothing to re-gate on scroll.
+        if (!el.querySelector('canvas') && el.dataset.mgWant && !el.dataset.mgPainting) {
+          el.dataset.mgPainting = '1';
+          paintField(el).finally(() => { delete el.dataset.mgPainting; pump(); });
+        }
+      }
+    });
+  }
+  DESKTOP_MQ.addEventListener('change', pump);
+
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      (e.target as HTMLElement).dataset.mgWant = '1';
+      io.unobserve(e.target);
+    }
+    pump();
+  }, { rootMargin: '200px 0px' }); // register slightly ahead of scroll-in
+
+  let resizeT = 0;
+  const ro = new ResizeObserver(() => {
+    clearTimeout(resizeT);
+    resizeT = window.setTimeout(() => {
+      for (const el of fields) {
+        const can = el.querySelector('canvas');
+        if (!can || !el.dataset.mgPainted) continue; // only repaint painted fields
+        const host = el.parentElement as HTMLElement | null;
+        if (!host) continue;
+        const W = Math.round(host.getBoundingClientRect().width);
+        const H = Math.round(host.getBoundingClientRect().height);
+        if (`${W}x${H}` !== el.dataset.mgPainted && !el.dataset.mgPainting) {
+          el.dataset.mgPainting = '1';
+          paintField(el).finally(() => { delete el.dataset.mgPainting; pump(); });
+        }
+      }
+      pump();
+    }, 250);
+  });
+
+  for (const el of fields) {
+    io.observe(el);
+    const host = el.parentElement;
+    if (host && typeof ResizeObserver !== 'undefined') ro.observe(host);
+    // Hover glow swap (owner ruling 2026-12-26 ~20:50 ET): pointerenter/leave
+    // on the host toggles .mg-hover; the is:global rules own the opacity
+    // animation (>1000px gate + reduced-motion instant swap). Passive
+    // listeners; ZERO per-frame JS during hover (the fade is
+    // compositor-driven — that is why it beat a rAF canvas repaint ramp,
+    // which would re-upload ~6MB of ImageData per frame beside the snap
+    // engine). The faded-in layer IS the painted recipe field (mg-rest,
+    // flat 1.3) — the former hot canvas + mgHotFail guard were removed with
+    // the hover-gain rework; a single layer has no fail-mode to guard.
+    if (host) {
+      host.addEventListener('pointerenter', () => el.classList.add('mg-hover'), { passive: true });
+      host.addEventListener('pointerleave', () => el.classList.remove('mg-hover'), { passive: true });
+    }
+  }
+
+  // ---- HOVER SYNC + PAINT PRIORITY (2026-12-29, owner video report ~04:50 ET:
+  //      "Still have project card glow effect delay when the mouse is already
+  //      hovered over the card. The glow effect will occasionally wait to
+  //      enable until the project transition animation is complete.") ----
+  // Two mechanisms produced the delay; both are fixed here WITHOUT touching
+  // the native path (the pointerenter/leave listeners above stay):
+  //  (1) The "project transition animation" is the snap engine's NATIVE
+  //      smooth-scroll glide (index.astro glideTo -> scrollTo behavior:'smooth').
+  //      A stationary cursor over a gliding moment depends on the browser's
+  //      hover re-evaluation to fire pointerenter — engines can defer that
+  //      re-evaluation during programmatic smooth scroll, so .mg-hover lands
+  //      only when the glide settles (or on the next mouse move). Fix: track
+  //      the last MOUSE pointer position and hit-test it against each host
+  //      rect on scroll / scrollend / pointermove, so .mg-hover is
+  //      frame-accurate from (pointer, scroll) alone — independent of any
+  //      engine's hover-re-evaluation quirk.
+  //  (2) A first-visit moment's canvas paints lazily (IO 200px margin -> pump
+  //      -> rAF chunks); a fast glide can land hover before the paint lands,
+  //      so the glow "appears late". Fix: a hovered-but-unpainted field
+  //      requests an immediate pump (mgWant + pump) instead of waiting on IO.
+  // MOUSE-ONLY: touch/pen keep the native enter/leave behavior — a stale touch
+  // point must not hold a glow after the finger lifts. MOBILE GATE: sync is a
+  // no-op at <=1000px (no canvas exists there; the CSS rules are >1000px-gated
+  // anyway). ZERO per-frame cost when idle: rAF-coalesced, 6 rect hit-tests.
+  let ptrX = 0, ptrY = 0, ptrKnown = false;
+
+  let syncRaf = 0;
+  function scheduleSync() {
+    if (syncRaf) return;
+    syncRaf = requestAnimationFrame(() => { syncRaf = 0; syncHover(); });
+  }
+  function syncHover() {
+    if (!DESKTOP_MQ.matches || !ptrKnown) return;
+    for (const el of fields) {
+      const host = el.parentElement; if (!host) continue;
+      const r = host.getBoundingClientRect();
+      const inside = ptrX >= r.left && ptrX <= r.right && ptrY >= r.top && ptrY <= r.bottom;
+      if (inside) {
+        if (!el.classList.contains('mg-hover')) el.classList.add('mg-hover');
+        if (!el.querySelector('canvas') && !el.dataset.mgPainting) {
+          el.dataset.mgWant = '1'; // hovered before the lazy paint landed — paint NOW
+          pump();
+        }
+      } else if (el.classList.contains('mg-hover')) {
+        el.classList.remove('mg-hover');
+      }
+    }
+  }
+  const trackPtr = (e: PointerEvent) => {
+    if (e.pointerType !== 'mouse') return;
+    ptrX = e.clientX; ptrY = e.clientY; ptrKnown = true;
+    scheduleSync();
+  };
+  window.addEventListener('pointermove', trackPtr, { passive: true });
+  window.addEventListener('pointerdown', trackPtr, { passive: true });
+  document.addEventListener('pointerleave', () => { ptrKnown = false; }, { passive: true });
+  window.addEventListener('scroll', scheduleSync, { passive: true });
+  window.addEventListener('scrollend', scheduleSync);
+
+  // passive scroll pass (rAF-coalesced): catches fields that scrolled into the
+  // IO window between frames so paint registration is never a frame stale.
+  let scrollRaf = 0;
+  window.addEventListener('scroll', () => {
+    if (!scrollRaf) scrollRaf = requestAnimationFrame(() => { scrollRaf = 0; pump(); });
+  }, { passive: true });
+
+  pump(); // initial pass (covers a moment already in view at load)
+})();
+</script>

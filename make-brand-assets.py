@@ -13,7 +13,7 @@ trial #12, owner verdict 2026-12-13). If the palette changes again, update
 PALETTE here (or read it from global.css) and re-run.
 
 Usage:   python make-brand-assets.py [--fonts-dir DIR]
-Fonts:   Geist + Geist Mono TTFs. On this machine they live at D:/AI/fonts3
+Fonts:   Geist + Geist Mono TTFs. On this machine they live at D:/AI/fonts
          (converted from the self-hosted woff2 kit, phase 3). Requires Pillow.
 Output:  public/favicon.svg, public/favicon.ico (16/32/48),
          public/apple-touch-icon.png (180), public/og-image.png (1200x630).
@@ -281,7 +281,7 @@ def audit():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--fonts-dir", default="D:/AI/fonts3")
+    ap.add_argument("--fonts-dir", default="D:/AI/fonts")
     args = ap.parse_args()
     fonts_dir = Path(args.fonts_dir)
     missing = [n for n in ("geist-var.ttf", "geistmono-var.ttf")

@@ -1,0 +1,189 @@
+---
+// MAP GATEWAY — /map/ landing page (owner order 2026-12-28 ~00:50 ET,
+// verbatim in the round report): the navbar's roadmap button became "map";
+// clicking it lands here — LEFT "Archimedes Infrastructure Flowchart" ->
+// /harness/, RIGHT "Timeline Roadmap" -> /roadmap/. "two cleanly displayed
+// large text clickable[s]" — big, clean, obvious; no other furniture
+// (owner minimalism: no lede, no descriptions, just the two choices).
+//
+// TYPO FLAG: the owner typed 'Infrasture' — rendered 'Infrastructure'
+// (correct spelling); flagged in the round report for veto.
+//
+// DESIGN DECISIONS (flagged in the report):
+//   - Navbar KEPT above the split (site consistency + a way back; the
+//     brief's default YES).
+//   - Full-height split below the navbar: main fills calc(100dvh - measured
+//     navbar) via the same measurement pattern roadmap.astro's fitNav uses
+//     (the navbar WRAPS on narrow viewports — ~143px at 390px with 5 links —
+//     so 65px is only the desktop fallback). min-height (not height) so a
+//     short viewport scrolls instead of clipping the text.
+//   - Type: ONE clamp() scale for both links (parity), --text-bright at
+//     rest, --gold on hover/focus (CTA family takes --gold ONLY per the
+//     global.css color contract). The site-wide M1 animated underline is
+//     opted out (background-image:none) — the color shift IS the hover
+//     language here.
+//   - Divider REMOVED 2026-12-29 (owner order: "Remove the white bar that
+//     goes vertical up and down the middle") — the .mg-left border-right
+//     hairline is gone at every width. The <=700px row separator
+//     (border-bottom) STAYS: the order named the vertical bar only.
+//   - Stacks vertically at <=700px (the site's established mobile tier,
+//     roadmap.astro). An sr-only h1 ("map") gives the page an accessible
+//     heading — same pattern as harness.astro's SR-only chart heading;
+//     zero visible furniture.
+//   - PLAIN-BLACK body 2026-12-29 (owner order: "our solid black color
+//     that we use on the website and remove the gradient entirely") —
+//     page-scoped is:global block at the END of this file; body rides the
+//     standing --bg token (global.css :root), gradient + dither killed.
+//     NOTE: applied at ALL widths per this round's spec (390 verification),
+//     unlike the desktop-tier siblings — see the block comment.
+//
+// FOOTPRINT: this file only. Scoped .mg-* class names exclusively; zero
+// writes to global.css, harness.astro, or HarnessFlow.astro. Direct URLs
+// /harness/ and /roadmap/ unchanged (Navbar's link is the only edit).
+import Layout from '../layouts/Layout.astro';
+import Navbar from '../components/Navbar.astro';
+---
+
+<Layout
+  title="Map — Seth Luksik"
+  description="Two ways in: the Archimedes infrastructure flowchart, and the timeline roadmap."
+  url="https://pownque.github.io/map/"
+>
+  <Navbar />
+
+  <main class="mg-gateway">
+    <h1 class="mg-sr">map</h1>
+    <a class="mg-half mg-left" href="/harness/">
+      <span class="mg-text">Archimedes Infrastructure Flowchart</span>
+    </a>
+    <a class="mg-half mg-right" href="/roadmap/">
+      <span class="mg-text">Timeline Roadmap</span>
+    </a>
+  </main>
+
+  <script>
+    // Nav-aware height (same pattern as roadmap.astro's fitNav): the navbar
+    // WRAPS on narrow viewports (5 links -> ~143px at 390px), so measure the
+    // real bar into --mg-nav-h; the 65px fallback is the desktop one-line
+    // bar. Re-runs on resize + after webfonts settle (nav can reflow).
+    // Defensive: any throw leaves the fallback in place — the split still
+    // renders, just sized off 65px.
+    (function () {
+      try {
+        function fitNav() {
+          var nav = document.querySelector('.navbar');
+          var h = nav ? Math.round(nav.getBoundingClientRect().height) : 65;
+          document.documentElement.style.setProperty('--mg-nav-h', h + 'px');
+        }
+        fitNav();
+        window.addEventListener('resize', fitNav, { passive: true });
+        if (document.fonts && document.fonts.ready) {
+          document.fonts.ready.then(fitNav);
+        }
+      } catch (err) {
+        console.error('[map] fitNav failed (fallback 65px):', err);
+      }
+    })();
+  </script>
+</Layout>
+
+<style>
+  /* Scoped, additive: .mg-* names only — never touches shared sheets.
+     Tokens reused from global.css (:root), nothing redefined. */
+
+  .mg-gateway {
+    /* NAV-AWARE full-height split (roadmap.astro fitNav pattern): main fills
+       the viewport remainder below the measured navbar. min-height (not
+       height) so a short viewport scrolls instead of clipping the text. */
+    min-height: calc(100vh - var(--mg-nav-h, 65px));
+    min-height: calc(100dvh - var(--mg-nav-h, 65px));
+    display: flex;
+    align-items: stretch;
+  }
+
+  .mg-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .mg-half {
+    flex: 1 1 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 32px clamp(20px, 4vw, 72px);
+    text-decoration: none;
+    color: var(--text-bright);
+    /* Opt out of the site-wide M1 animated link underline (global.css:
+       every <a> gets an expanding background-image gradient) — these links
+       carry their own hover language (color -> --gold). */
+    background-image: none;
+    transition: color 0.15s var(--ease-out);
+  }
+
+  .mg-text {
+    font-size: clamp(30px, 4.8vw, 68px);
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  /* hover + keyboard focus share the CTA color (global.css contract:
+     CTA family takes --gold ONLY, never --gold-dim) */
+  .mg-half:hover,
+  .mg-half:focus-visible {
+    color: var(--gold);
+  }
+  .mg-half:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: -10px;
+  }
+
+  /* narrow: stack vertically (the site's established 700px mobile tier,
+     roadmap.astro) — the split becomes two full-width rows */
+  @media (max-width: 700px) {
+    .mg-gateway {
+      flex-direction: column;
+    }
+    .mg-left {
+      border-bottom: 1px solid
+        color-mix(in oklch, var(--border) 55%, transparent);
+    }
+    .mg-half {
+      padding: 40px 24px;
+    }
+  }
+</style>
+
+<style is:global>
+  /* ==================================================================
+     PLAIN-BLACK PAGE BACKGROUND — owner order 2026-12-29 (~04:28 ET):
+     "Change the background of this page for the map to be our solid
+     black color that we use on the website and remove the gradient
+     entirely." Same mechanism as roadmap.astro / [slug].astro /
+     index.astro: (1) kill the body CSS fade gradient (global.css ~445,
+     rgba(26,123,231) wash peaking ~15% alpha mid-page) — body keeps
+     background-color:var(--bg), the standing site-black token
+     (global.css :root, oklch(0.1344 0 89.88)); (2) hide the
+     #fade-dither canvas Layout's script paints on every page.
+     !important REQUIRED: Layout's dither script sets INLINE
+     display:block on the canvas (Layout.astro:110 cssText) — inline
+     beats any plain stylesheet rule, so !important is the only lever.
+     DEVIATION from the three siblings: they scope to
+     @media(min-width:1001px) (mobile-freeze); THIS round's spec
+     verifies "background solid" at 390 too, so the block is
+     unscoped — do NOT "sync" it into the siblings' desktop tier.
+     Restore = delete this block.
+     ================================================================== */
+  body{background-image:none}
+  #fade-dither{display:none!important}
+</style>

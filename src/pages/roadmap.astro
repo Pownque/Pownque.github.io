@@ -1,0 +1,1396 @@
+---
+// ROADMAP — HORIZONTAL EXPERIENCE, DATE-DRIVEN REBUILD (2026-12-26 night round).
+// OPEN-TEXT REBUILD 2026-12-27 (owner direction, verbatim): "also the cards
+// are a bad approach in general and the timeline is too dense, give some more
+// space to allow the story to breath" + clarify picks "Open text on the line
+// — no card container; date, title, story, and meta float directly along the
+// rail (the diagram/photo panels drop)" and "~40-50% wider — milestones
+// spread further apart (400 -> ~580px/day)". This round: card chrome removed,
+// diagram/photo panels dropped, PX_PER_DAY 400 -> 580, today marker opened.
+// Owner direction thread (verbatim):
+//   (1) "I dont want the roadmap to have fixed cards. I'd like for the elements
+//       to be placed freely along the line."
+//   (2) Coordinator recommended the date-driven approach (true chronological
+//       spacing) over organic visual-balance spacing.
+//   (3) Owner GO ~20:55 ET: "give the date driven approach a go and ill see if
+//       i like it."
+//
+// THIS REBUILD:
+//   - Milestone elements sit on the horizontal rail at x positions LINEARLY
+//     PROPORTIONAL TO THEIR REAL DATES (x = dayOffset * PX_PER_DAY across the
+//     Dec 10 -> Dec 26 span). Busy stretches bunch, quiet stretches spread —
+//     the Dec 21->26 quiet week is an honest empty rail stretch (owner was
+//     told it would show; NO preemptive compression).
+//   - ERA CARD BOXES ARE GONE. Era identity survives as labels alone.
+//     Owner order ~21:42 ET: "just make it our black color" — the tint
+//     fills formerly painted on the era bands were REMOVED; the page reads
+//     as the site's --bg black everywhere. Owner order ~23:59 ET:
+//     "remove the verticle lines shown in the roadmap background" — the
+//     1px left-edge segmentation marks were REMOVED with this round (band
+//     divs + .rm-era-band rule deleted as dead machinery; the eraBands
+//     extents computation STAYS — eraLabels derive their x from it).
+//     Band extents are derived from each era's MEMBER ENTRY DATES
+//     (+/- QUARTER_DAY pad) — robust to owner edits of the 'range' field.
+//   - SAME-DAY COLLISIONS (Dec 11 x3, Dec 18 x2) stagger via SIDE PARITY:
+//     side = chronological index parity (even -> above the rail, odd ->
+//     below). X STAYS DATE-TRUE — no horizontal nudges. When two entries of
+//     the same day land on the same side (Dec 11: idx1+idx3 below), they stack
+//     in VERTICAL TIERS (tier 0 nearest the rail, tier 1 below it); tier >= 1
+//     renders in compact form (meta + title + link, body omitted) so the
+//     stack stays inside the viewport. The Dec 11 stack is the only one in
+//     the current data (Dec 18's two entries split above/below by parity).
+//   - 'Today' (present) marker at the right edge of the date scale; the
+//     dayOne anchor chip ('first artifact') at the left, on the rail.
+//   - DAY-N chips stay REMOVED (owner: impact over day counts); dates remain
+//     as subtle meta text inside each element.
+//
+// GEOMETRY MATH (1920x1080, MEASURED on rendered pixels — open-text round):
+//   PX_PER_DAY = 580 (400 -> 580 = +45%, owner: "~40-50% wider"). Text column
+//   360px -> minimum same-side edge gap 220px (measured; 580 - 360), vs 44px
+//   at the old scale. Date scale = 16 days * 580 = 9280px. Open-text elements
+//   carry NO visual box (dropped per owner) — element = meta + title + body +
+//   link, measured 90-131px tall (vs ~276px card-era). Rail at 40% of main
+//   (y=458 at 1080p, nav 57px). Above-rail: tallest element top 302 vs
+//   staggered era-label bottom 141 -> 161px clear. Below-rail worst case
+//   (Dec 11 stack): 485 -> 682 = 224px used of 622px below-room -> 398px
+//   headroom. All bodies render IN FULL (3-line clamp, zero truncation).
+//   Full numbers in the round report.
+//
+// MECHANICS (all scoped to THIS route — unchanged from the 20:33 state, which
+// is the source of truth for the owner's earlier orders):
+//   - html/body vertical lock via the .rm-lock class (is:inline style below);
+//     added by an is:inline script at parse time (no flash of scroll).
+//   - .rm-track is a native overflow-x scroll container: touch swipe and
+//     scrollbar drag still work natively.
+//   - A window wheel listener ({passive:false}) converts wheel motion into
+//     track.scrollLeft. BOTH axes are converted (deltaX + deltaY summed).
+//     Only ctrl/cmd/alt wheel (zoom) passes through untouched.
+//   - NO CARD SNAP (owner order ~20:32: "remove card snapping from the
+//     roadmap"): scroll-snap is removed entirely so the track scrolls freely.
+//     Do NOT reintroduce snap.
+//   - Delta units: pixel mode 1:1; line mode ~32px/line; page mode = viewport
+//     height. All three deltaModes are handled.
+//   - Bonus: ArrowLeft/ArrowRight (+Home/End) step the track.
+//   - Fixed pager arrows are NOT part of this page — the owner's fixed
+//     .pager-arrows order (~20:34) lives in src/pages/projects/[slug].astro
+//     (the project-detail pager), which is out of this round's file scope and
+//     is untouched here.
+//   - prefers-reduced-motion: wheel/scrollLeft movement is direct; keyboard
+//     stepping is instant; no entrance animations exist.
+//
+// CONTENT: src/data/timeline.json (owner-editable; every entry carries a
+// 'source' grounding field that is never rendered). RULE: every dated entry
+// stays GROUNDED — this page renders the data as-is and invents nothing.
+// nextItems is owner-curated and rendered unmodified.
+//
+// Footprint rules honored: scoped <style> uses .rm-* names exclusively; the
+// is:inline lock CSS carries the .rm-lock prefix (the .rm-dg-* diagram CSS
+// was REMOVED in the open-text round — panels dropped) and lives ONLY in
+// this page's HTML — zero writes to global.css, zero overlap with
+// MomentGlow/Projects/[slug]/Navbar (concurrent glow round owns those).
+import Layout from '../layouts/Layout.astro';
+import Navbar from '../components/Navbar.astro';
+import timeline from '../data/timeline.json';
+
+const { dayOne, eras, entries, nextItems } = timeline;
+
+const fmtDate = (ds: string) =>
+  new Date(ds + 'T00:00:00')
+    .toLocaleDateString('en-US', { month: 'short', day: '2-digit' })
+    .toUpperCase();
+
+// ---- date-driven layout math (the heart of this rebuild) ----
+// Discriminate by type; cast through any[] because the JSON inference is a
+// union and the present-marker lacks event-only fields.
+const all = entries as any[];
+const events = all.filter((e) => e.type === 'event');
+const present = all.find((e) => e.type === 'present');
+
+const dayOneDate = new Date(dayOne.date + 'T00:00:00');
+const dayOffset = (ds: string) =>
+  Math.round(
+    (new Date(ds + 'T00:00:00').getTime() - dayOneDate.getTime()) / 86400000,
+  );
+
+// REMOVED in the 2026-12-27 open-text round (owner order: "the cards are a
+// bad approach in general" + clarify pick "the diagram/photo panels drop"):
+// the inline-SVG diagram constant (8 diagrams keyed by timeline.json
+// visual.diagram ids) and its .rm-dg-* CSS were dead machinery once milestone
+// elements became open text — removed in one pass. timeline.json is NOT
+// touched: its visual.diagram / visual.src fields simply stop rendering
+// (owner-editable data stays valid).
+
+// The scale. 580px/day (owner: "~40-50% wider ... 400 -> ~580px/day") spreads
+// the milestones so the story breathes; the 360px text column keeps a 220px
+// minimum same-side gap. The 16-day span renders as a 9280px date scale.
+const PX_PER_DAY = 580;
+const EL_W = 360; // text-column width (px) — open text, no card container
+const QUARTER_DAY = PX_PER_DAY / 4; // era-band edge pad
+
+const spanDays = present ? dayOffset(present.date) : 0;
+const scaleW = spanDays * PX_PER_DAY;
+
+// HORIZON guard (live-today round, 2026-12-29): the client live-marker extends
+// the scale to max(data horizon, live today). The horizon is the furthest
+// dated point in the data — the present marker today; any future-dated
+// event/nextItem the owner adds later wins automatically (scale-to-horizon,
+// per the live-timeline spec). None are future-dated now (nextItems carry no
+// dates) — this is forward-compat so the rail never clips a dated future goal.
+const futureOffsets = [...all, ...(nextItems ?? [])]
+  .filter((x: any) => x && typeof x.date === 'string')
+  .map((x: any) => dayOffset(x.date))
+  .filter((o: number) => o > spanDays);
+const horizonDays = futureOffsets.length
+  ? Math.max(spanDays, ...futureOffsets)
+  : spanDays;
+
+// SELECTIVE VISUALS (owner refinement 2026-12-29, verbatim): "The timeline
+// roadmap should still have well thought out visuals that compliment the
+// noted milestones. not all milestones will have good visuals, so it would
+// be ok if certain milestones were left as just a text entry"
+// PROOF gate (temporary, this round): exactly the two real-photo BELOW-side
+// entries below render a visual, so the owner can judge the mixed rhythm on
+// :4322 (both sit under the rail, where the clearance budget is ample at
+// every width — measured budgets: open-text round report 2026-12-27). The
+// slot itself is data-driven and generic: extend/remove the gate for the
+// full pass — that selection is the owner's aesthetic call, not ours.
+// Diagram visuals stay dormant: their inline-SVG machinery was removed in
+// the open-text round (recoverable from
+// reference/roadmap-open-text-snapshot-2026-12-27/roadmap.astro.pre-open-text).
+const VISUAL_PROOF_SRC = new Set([
+  '/assets/subscription-manager.webp', // Dec 11 — below-side stack tier 0
+  '/assets/stream-deck-device.webp', // Dec 19 — below-side solo
+]);
+const showVisual = (e: any) =>
+  !!(
+    e.visual &&
+    e.visual.kind === 'image' &&
+    VISUAL_PROOF_SRC.has(e.visual.src)
+  );
+
+// Chronological event order; side = index parity (even above / odd below).
+// X is ALWAYS the true date x — parity only chooses the side, never shifts x.
+const ordered = events
+  .map((e, i) => ({ e, i }))
+  .sort((a, b) => dayOffset(a.e.date) - dayOffset(b.e.date) || a.i - b.i);
+
+// Tier = count of prior entries sharing (same date, same side). Same-day
+// same-side entries stack vertically; tier >= 1 renders compact (body omitted)
+// so the worst-case stack (Dec 11: full tier-0 + compact tier-1) fits the
+// below-rail budget at 1080p.
+const tierCount: Record<string, number> = {};
+const placed = ordered.map(({ e, i }) => {
+  const off = dayOffset(e.date);
+  const side = i % 2 === 0 ? 'above' : 'below';
+  const key = `${e.date}|${side}`;
+  const tier = tierCount[key] ?? 0;
+  tierCount[key] = tier + 1;
+  return { e, i, off, side, tier, x: off * PX_PER_DAY };
+});
+
+// Era bands: extents derived from MEMBER ENTRY DATES (robust to owner edits
+// of the prose range field), padded a quarter-day each side. The first-days
+// era has no dated members — it is the pre-anchor approximation zone, so its
+// band runs from the section's left edge to the dayOne anchor.
+const SECTION_LEFT = -260; // x of the timeline section's left edge
+const eraBands = (eras ?? []).map((era: any) => {
+  const members = placed.filter((p) => p.e.era === era.id);
+  let left: number, right: number;
+  if (members.length > 0) {
+    left = Math.min(...members.map((m) => m.x)) - QUARTER_DAY;
+    right = Math.max(...members.map((m) => m.x)) + QUARTER_DAY;
+  } else {
+    left = SECTION_LEFT;
+    right = 0; // pre-anchor: up to the dayOne marker
+  }
+  return { era, left, right };
+});
+
+// Era label positions: at each band's left edge, with a simple vertical
+// stagger when two labels would collide horizontally (< 210px apart).
+let lastLabelX = -Infinity;
+let labelY = 10;
+const eraLabels = eraBands.map(({ era, left }) => {
+  const x = left + 14;
+  if (x - lastLabelX < 210) labelY = 46;
+  else labelY = 10;
+  lastLabelX = x;
+  return { era, x, y: labelY };
+});
+
+// Rail dots: one per unique date x (same-day entries share the rail station;
+// their stagger lives in the elements, not the dots).
+const dotXs: number[] = [];
+for (const p of placed) if (!dotXs.includes(p.x)) dotXs.push(p.x);
+dotXs.sort((a, b) => a - b);
+
+// Column groups: one container per (date, side) pair. The container sits at
+// the group's date x (x stays date-true); tiers stack INSIDE it with flex, so
+// element heights never need to be known in advance. Above-side DOM is
+// reversed at render time so tier 0 lands nearest the rail.
+const colGroups: {
+  x: number;
+  side: string;
+  date: string;
+  items: typeof placed;
+}[] = [];
+const gIndex = new Map<string, number>();
+for (const p of placed) {
+  const key = `${p.e.date}|${p.side}`;
+  if (!gIndex.has(key)) {
+    gIndex.set(key, colGroups.length);
+    colGroups.push({ x: p.x, side: p.side, date: p.e.date, items: [] });
+  }
+  colGroups[gIndex.get(key)!].items.push(p);
+}
+---
+
+<!-- Vertical lock for THIS route only: the class is added at parse time by
+     the inline script below (before first paint, so there is no flash of
+     vertical scrolling). It is NEVER removed: this is a static multi-page
+     site, so navigating away discards the whole document (class and all),
+     and a bfcache restore reuses this document WITH the class still set —
+     removing it on pagehide would silently unlock the restored page. -->
+<script is:inline>
+  document.documentElement.classList.add('rm-lock');
+</script>
+
+<style is:inline>
+  /* ---- route lock + diagram CSS (page-local, prefixed; NOT global.css) ---- */
+  html.rm-lock,
+  html.rm-lock body {
+    overflow: hidden;
+    height: 100%;
+    overscroll-behavior: none;
+  }
+
+  /* REMOVED in the 2026-12-27 open-text round: the .rm-dg-* diagram CSS
+     died with the inline-SVG diagram constant (owner: "the diagram/photo
+     panels drop"). The html.rm-lock rules above are all this block keeps. */
+</style>
+
+<Layout
+  title="Roadmap — Seth Luksik"
+  description="The build journey, left to right: curated around the infra and project changes that were impactful — from the first grounded artifact to today, with a short look at what's next. Every date traceable to a commit, a repo record, or a working note."
+  url="https://pownque.github.io/roadmap/"
+>
+  <Navbar />
+
+  <main class="rm">
+    <div
+      class="rm-track"
+      role="region"
+      aria-label="Roadmap timeline — scrolls horizontally"
+    >
+      <!-- 01 · intro -->
+      <section class="rm-panel rm-intro" aria-label="Introduction">
+        <a class="rm-back" href="/">← site</a>
+        <p class="kicker">roadmap</p>
+        <h1>From first artifact to today</h1>
+        <p class="rm-sub">
+          The build journey, left to right — every milestone sits at its true
+          date on the line. Busy stretches bunch; quiet stretches spread. Every
+          date traceable to a commit, a repo record, or a working note; the era
+          before the first artifact is rendered honestly as approximation.
+        </p>
+        <p class="rm-hint" aria-hidden="true">
+          <span class="rm-hint-key">scroll</span> to travel
+          <span class="rm-hint-arrow">→</span>
+        </p>
+      </section>
+
+      {/* 02 · THE DATE-DRIVEN TIMELINE — one wide section: era labels above
+          the rail (segmentation MARKS REMOVED per owner order ~23:59 ET —
+          fills removed ~21:42 ET, page reads as --bg black), the
+          horizontal rail at 40% height, the dayOne anchor chip at the left,
+          milestone OPEN TEXT at x = dayOffset * 580 (staggered above/below by
+          index parity; same-day same-side collisions stack in vertical
+          tiers), and the 'Today' marker at the right edge of the scale. */}
+      <section
+        class="rm-tl"
+        style={`--rm-w: ${scaleW}px`}
+        aria-label="Timeline — milestones at their true dates"
+      >
+        <div class="rm-tl-inner">
+          {/* era-band marks REMOVED (owner order ~23:59 ET: "remove the
+              verticle lines shown in the roadmap background") — the 1px
+              left-edge divs + .rm-era-band rule were dead machinery, deleted
+              in one pass. The era labels below still carry segmentation. */}
+          {/* era labels — title + prose range, staggered when close.
+              Y rides a CSS var so short-viewport / mobile rules can move the
+              labels without fighting the inline style. */}
+          {
+            eraLabels.map(({ era, x, y }) => (
+              <div class="rm-era-label" style={`left:${x + -SECTION_LEFT}px;--rm-label-y:${y}px`}>
+                <span class="rm-era-label-title">{era.title}</span>
+                <span class="rm-era-label-range">{era.range}</span>
+              </div>
+            ))
+          }
+
+          {/* the rail — one flat continuous line (no gradient: banding-safe
+              by construction; flat fills cannot quantize into shelves) */}
+          <div class="rm-rail" aria-hidden="true"></div>
+
+          {/* rail dots — one per unique date x */}
+          {
+            dotXs.map((x) => (
+              <span
+                class="rm-dot"
+                style={`left:${x + -SECTION_LEFT}px`}
+                aria-hidden="true"
+              ></span>
+            ))
+          }
+
+          {/* dayOne anchor chip — left, on the rail */}
+          <div class="rm-anchor" style={`left:${-SECTION_LEFT}px`}>
+            <span class="rm-anchor-chip">{dayOne.label}</span>
+            <span class="rm-anchor-date">{fmtDate(dayOne.date)} {new Date(dayOne.date + 'T00:00:00').getFullYear()}</span>
+          </div>
+
+          {/* milestone elements — grouped by (date, side). The COLUMN sits at
+              the TRUE date x (x stays date-true, always); tiers stack inside
+              the column with flex so element heights never need to be known
+              in advance. DOM stays chronological; above-columns render with
+              column-reverse so tier 0 lands nearest the rail. */}
+          {
+            colGroups.map((g) => (
+              <div
+                class={`rm-col rm-col-${g.side}`}
+                style={`left:${g.x + -SECTION_LEFT}px`}
+                data-rm-date={g.date}
+                data-rm-x={g.x}
+                data-rm-side={g.side}
+              >
+                {g.items.map(({ e, tier }, di) => (
+                  <article
+                    class={`rm-el${di > 0 ? ' rm-el-stacked' : ''}`}
+                    data-rm-tier={tier}
+                    data-rm-date={e.date}
+                  >
+                    {/* OPEN TEXT (owner 2026-12-27: "the cards are a bad
+                        approach in general"): the photo/diagram panel is
+                        DROPPED — e.visual stays in timeline.json
+                        (owner-editable, untouched) but no longer renders.
+                        Meta/title/body/link float directly along the rail. */}
+                    <div class="rm-el-text">
+                      <span class="rm-meta">
+                        <span class="rm-date">{fmtDate(e.date)}</span>
+                        {e.tag && <span class="rm-tag">{e.tag}</span>}
+                        {e.anchor && (
+                          <span class="rm-tag rm-tag-hot">{dayOne.label}</span>
+                        )}
+                      </span>
+                      <h3 class="rm-title">{e.title}</h3>
+                      {tier === 0 && <p class="rm-body">{e.body}</p>}
+                      {e.link && (
+                        <a class="rm-link" href={e.link.href}>
+                          {e.link.label} ↗
+                        </a>
+                      )}
+                    </div>
+                    {/* SELECTIVE VISUAL slot (owner refinement 2026-12-29):
+                        open text stays; a well-thought-out real visual hangs
+                        at the entry's date x BELOW the text block — never a
+                        card panel. Proof-gated (frontmatter VISUAL_PROOF_SRC);
+                        the slot is generic — data-driven for the owner's full
+                        visual pass. Photos keep true aspect (never squished —
+                        owner order); w/h attrs reserve the box (no CLS). */}
+                    {showVisual(e) && (
+                      <div class="rm-el-visual">
+                        <img
+                          src={e.visual.src}
+                          alt={e.visual.alt}
+                          width={e.visual.w}
+                          height={e.visual.h}
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      </div>
+                    )}
+                  </article>
+                ))}
+              </div>
+            ))
+          }
+
+          {/* TODAY marker — LIVE (owner directive 2026-12-29, verbatim): "We
+              want the roadmap timeline to keep updating the today date and
+              counter each day so that the date remains concurrent with the
+              live date and count." The server renders a stable placeholder
+              from the data (present.date + its Day-N); the pre-paint inline
+              script below the section swaps in the live date, the live
+              Day-N counter, and repositions/rescales the marker to the true
+              x for TODAY (America/New_York-pinned day boundary — adopted
+              default, flagged for veto). data-rm-* carries the constants. */}
+          {
+            present && (
+              <div
+                class="rm-today"
+                id="rm-today"
+                style={`left:${spanDays * PX_PER_DAY + -SECTION_LEFT}px`}
+                data-rm-dayone={dayOne.date}
+                data-rm-ppd={PX_PER_DAY}
+                data-rm-pad={-SECTION_LEFT}
+                data-rm-horizon={horizonDays}
+                aria-label="Today"
+              >
+                <span class="rm-today-dot" aria-hidden="true"></span>
+                <div class="rm-today-text">
+                  <span class="rm-meta">
+                    <span class="rm-date rm-today-date" id="rm-today-date">
+                      {fmtDate(present.date)}{' '}
+                      {new Date(present.date + 'T00:00:00').getFullYear()}
+                    </span>
+                    <span class="rm-tag rm-tag-hot" id="rm-today-day">
+                      Day {spanDays + 1}
+                    </span>
+                  </span>
+                  <h2 class="rm-title rm-title-hot">{present.title}</h2>
+                  <p class="rm-body">{present.body}</p>
+                </div>
+              </div>
+            )
+          }
+        </div>
+      </section>
+
+      {/* LIVE-TODAY engine (owner directive 2026-12-29, verbatim): "We want
+          the roadmap timeline to keep updating the today date and counter
+          each day so that the date remains concurrent with the live date and
+          count." Pre-paint is:inline IIFE — runs during parse, before first
+          paint: the server placeholder never flashes, and the swap lands
+          before anything is visible (the marker sits far right of the initial
+          scrollLeft=0 viewport anyway). Day boundary pinned to
+          America/New_York via Intl (the story's dates are the owner's;
+          consistent across visitors) — ADOPTED DEFAULT, flagged for veto
+          (visitor-local alternative: one line in the report, not implemented,
+          per spec). Dec 10 (dayOne) = Day 1 — matches the data's own "Day 17"
+          prose at Dec 26 (offset 16). Calendar math is DST-immune (both sides
+          parsed at UTC midnight). Scale extends to max(horizon, today); the
+          marker always sits at its TRUE x for the live date. The rail is
+          inset:0 inside the section, so the --rm-w extension carries rail +
+          scroll range with it. No animation added — the extension is instant,
+          so there is nothing to gate behind prefers-reduced-motion (house
+          rule noted for any future animation). */}
+      <script is:inline>
+        (function () {
+          try {
+            var marker = document.getElementById('rm-today');
+            if (!marker) return; // no present entry — nothing to live-ify
+            var tl = document.querySelector('.rm-tl');
+            var TZ = 'America/New_York';
+            var ppd = parseInt(marker.getAttribute('data-rm-ppd'), 10) || 580;
+            var pad = parseInt(marker.getAttribute('data-rm-pad'), 10) || 260;
+            var horizon = parseInt(marker.getAttribute('data-rm-horizon'), 10) || 0;
+            var dayOneMs = Date.parse(
+              (marker.getAttribute('data-rm-dayone') || '2026-12-10') + 'T00:00:00Z',
+            );
+            var dateEl = document.getElementById('rm-today-date');
+            var dayEl = document.getElementById('rm-today-day');
+            var bodyEl = marker.querySelector('.rm-body');
+
+            function update() {
+              var now = new Date();
+              // NY-pinned calendar date (en-CA -> YYYY-MM-DD)
+              var iso = new Intl.DateTimeFormat('en-CA', {
+                timeZone: TZ,
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+              }).format(now);
+              var off = Math.round(
+                (Date.parse(iso + 'T00:00:00Z') - dayOneMs) / 86400000,
+              );
+              if (!(off >= 0)) off = 0; // clock before the epoch: clamp to anchor
+              // Scale: today wins past the data horizon; a future-dated
+              // horizon (owner-added) wins over today.
+              var scaleDays = Math.max(horizon, off);
+              if (tl) tl.style.setProperty('--rm-w', scaleDays * ppd + 'px');
+              marker.style.left = off * ppd + pad + 'px';
+              // Date line — same format the server renders ('DEC 29 2026').
+              if (dateEl) {
+                var p = new Intl.DateTimeFormat('en-US', {
+                  timeZone: TZ,
+                  month: 'short',
+                  day: '2-digit',
+                  year: 'numeric',
+                }).formatToParts(now);
+                var get = function (t) {
+                  for (var i = 0; i < p.length; i++) {
+                    if (p[i].type === t) return p[i].value;
+                  }
+                  return '';
+                };
+                dateEl.textContent =
+                  get('month').toUpperCase() + ' ' + get('day') + ' ' + get('year');
+              }
+              var n = off + 1; // dayOne = Day 1
+              if (dayEl) dayEl.textContent = 'Day ' + n;
+              // Keep the present body's LEADING day token concurrent with the
+              // live count (owner directive: "the date remains concurrent with
+              // the live date and count" — the count he reads lives in that
+              // sentence). Scoped: only a leading "Day <digits>" token is
+              // replaced; any reworded body makes this a no-op. timeline.json
+              // itself is untouched (read-only this round).
+              if (bodyEl) {
+                var t = bodyEl.textContent || '';
+                if (/^Day \d+/.test(t)) {
+                  bodyEl.textContent = t.replace(/^Day \d+/, 'Day ' + n);
+                }
+              }
+            }
+
+            update();
+
+            // Midnight rollover while the page stays open (nice-to-have per
+            // spec): recompute ~1.5s after each NY midnight. Wall-clock math
+            // can drift up to an hour on the two DST-switch days a year;
+            // update() is idempotent and reads the live clock, so any drift
+            // self-corrects on the next tick. Marker correctness never
+            // depends on the timer.
+            function msToNyMidnight() {
+              var p = new Intl.DateTimeFormat('en-US', {
+                timeZone: TZ,
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: false,
+              }).formatToParts(new Date());
+              var get = function (t) {
+                for (var i = 0; i < p.length; i++) {
+                  if (p[i].type === t) return parseInt(p[i].value, 10) || 0;
+                }
+                return 0;
+              };
+              var h = get('hour') % 24; // hour12:false can report 24 at midnight
+              var m = get('minute');
+              var s = get('second');
+              return ((23 - h) * 3600 + (59 - m) * 60 + (60 - s)) * 1000 + 1500;
+            }
+            function tick() {
+              var delay;
+              try {
+                update();
+                delay = msToNyMidnight();
+              } catch (err) {
+                console.error('[roadmap] live-today refresh failed:', err);
+                delay = 3600000; // last-resort hourly retry
+              }
+              setTimeout(tick, delay);
+            }
+            setTimeout(tick, msToNyMidnight());
+            // Backstop: backgrounded tabs throttle timers — recompute when
+            // the tab becomes visible again (stale date after sleeping past
+            // midnight).
+            document.addEventListener('visibilitychange', function () {
+              if (!document.hidden) update();
+            });
+          } catch (err) {
+            // Degrade to the server placeholder (data-date marker) — the page
+            // stays usable and honest.
+            console.error(
+              '[roadmap] live-today failed (server placeholder kept):',
+              err,
+            );
+          }
+        })();
+      </script>
+
+      {/* 03 · what's next — owner-curated, final panel (rendered unmodified) */}
+      <section class="rm-panel rm-next-panel" aria-label="What's next">
+        <p class="kicker">what&rsquo;s next</p>
+        <p class="rm-next-intro">
+          Short and honest — no invented commitments. The owner curates these;
+          the timeline itself keeps running as the build does.
+        </p>
+        <ul class="rm-next-list">
+          {nextItems.map((n: any) => (
+            <li class="rm-next-item">
+              <h3 class="rm-next-title">{n.title}</h3>
+              <p class="rm-body">{n.body}</p>
+            </li>
+          ))}
+        </ul>
+        <p class="rm-fine">
+          Prototype · every date grounded · data lives beside the page and
+          stays owner-editable.
+        </p>
+      </section>
+
+      <div class="rm-end" aria-hidden="true"></div>
+    </div>
+
+    {/* horizontal position indicator */}
+    <div class="rm-progress" aria-hidden="true">
+      <span class="rm-progress-fill"></span>
+    </div>
+  </main>
+
+  <script>
+    // ---- horizontal mechanics, scoped to this page's own bundle ----
+    // Defensive by design: if anything below throws, the lock is released so
+    // the page degrades to a (still usable) vertical document instead of a
+    // dead locked viewport.UNCHANGED from the 20:33 owner-order state.
+    (function () {
+      function boot() {
+        try {
+          var track = document.querySelector('.rm-track');
+          var fill = document.querySelector('.rm-progress-fill');
+          if (!track) {
+            console.error('[roadmap] .rm-track missing — releasing vertical lock');
+            document.documentElement.classList.remove('rm-lock');
+            return;
+          }
+
+          var reduceMQ = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+          // --- wheel → horizontal -----------------------------------------
+          // deltaMode: 0 = pixels, 1 = lines, 2 = pages.
+          // Line mode: ~32px/line so a Firefox 3-line notch (~96px) matches
+          // a typical Chrome pixel notch (~100-120px). Page mode: viewport.
+          var lineUnit = function (e) {
+            if (e.deltaMode === 1) return 32;
+            if (e.deltaMode === 2) return window.innerHeight;
+            return 1;
+          };
+          window.addEventListener(
+            'wheel',
+            function (e) {
+              // Zoom gestures must keep working natively.
+              if (e.ctrlKey || e.metaKey || e.altKey) return;
+              var dx = e.deltaX || 0;
+              var dy = e.deltaY || 0;
+              if (dx === 0 && dy === 0) return;
+              // This route is vertically locked (html.rm-lock overflow:hidden)
+              // so native scroll has nowhere to go: convert BOTH axes into
+              // scrollLeft. Mixed deltas (trackpad diagonal, driver noise on
+              // vertical wheels) sum into horizontal motion instead of being
+              // swallowed by a dead native scroller.
+              e.preventDefault();
+              track.scrollLeft += (dx + dy) * lineUnit(e);
+            },
+            { passive: false },
+          );
+
+          // --- keyboard bonus: arrows step ~85% of the viewport; Home/End jump
+          window.addEventListener('keydown', function (e) {
+            var t = e.target;
+            if (
+              t &&
+              (t.tagName === 'INPUT' ||
+                t.tagName === 'TEXTAREA' ||
+                t.tagName === 'SELECT' ||
+                t.isContentEditable)
+            )
+              return;
+            var step = Math.max(240, Math.round(track.clientWidth * 0.85));
+            var behavior = reduceMQ.matches ? 'auto' : 'smooth';
+            if (e.key === 'ArrowRight') {
+              e.preventDefault();
+              track.scrollBy({ left: step, behavior: behavior });
+            } else if (e.key === 'ArrowLeft') {
+              e.preventDefault();
+              track.scrollBy({ left: -step, behavior: behavior });
+            } else if (e.key === 'Home') {
+              e.preventDefault();
+              track.scrollTo({ left: 0, behavior: behavior });
+            } else if (e.key === 'End') {
+              e.preventDefault();
+              track.scrollTo({ left: track.scrollWidth, behavior: behavior });
+            }
+          });
+
+          // --- progress indicator (passive scroll listener; rAF-throttled)
+          var ticking = false;
+          function paint() {
+            ticking = false;
+            if (!fill) return;
+            var max = track.scrollWidth - track.clientWidth;
+            var pct = max > 0 ? (track.scrollLeft / max) * 100 : 0;
+            fill.style.width = pct.toFixed(2) + '%';
+          }
+          track.addEventListener(
+            'scroll',
+            function () {
+              if (!ticking) {
+                ticking = true;
+                requestAnimationFrame(paint);
+              }
+            },
+            { passive: true },
+          );
+          window.addEventListener('resize', paint, { passive: true });
+          paint();
+        } catch (err) {
+          console.error('[roadmap] horizontal mechanics failed:', err);
+          document.documentElement.classList.remove('rm-lock');
+        }
+      }
+      // Module scripts are deferred, but be defensive: if the DOM is not
+      // ready yet (or this ever runs inline), wait for DOMContentLoaded.
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', boot, { once: true });
+      } else {
+        boot();
+      }
+    })();
+
+    // ---- nav-aware height (ADDITIVE; wheel/keyboard mechanics untouched) ----
+    // The .navbar WRAPS on narrow viewports — the owner's 21:35 roadmap nav
+    // link made it 5 links, ~143px tall at 390px (Navbar.astro / global.css
+    // are owned by the concurrent glow round; this page adapts instead).
+    // fitNav(): measure the real bar -> --rm-nav-h drives .rm's height, and
+    // rm-navwrap on <html> flags the tall bar so the mobile compression
+    // budget (see the rm-navwrap block in the scoped styles) kicks in.
+    // Re-runs on resize and after webfonts settle (nav can reflow).
+    (function () {
+      try {
+        function fitNav() {
+          var nav = document.querySelector('.navbar');
+          var h = nav ? Math.round(nav.getBoundingClientRect().height) : 64;
+          document.documentElement.style.setProperty('--rm-nav-h', h + 'px');
+          document.documentElement.classList.toggle('rm-navwrap', h > 90);
+        }
+        fitNav();
+        window.addEventListener('resize', fitNav, { passive: true });
+        if (document.fonts && document.fonts.ready) {
+          document.fonts.ready.then(fitNav);
+        }
+      } catch (err) {
+        console.error('[roadmap] fitNav failed (fallback 64px):', err);
+      }
+    })();
+  </script>
+</Layout>
+
+<style>
+  /* Scoped, additive: .rm-* names only — never touches shared sheets.
+     Tokens reused from global.css (:root), nothing redefined. The lock +
+     diagram CSS lives in the page's is:inline blocks (html/body and
+     set:html content sit outside the scoped tree). */
+
+  .rm {
+    position: relative;
+    /* NAV-AWARE height: --rm-nav-h is the MEASURED .navbar height, set at
+       runtime by fitNav() in the page script (fallback 64px = the desktop
+       one-line bar). The old hardcoded 64px assumption broke once the bar
+       wrapped on narrow viewports (owner's 21:35 roadmap nav link -> 5
+       links -> ~143px tall at 390px): main then overflowed the LOCKED
+       viewport by ~79px and the Dec 11 stack sat below the fold,
+       unreachable. With the measured height, main always ends exactly at
+       the viewport bottom. */
+    height: calc(100vh - var(--rm-nav-h, 64px));
+    height: calc(100dvh - var(--rm-nav-h, 64px));
+    overflow: hidden;
+  }
+
+  /* ---- the horizontal track ---- */
+  .rm {
+    --rm-gap: clamp(56px, 6vw, 104px);
+  }
+  .rm-track {
+    height: 100%;
+    display: flex;
+    align-items: stretch;
+    gap: var(--rm-gap);
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-left: 4vw;
+    overscroll-behavior-x: contain; /* touch: no back-swipe navigation */
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+  .rm-track::-webkit-scrollbar {
+    height: 8px;
+  }
+  .rm-track::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+  }
+  .rm-track::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  /* trailing spacer so the last panel clears the right edge */
+  .rm-end {
+    flex: 0 0 4vw;
+  }
+
+  /* ---- panels ---- */
+  .rm-panel {
+    flex: 0 0 auto;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    padding: 4vh 0 5vh;
+    box-sizing: border-box;
+  }
+
+  .rm-intro {
+    width: min(560px, 88vw);
+    justify-content: center;
+    gap: 0;
+  }
+  .rm-back {
+    display: inline-block;
+    margin: 0 0 26px;
+    font-family: var(--sans);
+    font-size: 13px;
+    color: var(--muted);
+    text-decoration: none;
+    align-self: flex-start;
+  }
+  .rm-back:hover {
+    color: var(--gold-dim);
+  }
+  .rm-intro h1 {
+    margin: 0 0 14px;
+    font-size: clamp(30px, 4vw, 44px);
+    line-height: 1.12;
+    letter-spacing: -0.01em;
+    color: var(--text-bright);
+    font-weight: 600;
+  }
+  .rm-sub {
+    margin: 0 0 26px;
+    max-width: 56ch;
+    font-size: 16px;
+    line-height: 1.6;
+    color: var(--muted);
+  }
+  .rm-hint {
+    margin: 0;
+    font-family: var(--sans);
+    font-size: 12.5px;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .rm-hint-key {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 3px 9px;
+    color: var(--gold-dim);
+  }
+  .rm-hint-arrow {
+    color: var(--gold);
+    font-size: 15px;
+  }
+
+  /* ---- the date-driven timeline section ---- */
+  .rm-tl {
+    flex: 0 0 auto;
+    height: 100%;
+    position: relative;
+    /* inner width = 260px left pad + date scale + 340px right pad */
+    width: calc(var(--rm-w) + 600px);
+  }
+  .rm-tl-inner {
+    position: absolute;
+    inset: 0;
+  }
+
+  /* era-band marks REMOVED — owner order ~23:59 ET: "remove the verticle
+     lines shown in the roadmap background." What was deleted: the
+     full-height 1px left-edge border-left marks (color-mix(--border 65%))
+     — the last segmentation visual left after the ~21:42 fill removal
+     ("just make it our black color"). The .rm-era-band rule + its markup
+     divs were dead machinery, removed in one pass; the era labels
+     (.rm-era-label, untouched) carry the segmentation alone. The eraBands
+     extents computation in the frontmatter STAYS — eraLabels derive their
+     x positions from it. Revert = restore the div map + this rule
+     (roadmap.astro is untracked/new — no git history to revert to). */
+
+  /* era labels — title + prose range at the band's left edge */
+  .rm-era-label {
+    position: absolute;
+    top: var(--rm-label-y, 10px);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    pointer-events: none;
+    max-width: 300px;
+  }
+  .rm-era-label-title {
+    font-family: var(--sans);
+    font-size: 11.5px;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--gold-dim);
+  }
+  .rm-era-label-range {
+    font-family: var(--sans);
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    opacity: 0.8;
+  }
+
+  /* the rail — flat 2px line at 40% of the section height. No gradient
+     (banding-safe): one continuous color-mix fill spanning the section. */
+  .rm-rail {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 40%;
+    height: 2px;
+    transform: translateY(-50%);
+    background: color-mix(in oklch, var(--gold-dim) 38%, transparent);
+    pointer-events: none;
+  }
+
+  /* rail dots — one per unique date x; flat ring (no glow stacking) */
+  .rm-dot {
+    position: absolute;
+    top: 40%;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--bg);
+    border: 2px solid var(--gold-dim);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+
+  /* dayOne anchor chip — left, below the rail */
+  .rm-anchor {
+    position: absolute;
+    top: calc(40% + 18px);
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    pointer-events: none;
+  }
+  .rm-anchor-chip {
+    font-family: var(--sans);
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--gold);
+    border: 1px solid var(--gold-dim);
+    border-radius: 999px;
+    padding: 3px 10px;
+    background: color-mix(in oklch, var(--bg) 70%, var(--gold) 6%);
+    white-space: nowrap;
+  }
+  .rm-anchor-date {
+    font-family: var(--sans);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    opacity: 0.85;
+  }
+
+  /* ---- milestone COLUMNS: one per (date, side), sitting at the TRUE date x.
+     The column is the positioned object (left: date-x, translateX(-50%));
+     tiers stack INSIDE it with flex + gap, so element heights never need to
+     be known in advance (the old fixed-px tier offsets guessed content
+     heights — that broke as soon as a title wrapped differently). ---- */
+  .rm {
+    --rm-el-w: 360px; /* text column; 580px/day scale -> 220px min same-side gap */
+    --rm-stem: 26px; /* rail-dot -> text-block connector length */
+    --rm-tier-gap: 10px; /* gap between stacked tiers */
+  }
+  .rm-col {
+    position: absolute;
+    width: var(--rm-el-w);
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: var(--rm-tier-gap);
+    z-index: 2;
+  }
+  /* above-columns: bottom edge pinned 26px over the rail; column-reverse puts
+     DOM-tier-0 nearest the rail (stack grows UPWARD away from the line) */
+  .rm-col-above {
+    bottom: calc(60% + var(--rm-stem));
+    flex-direction: column-reverse;
+  }
+  /* below-columns: top edge pinned 26px under the rail (stack grows DOWNWARD) */
+  .rm-col-below {
+    top: calc(40% + var(--rm-stem));
+  }
+  /* stem: rail dot -> near edge of the column (single line per column) */
+  .rm-col::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    width: 1px;
+    height: var(--rm-stem);
+    background: color-mix(in oklch, var(--gold-dim) 45%, transparent);
+    pointer-events: none;
+  }
+  .rm-col-above::before {
+    bottom: calc(-1 * var(--rm-stem));
+  }
+  .rm-col-below::before {
+    top: calc(-1 * var(--rm-stem));
+  }
+  /* connector bridging the gap between stacked tiers (same x, date-true) */
+  .rm-el-stacked::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    width: 1px;
+    height: var(--rm-tier-gap);
+    background: color-mix(in oklch, var(--gold-dim) 45%, transparent);
+    pointer-events: none;
+  }
+  .rm-col-below .rm-el-stacked::after {
+    top: calc(-1 * var(--rm-tier-gap));
+  }
+  .rm-col-above .rm-el-stacked::after {
+    bottom: calc(-1 * var(--rm-tier-gap));
+  }
+
+  /* Milestone element — OPEN TEXT (owner 2026-12-27: "the cards are a bad
+     approach in general ... give some more space to allow the story to
+     breath"). NO card container: the chrome (surface bg, 1px border, 12px
+     radius, hover border-lift) is REMOVED — date/title/story/meta float
+     directly along the rail. The element box is only the text column; the
+     tier connector pseudo-elements still paint outside it (in the flex
+     gap). width:100% fills the .rm-col lane, so the column width IS the
+     text-column width (360px desktop / 300px mobile). Anchor marking now
+     lives entirely in the meta chip (rm-tag-hot "first artifact") + the
+     rail anchor chip — the old .rm-el-anchor gold border died with the
+     card chrome. */
+  .rm-el {
+    position: relative;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* REMOVED in the open-text round (dead machinery, one pass):
+     - .rm-el-visual + img + :global(.rm-dg) rules (the 150px photo/diagram
+       panel) — e.visual fields stay in timeline.json but stop rendering.
+       (2026-12-29: a SELECTIVE image-only slot returns below — owner
+       refinement; diagram visuals stay dormant. See .rm-el-visual below.)
+     - the hover border-lift transition (no border left to lift).
+     - .rm-el-anchor (gold border) — see note above. */
+
+  /* Open text: no card padding — the text block is flush with the column
+     edges, so the column width IS the measure (gap math: 580 - 360 =
+     220px minimum same-side edge gap). Tiny vertical pad only. */
+  .rm-el-text {
+    padding: 2px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  /* SELECTIVE VISUAL slot (owner refinement 2026-12-29): the open-text line
+     stays — no card containers — but a milestone with good REAL material
+     hangs its visual at the date x, below the text block. Bare image, no
+     chrome: true aspect only (width:100% + height:auto — never squished,
+     owner order from the date-driven round); w/h attributes reserve the box
+     so late-loading photos cause no layout shift. Proof-gated in the
+     frontmatter (VISUAL_PROOF_SRC) until the owner's full visual pass. */
+  .rm-el-visual {
+    margin-top: 8px;
+    width: 100%;
+  }
+  .rm-el-visual img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 2px;
+  }
+
+  /* meta row — subtle date + tag chips (DAY chips retired by owner order) */
+  .rm-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+  }
+  .rm-date {
+    font-family: var(--sans);
+    font-size: 11.5px;
+    letter-spacing: 0.08em;
+    color: var(--gold-dim);
+  }
+  .rm-tag {
+    font-family: var(--sans);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 2px 7px;
+  }
+  .rm-tag-hot {
+    color: var(--gold);
+    border-color: var(--gold-dim);
+  }
+
+  .rm-title {
+    margin: 0;
+    font-size: 15.5px;
+    font-weight: 600;
+    color: var(--text-bright);
+    line-height: 1.25;
+    /* 2-line clamp keeps the element height budget honest */
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .rm-title-hot {
+    color: var(--gold);
+  }
+  .rm-body {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--text);
+    /* Story clamp raised 2 -> 3 lines (open-text round, "allow the story
+       to breath"): at the 360px column every CURRENT body (~84-174 chars,
+       ~58 chars/line) renders IN FULL within 3 lines — nothing truncated.
+       The clamp stays as a bound for future owner edits; compact
+       (tier >= 1) elements still omit the body entirely. */
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .rm-link {
+    display: inline-block;
+    font-family: var(--sans);
+    font-size: 11.5px;
+    color: var(--gold);
+    text-decoration: none;
+    align-self: flex-start;
+  }
+  .rm-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  /* ---- TODAY marker — right edge of the date scale ---- */
+  .rm-today {
+    position: absolute;
+    top: 40%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    z-index: 2;
+  }
+  .rm-today-dot {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: var(--gold);
+    box-shadow: 0 0 14px rgb(var(--glow-gold) / 0.35);
+    transform: translateY(-50%);
+  }
+  /* Today marker — OPEN TEXT too (consistency call, flagged in the round
+     report): the owner said cards are bad "in general", so the old
+     .rm-today-card chrome (surface bg, gold border, radius, padding) is
+     stripped and the class renamed .rm-today-text. Date/title/body float
+     under the gold dot. */
+  .rm-today-text {
+    margin-top: 18px;
+    width: 300px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .rm-today-date {
+    font-size: 11.5px;
+  }
+  .rm-today-text .rm-title {
+    font-size: 20px;
+    -webkit-line-clamp: 1;
+  }
+  .rm-today-text .rm-body {
+    -webkit-line-clamp: 3;
+  }
+
+  /* ---- what's next (final panel) ---- */
+  .rm-next-panel {
+    width: min(560px, 88vw);
+    justify-content: center;
+    gap: 0;
+  }
+  .rm-next-intro {
+    margin: 0 0 20px;
+    max-width: 56ch;
+    font-size: 14.5px;
+    line-height: 1.6;
+    color: var(--muted);
+  }
+  .rm-next-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 14px;
+  }
+  .rm-next-item {
+    border-left: 2px dashed var(--border);
+    padding: 2px 0 2px 16px;
+  }
+  .rm-next-title {
+    margin: 0 0 4px;
+    font-size: 15.5px;
+    font-weight: 600;
+    color: var(--text-bright);
+  }
+  .rm-fine {
+    margin: 26px 0 0;
+    font-family: var(--sans);
+    font-size: 11.5px;
+    color: var(--muted);
+    opacity: 0.75;
+  }
+
+  /* ---- progress indicator ---- */
+  .rm-progress {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    background: color-mix(in oklch, var(--surface2) 60%, transparent);
+    pointer-events: none;
+  }
+  .rm-progress-fill {
+    display: block;
+    height: 100%;
+    width: 0%;
+    background: var(--gold-dim); /* flat — no gradient, banding-safe */
+  }
+
+  /* ---- mobile (390px): keep the horizontal experience. The track is a
+     native scroll container, so touch-swipe travels the date scale; the
+     elements keep their true date x (the scale is what scrolls, not the
+     layout). What IS adjusted: the text column narrows to 300px (vs the
+     360px desktop column — open text no longer needs the old diagram
+     width, and 300px is the proven readable width on a 390px viewport),
+     tighter type, and the recompressed stack budget. OPEN-TEXT round:
+     the 112px visual-box rules are GONE (panel dropped), so tier-0
+     elements are 83-104px instead of ~220px and the Dec 11 stack has
+     large headroom even with the body clamp raised 1 -> 3 lines
+     (measured 390x844: stack 180px <= 421px below-room; above-side
+     top 287 vs staggered era-label bottom 206). Era range lines hide
+     on mobile — title + spacing still carry the segmentation (marks
+     removed ~23:59 ET). ---- */
+  @media (max-width: 700px) {
+    .rm {
+      --rm-el-w: 300px;
+      --rm-stem: 16px;
+      --rm-tier-gap: 8px;
+    }
+    .rm-el .rm-body {
+      -webkit-line-clamp: 3; /* was 1 — the dropped visual box frees the
+                                vertical budget; 3 lines (~138 chars) keeps
+                                mobile elements compact (~121px) while
+                                showing most of the story. Budgets measured
+                                with room to spare (see block comment). */
+    }
+    .rm-el-text {
+      padding: 4px 0;
+      gap: 4px;
+    }
+    .rm-title {
+      font-size: 14px;
+    }
+    .rm-body {
+      font-size: 11.5px;
+    }
+    .rm-era-label {
+      max-width: 220px;
+    }
+    .rm-era-label-title {
+      font-size: 10.5px;
+    }
+    .rm-era-label-range {
+      display: none;
+    }
+    .rm-intro h1 {
+      font-size: 27px;
+    }
+    .rm-sub {
+      font-size: 14.5px;
+    }
+    .rm-today-text {
+      width: 260px;
+    }
+  }
+
+  /* Tall-nav compression: when the navbar WRAPS (html.rm-navwrap, set by
+     fitNav() when the measured bar exceeds 90px — e.g. 143px at 390px with
+     the 5-link bar) AND the viewport is narrow, the locked main shrinks
+     with it (701px at 390x844) and the below-rail budget with it.
+     OPEN-TEXT round: the visual-box squeeze (112 -> 88px + diagram
+     195x86) is GONE — dead with the dropped panel. What remains is the
+     text padding/gap tightening, kept as defensive compression: the
+     open-text Dec 11 stack fits the wrapped-nav budget with large
+     headroom even WITHOUT it (measured 390x844: stack 193px without
+     the squeeze / 180px with, vs 421px below-room), but the squeeze
+     costs nothing and guards future owner-added body length.
+     Desktop (one-line 64px bar) never matches rm-navwrap. */
+  @media (max-width: 700px) {
+    html.rm-navwrap .rm-el-text {
+      padding: 2px 0;
+      gap: 3px;
+    }
+  }
+
+  /* Short viewports (height <= 700px): the full element plus the Dec 11
+     stack can exceed the below-rail budget at very short heights.
+     OPEN-TEXT round: the visual-box compression (116px + diagram 258x114)
+     is GONE — dead with the dropped panel. What remains: body clamp to
+     1 line (from the 3-line desktop / 2-line mobile defaults) so the
+     stack + above-rail budget survive short heights. The stack geometry
+     itself needs no tier-specific rules — the columns flex-stack
+     automatically at any element height. */
+  @media (max-height: 700px) {
+    .rm-el .rm-body {
+      -webkit-line-clamp: 1;
+    }
+  }
+</style>
+
+<style is:global>
+  /* ==================================================================
+     PLAIN-BLACK PAGE BACKGROUND — owner order 2026-12-26 (~22:20 ET):
+     "I wanted projects pages and roadmap background to be our black
+     color flat. nieght are currently, and are still showing gradients"
+     (follows the ~21:33 project-pages order "make all project pages
+     backgrounds our black color for now pls"). Same treatment as
+     [slug].astro's block, routed page-scoped to avoid shared-file
+     diff: (1) kill the body CSS fade gradient (global.css ~445,
+     rgba(26,123,231) wash peaking ~15% alpha mid-page) and (2) hide
+     the #fade-dither canvas Layout's script paints on every page.
+     Page background = plain --bg at rest. Desktop tier
+     (min-width:1001px) per the standing mobile-freeze — below 1001px
+     the atmosphere stays (390px render byte-identical). "For now" =
+     delete this block to restore. Mirrors [slug].astro — keep both
+     blocks in sync if either changes. The ~21:42 era-band fill
+     removal above stays (different surface: section tints vs the
+     page-wide atmosphere wash).
+     !important REQUIRED (probe-verified ~22:30 ET): Layout's dither
+     script sets INLINE display:block on the canvas (Layout.astro:110
+     cssText) — inline beats any plain stylesheet rule, so a served
+     display:none never applies (computed stayed 'block' at 1920 with
+     the rule served). !important is the only stylesheet lever over
+     an inline style. The ~21:33 [slug].astro block carried the same
+     dead rule — both fixed together.
+     ================================================================== */
+  @media (min-width:1001px){
+    body{background-image:none}
+    #fade-dither{display:none!important}
+  }
+</style>

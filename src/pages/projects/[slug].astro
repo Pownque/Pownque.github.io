@@ -19,6 +19,7 @@ import { statusKind } from '../../lib/status';
 export async function getStaticPaths() {
   const projects = (await getCollection('projects'))
     .sort((a, b) => a.data.order - b.data.order);
+  const n = projects.length;
   return projects.map((p, i) => ({
     params: { slug: p.id.toLowerCase() },
     props: {
@@ -27,11 +28,17 @@ export async function getStaticPaths() {
       total: projects.length,
       prev: i > 0 ? projects[i - 1] : null,
       next: i < projects.length - 1 ? projects[i + 1] : null,
+      // Pager round 2026-12-26 (owner-approved): wrap-around adjacency for
+      // the desktop arrow pager — last-to-first, first-to-last. prev/next
+      // stay null-edged on purpose: the mobile .detail-pager markup must
+      // render byte-identical to the pre-round build (390px no-change).
+      wrapPrev: projects[(i - 1 + n) % n],
+      wrapNext: projects[(i + 1) % n],
     },
   }));
 }
 
-const { project, num, total, prev, next } = Astro.props;
+const { project, num, total, prev, next, wrapPrev, wrapNext } = Astro.props;
 const p = project.data;
 const slug = p.id.toLowerCase();
 
@@ -53,7 +60,9 @@ const VISUALS: Record<string, { src: string; alt: string; w: number; h: number; 
     // Standalone (separated): the brandrow above carries the logos; the
     // cluster composite stays the homepage-only moment visual. Caduceus emblem
     // in the right void (rendered from hermes_cli/banner.py source art).
-    // Flush + drop-shadow hover via .hero-ring.
+    // Flush visual. The legacy .glow-bloom hover system was REMOVED
+    // 2026-12-26 (glow rework round — owner: "remove the old glow effects");
+    // the hero carries no glow layer this round (see hero-ring CSS note).
     src: '/assets/archimedes-tui-hero.webp', w: 3200, h: 1800,
     alt: 'Archimedes harness console in the gilded TUI style: idle-gated scheduler status and Basalt 0.7.2 benchmark rows at the live 512K context, with the Hermes caduceus emblem',
     caption: "The harness console in its gilded TUI style — scheduler status, Basalt 0.7.2 bench rows, and the Hermes caduceus banner from the CLI's own art. Every number below comes from the same receipts.",
@@ -116,10 +125,11 @@ const isGroup = slug === 'stream-deck-utilities';
         <ul class="chips">{p.stack.map(x => <li>{x}</li>)}</ul>
         {slug === 'ai-harness' && (
           <div class="brandrow" aria-label="built with">
-            <img src="/assets/logo-hermes-dark.png" alt="Hermes Agent" height="40">
-            <img src="/assets/logo-basalt-dark.png" class="bl-mark" alt="Basalt — local inference engine" height="30">
-            <img src="/assets/logo-qwen.png" alt="Qwen" height="40">
-            <img src="/assets/logo-tailscale-white.svg" class="bl-mark" alt="Tailscale — tailnet VPN" height="36">
+            <img src="/assets/logo-hermes-dark.png" alt="Hermes Agent" height="46">
+            <img src="/assets/logo-basalt-dark.png" class="bl-mark" alt="Basalt — local inference engine" height="42">
+            <img src="/assets/logo-qwen.png" alt="Qwen" height="46">
+            <img src="/assets/logo-tailscale-white.svg" class="bl-mark bl-tail" alt="Tailscale — tailnet VPN" height="46">
+            <img src="/assets/logo-archimedes-v2.png" class="bl-mark bl-v2" alt="Archimedes — local AI harness" height="48">
           </div>
         )}
       </header>
@@ -224,14 +234,33 @@ python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</
             <p class="dd-intro">Tile colors are dynamic: the plugin detects the hardware behind each sensor &mdash; CPU vendor (Intel/AMD), GPU vendor (NVIDIA/AMD) &mdash; and drives the tile palette from it, with manual override. Text-position presets cover the two ways a deck lives &mdash; Centered for an angled stand, Raised for flat on the desk &mdash; plus fine-grained sliders. The property inspector previews every change live through the production renderer.</p>
             <p class="subhead">instant replay toggle</p>
             <p class="dd-intro">Three-state control for NVIDIA Instant Replay (ShadowPlay): off, on, and an amber state for the case where the replay buffer runs while the overlay is disabled. Every accepted press also shows the WORKING tile &mdash; instant confirmation while the 2&ndash;3s toggle payload runs &mdash; then locks the tile until the payload and its gate clear, so mashing or a held key can&rsquo;t double-fire or cycle modes.</p>
-            <figure class="shot detail-hero">
-              <img src="/assets/stream-deck-nvidia.webp" alt="NVIDIA Instant Replay Stream Deck tile states: off (red), on (green), overlay-off (amber), working (white)" width="2416" height="580" loading="lazy">
-              <figcaption class="ir-captions">
-                <span><i class="ir-dot" style="--c:#ff4d4d"></i><b>off</b> &mdash; replay disabled</span>
-                <span><i class="ir-dot" style="--c:#4ade80"></i><b>on</b> &mdash; replay armed</span>
-                <span><i class="ir-dot" style="--c:#fbbf24"></i><b>overlayoff</b> &mdash; buffer running, overlay disabled</span>
-                <span><i class="ir-dot" style="--c:#d1d5db"></i><b>working</b> &mdash; transient busy feedback</span>
-              </figcaption>
+            <figure class="tile-figure" role="group" aria-label="NVIDIA Instant Replay tile states: off, on, overlay off, working">
+              {/* UNIFIED DECK-TILE LANGUAGE (owner 2026-12-24): every tile
+                  figure on the site presents tiles one way — a real pane from
+                  the production render (face + wordmark only; the hero
+                  render's border bevel-highlight is masked out by
+                  construction), one CSS frame, and the state key centered in
+                  the tile's own grid column. Same markup as the IR section
+                  figure and the HWiNFO master figure. Key dots carry each
+                  tile's own measured wordmark color. */}
+              <div class="tile-row" style="--n:4">
+                <div class="tile-unit">
+                  <span class="deck-tile"><img src="/assets/tiles/tile-ir-off.png" alt="Instant Replay tile, off state: NVIDIA REPLAY wordmark in red on a black deck key" width="368" height="367" loading="lazy"></span>
+                  <span class="tile-key"><span class="tile-key-name"><i class="tile-dot" style="--c:#fa5050"></i><b>off</b></span></span>
+                </div>
+                <div class="tile-unit">
+                  <span class="deck-tile"><img src="/assets/tiles/tile-ir-on.png" alt="Instant Replay tile, on state: NVIDIA REPLAY wordmark in green on a black deck key" width="368" height="367" loading="lazy"></span>
+                  <span class="tile-key"><span class="tile-key-name"><i class="tile-dot" style="--c:#5af091"></i><b>on</b></span></span>
+                </div>
+                <div class="tile-unit">
+                  <span class="deck-tile"><img src="/assets/tiles/tile-ir-overlayoff.png" alt="Instant Replay tile, overlay-off state: OVERLAY OFF wordmark in amber on a black deck key" width="368" height="367" loading="lazy"></span>
+                  <span class="tile-key"><span class="tile-key-name"><i class="tile-dot" style="--c:#f9c229"></i><b>overlayoff</b></span></span>
+                </div>
+                <div class="tile-unit">
+                  <span class="deck-tile"><img src="/assets/tiles/tile-ir-working.png" alt="Instant Replay tile, working state: WORKING wordmark in white on a black deck key" width="368" height="367" loading="lazy"></span>
+                  <span class="tile-key"><span class="tile-key-name"><i class="tile-dot" style="--c:#e8ebf0"></i><b>working</b></span></span>
+                </div>
+              </div>
             </figure>
             <p class="subhead">how they&rsquo;re built</p>
             <ul class="layers">
@@ -259,14 +288,591 @@ python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</
         )}
       </div>
 
+      {/* ==================================================================
+          PPR 2026-12-23 (project-pages-restructure-spec Items 1-5) — the
+          DESKTOP sectioned body: alternating info/image zigzag blocks,
+          tightened copy ("less is more"), bigger type ladder, generated
+          data-visuals built ONLY from numbers already on this page.
+
+          MOBILE HOLD (item 4): this whole block is display:none below
+          1101px — the .detail-body above (untouched, byte-for-byte the
+          pre-build markup) is what renders on mobile. Every rule here is
+          desktop-scoped in the scoped <style> below.
+
+          Generated-visual policy (item 5): every SVG below is drawn from
+          this page's own tables/lists/specs — a data-provenance line sits
+          under each (.dg-src). No fabricated numbers; diagram geometry is
+          computed from the cited values. Gilded theme via site tokens
+          (scoped .dg-* rules); never pure black.
+          ================================================================== */}
+      <div class="detail-sections">
+
+        {slug === 'ticket-triage' && (
+          <>
+            <p class="dsec-lead">The numbers behind the flagship, straight from the repo&rsquo;s eval runs. Most portfolio AI toys generate; this one <strong>measures</strong>: versioned prompts, a 38-case golden set re-run after every prompt change &mdash; one calibration iteration, reported in full, including the failure that motivated it.</p>
+
+            <section class="dsec">
+              <div class="dsec-info">
+                <h2 class="dsec-title">the eval story</h2>
+                <p class="dsec-copy">The baseline&rsquo;s failure mode was measured, not guessed: the model inflated urgency even when its own rationale acknowledged a workaround. v2 anchors every scale level with examples and caps. Calibration that didn&rsquo;t improve is reported as-is.</p>
+              </div>
+              <figure class="dsec-media">
+                {/* EVAL CHART — data: the v1/v2 eval table below (38-case golden set).
+                    Bar heights = pct * 3.3px (100% = 330px chart height). */}
+                <svg class="dg" viewBox="0 0 600 440" width="600" height="440" role="img" aria-label="Grouped bar chart: triage-v1 versus triage-v2 accuracy on the 38-case golden set. Category 97.4 to 100 percent, priority exact 31.6 to 68.4, priority within-1 86.8 to 100, KB hit-rate at 3 96 percent both runs.">
+                  <text class="dg-mut" x="64" y="30">accuracy % · 38-case golden set</text>
+                  <rect class="dg-bar1" x="336" y="19" width="14" height="14" rx="3"/><text class="dg-mut" x="356" y="30">triage-v1</text>
+                  <rect class="dg-bar2" x="446" y="19" width="14" height="14" rx="3"/><text class="dg-mut" x="466" y="30">triage-v2</text>
+                  <line class="dg-grid" x1="64" y1="56" x2="584" y2="56"/><text class="dg-mut" x="54" y="60" text-anchor="end">100</text>
+                  <line class="dg-grid" x1="64" y1="138.5" x2="584" y2="138.5"/><text class="dg-mut" x="54" y="142.5" text-anchor="end">75</text>
+                  <line class="dg-grid" x1="64" y1="221" x2="584" y2="221"/><text class="dg-mut" x="54" y="225" text-anchor="end">50</text>
+                  <line class="dg-grid" x1="64" y1="303.5" x2="584" y2="303.5"/><text class="dg-mut" x="54" y="307.5" text-anchor="end">25</text>
+                  <line class="dg-axis" x1="64" y1="386" x2="584" y2="386"/><text class="dg-mut" x="54" y="390" text-anchor="end">0</text>
+                  <rect class="dg-bar1" x="85" y="64.6" width="40" height="321.4" rx="3"/><text class="dg-val" x="105" y="57" text-anchor="middle">97.4</text>
+                  <rect class="dg-bar2" x="133" y="56" width="40" height="330" rx="3"/><text class="dg-val" x="153" y="48" text-anchor="middle">100</text>
+                  <text class="dg-s" x="129" y="410" text-anchor="middle">category</text>
+                  <rect class="dg-bar1" x="215" y="281.7" width="40" height="104.3" rx="3"/><text class="dg-val" x="235" y="274" text-anchor="middle">31.6</text>
+                  <rect class="dg-bar2" x="263" y="160.3" width="40" height="225.7" rx="3"/><text class="dg-val" x="283" y="153" text-anchor="middle">68.4</text>
+                  <text class="dg-s" x="259" y="410" text-anchor="middle">priority exact</text>
+                  <rect class="dg-bar1" x="345" y="99.6" width="40" height="286.4" rx="3"/><text class="dg-val" x="365" y="92" text-anchor="middle">86.8</text>
+                  <rect class="dg-bar2" x="393" y="56" width="40" height="330" rx="3"/><text class="dg-val" x="413" y="48" text-anchor="middle">100</text>
+                  <text class="dg-s" x="389" y="410" text-anchor="middle">within-1</text>
+                  <rect class="dg-bar1" x="475" y="69.2" width="40" height="316.8" rx="3"/><text class="dg-val" x="495" y="62" text-anchor="middle">96.0</text>
+                  <rect class="dg-bar2" x="523" y="69.2" width="40" height="316.8" rx="3"/><text class="dg-val" x="543" y="62" text-anchor="middle">96.0</text>
+                  <text class="dg-s" x="519" y="410" text-anchor="middle">kb hit@3</text>
+                </svg>
+                <figcaption class="dg-src">Data: triage-v1 &rarr; v2 eval runs, 38-case golden set &mdash; the full table is below.</figcaption>
+              </figure>
+            </section>
+
+            <section class="dsec dsec-wide">
+              <h2 class="dsec-title">the numbers &mdash; triage-v1 &rarr; v2</h2>
+              <div class="tablewrap">
+              <table class="evaltable">
+                <thead><tr><th>Metric</th><th>triage-v1 baseline</th><th>triage-v2 (anchored scales)</th></tr></thead>
+                <tbody>
+                  <tr><td>Category accuracy</td><td>97.4%</td><td><strong>100%</strong></td></tr>
+                  <tr><td>Priority exact</td><td>31.6%</td><td><strong>68.4%</strong></td></tr>
+                  <tr><td>Priority within-1</td><td>86.8%</td><td><strong>100%</strong></td></tr>
+                  <tr><td>KB hit-rate@3</td><td>96.0%</td><td><strong>96.0%</strong></td></tr>
+                  <tr><td>P1 count (expected: 2)</td><td>12 &larr; inflation caught</td><td><strong>2</strong></td></tr>
+                  <tr><td>Advice citation coverage</td><td>&mdash;</td><td><strong>96% (24/25)</strong></td></tr>
+                </tbody>
+              </table>
+              </div>
+              <p class="tablenote">Every row is a golden-set re-run, not a claim &mdash; the 38-case set re-runs after every prompt change.</p>
+            </section>
+
+            <section class="dsec flip">
+              <div class="dsec-info">
+                <h2 class="dsec-title">the dashboard &mdash; live demo</h2>
+                <p class="dsec-copy">Runs fully local, and the dashboard is read-only by design: cached results serve it even with the engine down. Scroll the queue, open a ticket&rsquo;s triage card and KB-grounded fix, then press <strong>Triage now</strong> for a real batch with the live per-ticket feed.</p>
+              </div>
+              <figure class="shot dsec-media">
+                <video class="demo-video" controls muted playsinline preload="metadata"
+                  poster="/assets/ticket-triage-queue.webp"
+                  aria-label="Recorded walkthrough of the Ticket Triage dashboard: scrolling the untriaged queue, opening a triaged ticket's card, and running a live Triage-now batch with the per-ticket feed">
+                  <source src="/assets/ticket-triage-demo.mp4" type="video/mp4">
+                  Your browser cannot play this video — the walkthrough is also described below.
+                </video>
+                <figcaption>Recorded walkthrough &mdash; queue, triage card, and a live Triage-now batch.</figcaption>
+              </figure>
+            </section>
+
+            <section class="dsec">
+              <div class="dsec-info">
+                <h2 class="dsec-title">quickstart &mdash; Python 3.10+, stdlib only</h2>
+                <p class="dsec-copy">Everything except the AI stages runs without an LLM engine. 183 stdlib tests (~9 s, no network); the commands were smoke-tested from a clean clone against a scratch DB.</p>
+                <p class="dsec-note">Full quickstart, architecture docs, and the 5-minute interview demo script: <a href="https://github.com/Pownque/ticket-triage" target="_blank" rel="noopener">repo README ↗</a></p>
+              </div>
+              <figure class="dsec-media">
+                <pre class="quickstart"><code>python triage.py init            # schema + deterministic 71-ticket corpus
+python triage.py generate
+python triage.py kb sync         # 19 KB runbooks into the DB
+python triage.py list --search vpn    # browse — no engine needed
+python triage.py run T-0042           # AI stage — any OpenAI-compatible engine
+python triage.py eval --run           # score vs the 38-case golden set
+python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</code></pre>
+                <figcaption class="dg-src">The quickstart itself &mdash; every command above runs on a clean clone.</figcaption>
+              </figure>
+            </section>
+          </>
+        )}
+
+        {slug === 'ai-harness' && (
+          <>
+            <p class="dsec-lead">Archimedes is a personal AI harness: a local-first agent that operates a dedicated workstation around the clock &mdash; no paid APIs in the inference path &mdash; and the same agent answers from a phone over a tailnet-only tunnel. It builds this site, sweeps job boards every morning, and keeps its own state so any session picks up where the last one stopped. Every number below comes from the harness&rsquo;s own bench logs, cron definitions, and the research ledger that picked the engine.</p>
+
+            <section class="dsec">
+              <div class="dsec-info">
+                <h2 class="dsec-title">why local-first</h2>
+                <p class="dsec-copy">Local-first isn&rsquo;t a privacy hobby &mdash; it&rsquo;s the constraint that forced the engineering. One consumer box, one serving slot, RAM as the binding constraint: every capability earned its place against a fixed memory budget, and every workflow had to survive unattended operation. That&rsquo;s the difference between a chatbot demo and something that runs a real workload daily.</p>
+              </div>
+              <figure class="dsec-media">
+                {/* LOCAL-FIRST SCHEMATIC — the page's own constraint model
+                    (one box / one slot / RAM ceiling); no numbers invented. */}
+                <svg class="dg" viewBox="0 0 600 420" width="600" height="420" role="img" aria-label="Schematic: consumer workloads feed one serving slot on 127.0.0.1:8080, which sits on an RTX 5090 with 32 GB where RAM is the binding constraint.">
+                  <rect class="dg-plate" x="60" y="16" width="480" height="76" rx="10"/>
+                  <text class="dg-t" x="84" y="46">Consumer workloads</text>
+                  <text class="dg-s" x="84" y="70">site builds · job-board sweeps · research ledger</text>
+                  <line class="dg-arrow" x1="300" y1="92" x2="300" y2="124"/><polygon class="dg-arrowhead" points="300,132 294,122 306,122"/>
+                  <rect class="dg-plate" x="60" y="132" width="480" height="76" rx="10"/>
+                  <text class="dg-t" x="84" y="162">One serving slot</text>
+                  <text class="dg-s" x="84" y="186">127.0.0.1:8080 · single request at a time</text>
+                  <line class="dg-arrow" x1="300" y1="208" x2="300" y2="240"/><polygon class="dg-arrowhead" points="300,248 294,238 306,238"/>
+                  <rect class="dg-hi" x="60" y="248" width="480" height="88" rx="10"/>
+                  <text class="dg-t" x="84" y="280">RTX 5090 · 32 GB</text>
+                  <text class="dg-s" x="84" y="304">RAM is the binding constraint — every capability earns its place</text>
+                  <text class="dg-m" x="300" y="376" text-anchor="middle">no paid APIs in the inference path</text>
+                  <text class="dg-mut" x="300" y="400" text-anchor="middle">one box · one slot · RAM as the ceiling</text>
+                </svg>
+                <figcaption class="dg-src">Schematic of the page&rsquo;s own constraint model &mdash; one box, one slot, RAM as the ceiling.</figcaption>
+              </figure>
+            </section>
+
+            <section class="dsec flip">
+              <div class="dsec-info">
+                <h2 class="dsec-title">how it works &mdash; five layers</h2>
+                <ul class="dsec-list">
+                  <li><strong>Engine.</strong> Basalt, a Blackwell-specialized engine, serving Qwen4-35B-A3B from a self-contained 46.2 GB pack on 127.0.0.1:8080. The 512K context (n_ctx 524288) runs live: int8 KV under a 6.0 GiB elastic cap, ~24 GiB of the RTX 5090&rsquo;s 32 GB, single request slot. A second route &mdash; Qwen3.8-Flash-Next IQ3_XXS, 81.59 GiB, SHA-256-verified in 15.5 minutes &mdash; sits staged behind a one-double-click cutover.</li>
+                  <li><strong>Agent framework.</strong> Hermes Agent 1.0.6: gateway, sessions, tools (browser, terminal, cron, skills, persistent memory, Discord). Three local TUI patches with contract tests; version migrations carry a documented re-application runbook.</li>
+                  <li><strong>Ops layer.</strong> An 11-job cron fleet; an idle-gated task scheduler (WSJF selection, 7-day starvation cap, contract-gated closes &mdash; 42/42 tests) that runs only when no interactive session needs the engine; a state handoff file a 30-minute keeper cron maintains, so a fresh session resumes with full context.</li>
+                  <li><strong>Input/output.</strong> Push-to-talk voice via Parakeet STT (110M EN, int8, CPU-only &mdash; never touching the GPU pool; RTF ~0.01, a 7.4 s clip decoded in 0.06 s; owner-verified 2026-12-17 &mdash; pure pass-through hooks, 46/46 tests); image verification through the engine&rsquo;s own vision encoder; results delivered to Discord.</li>
+                  <li><strong>Discipline layer.</strong> Skills as institutional memory; a citation ledger owning every url&rarr;id mapping in grounded documents; eval harnesses (the ticket-triage golden set is the proof point); phase-gated plans with append-only decision logs.</li>
+                </ul>
+              </div>
+              <figure class="dsec-media">
+                {/* LAYER STACK — the five layers as listed at left; each plate
+                    carries only facts stated on this page. */}
+                <svg class="dg" viewBox="0 0 600 480" width="600" height="480" role="img" aria-label="Stack diagram of the harness's five layers: Engine, Agent framework, Ops, Input/output, and Discipline, each with its key components.">
+                  <rect class="dg-plate" x="20" y="12" width="560" height="76" rx="10"/><rect class="dg-accent" x="20" y="12" width="4" height="76" rx="2"/>
+                  <text class="dg-m" x="44" y="42">ENGINE</text><text class="dg-s" x="44" y="66">Basalt 0.7.2 · Qwen4-35B-A3B · 512K live · int8 KV 6.0 GiB cap</text>
+                  <rect class="dg-plate" x="20" y="104" width="560" height="76" rx="10"/><rect class="dg-accent" x="20" y="104" width="4" height="76" rx="2"/>
+                  <text class="dg-m" x="44" y="134">AGENT FRAMEWORK</text><text class="dg-s" x="44" y="158">Hermes Agent 1.0.6 · gateway · sessions · tools · cron · memory</text>
+                  <rect class="dg-plate" x="20" y="196" width="560" height="76" rx="10"/><rect class="dg-accent" x="20" y="196" width="4" height="76" rx="2"/>
+                  <text class="dg-m" x="44" y="226">OPS</text><text class="dg-s" x="44" y="250">11-job cron fleet · idle-gated scheduler 42/42 · state handoff</text>
+                  <rect class="dg-plate" x="20" y="288" width="560" height="76" rx="10"/><rect class="dg-accent" x="20" y="288" width="4" height="76" rx="2"/>
+                  <text class="dg-m" x="44" y="318">INPUT / OUTPUT</text><text class="dg-s" x="44" y="342">Parakeet STT RTF ~0.01 · engine vision encoder · Discord delivery</text>
+                  <rect class="dg-plate" x="20" y="380" width="560" height="76" rx="10"/><rect class="dg-accent" x="20" y="380" width="4" height="76" rx="2"/>
+                  <text class="dg-m" x="44" y="410">DISCIPLINE</text><text class="dg-s" x="44" y="434">skills · citation ledger · eval harnesses · phase-gated plans</text>
+                </svg>
+                <figcaption class="dg-src">Layer facts: this page&rsquo;s layers list &mdash; bench logs, cron definitions, contract tests.</figcaption>
+              </figure>
+            </section>
+
+            <section class="dsec">
+              <div class="dsec-info">
+                <h2 class="dsec-title">reach it from anywhere &mdash; tailnet only</h2>
+                <p class="dsec-copy">The same Archimedes answers from a phone. The official Hermes Mobile app connects through a tailnet-only Tailscale Serve tunnel to the gateway&rsquo;s sign-in gate (OAuth) &mdash; no public exposure, no open ports &mdash; and lands in the same harness home: sessions, skills, memory, cron, and the research ledger. Verified end-to-end from an iPhone (2026-12-16).</p>
+              </div>
+              <figure class="dsec-media">
+                {/* TAILNET REACH — the path exactly as the page describes it:
+                    phone -> tailnet-only Serve -> OAuth gate -> gateway. */}
+                <svg class="dg" viewBox="0 0 600 430" width="600" height="430" role="img" aria-label="Diagram: an iPhone running the Hermes Mobile app reaches the gateway through a tailnet-only Tailscale Serve tunnel and an OAuth sign-in gate, with no public exposure and no open ports.">
+                  <rect class="dg-boundary" x="88" y="10" width="424" height="356" rx="16"/>
+                  <text class="dg-mut" x="104" y="34">TAILNET</text>
+                  <rect class="dg-plate" x="140" y="48" width="320" height="52" rx="10"/>
+                  <text class="dg-t" x="300" y="80" text-anchor="middle">iPhone — Hermes Mobile app</text>
+                  <line class="dg-arrow" x1="300" y1="100" x2="300" y2="132"/><polygon class="dg-arrowhead" points="300,140 294,130 306,130"/>
+                  <text class="dg-m" x="316" y="124">Tailscale Serve — tailnet-only</text>
+                  <rect class="dg-plate" x="140" y="148" width="320" height="52" rx="10"/>
+                  <text class="dg-t" x="300" y="180" text-anchor="middle">OAuth sign-in gate</text>
+                  <line class="dg-arrow" x1="300" y1="200" x2="300" y2="232"/><polygon class="dg-arrowhead" points="300,240 294,230 306,230"/>
+                  <text class="dg-m" x="316" y="224">no public exposure · no open ports</text>
+                  <rect class="dg-hi" x="140" y="248" width="320" height="72" rx="10"/>
+                  <text class="dg-t" x="300" y="278" text-anchor="middle">Gateway — same harness home</text>
+                  <text class="dg-s" x="300" y="302" text-anchor="middle">sessions · skills · memory · cron · research ledger</text>
+                  <text class="dg-mut" x="300" y="398" text-anchor="middle">verified end-to-end from an iPhone · 2026-12-16</text>
+                </svg>
+                <figcaption class="dg-src">Path: tailnet-only Tailscale Serve &rarr; OAuth gate &rarr; gateway. Verified from an iPhone, 2026-12-16.</figcaption>
+              </figure>
+            </section>
+
+            <section class="dsec dsec-wide">
+              <h2 class="dsec-title">results &mdash; measured, from the harness&rsquo;s own logs</h2>
+              <figure class="dsec-wide-media">
+                {/* TOK/S TREND — the engine-migration row of the results table:
+                    llama.cpp 183-223, Basalt 0.6.2 349.7-392.5, 0.7.2 444.8-552.8.
+                    x-scale: 0.95px per tok/s over a 0-600 axis. */}
+                <svg class="dg dg-wide" viewBox="0 0 800 290" width="800" height="290" role="img" aria-label="Range chart of decode throughput per engine: llama.cpp 183 to 223 tokens per second, Basalt 0.6.2 349.7 to 392.5, Basalt 0.7.2 444.8 to 552.8.">
+                  <line class="dg-grid" x1="170" y1="30" x2="170" y2="230"/><text class="dg-mut" x="170" y="252" text-anchor="middle">0</text>
+                  <line class="dg-grid" x1="312.5" y1="30" x2="312.5" y2="230"/><text class="dg-mut" x="312.5" y="252" text-anchor="middle">150</text>
+                  <line class="dg-grid" x1="455" y1="30" x2="455" y2="230"/><text class="dg-mut" x="455" y="252" text-anchor="middle">300</text>
+                  <line class="dg-grid" x1="597.5" y1="30" x2="597.5" y2="230"/><text class="dg-mut" x="597.5" y="252" text-anchor="middle">450</text>
+                  <line class="dg-axis" x1="740" y1="30" x2="740" y2="230"/><text class="dg-mut" x="740" y="252" text-anchor="middle">600</text>
+                  <text class="dg-s" x="158" y="75" text-anchor="end">llama.cpp</text>
+                  <rect class="dg-bar1" x="344" y="56" width="38" height="28" rx="6"/><text class="dg-val" x="392" y="75">183–223</text>
+                  <text class="dg-s" x="158" y="137" text-anchor="end">Basalt 0.6.2</text>
+                  <rect class="dg-bar2 dg-bar2-mid" x="502" y="118" width="41" height="28" rx="6"/><text class="dg-val" x="553" y="137">349.7–392.5</text>
+                  <text class="dg-s" x="158" y="199" text-anchor="end">Basalt 0.7.2</text>
+                  <rect class="dg-bar2" x="593" y="180" width="102" height="28" rx="6"/><text class="dg-val" x="705" y="199">444.8–552.8</text>
+                  <text class="dg-mut" x="455" y="278" text-anchor="middle">decode tok/s — identical methodology, house prompts across engines</text>
+                </svg>
+                <figcaption class="dg-src">Data: engine-migration row of the results table below &mdash; identical methodology across engines.</figcaption>
+              </figure>
+              <div class="tablewrap">
+              <table class="evaltable">
+                <thead><tr><th>Area</th><th>Number</th><th>Source</th></tr></thead>
+                <tbody>
+                  <tr><td>Decode (Basalt 0.7.2)</td><td><strong>444.8–552.8 tok/s</strong> across 195–4,605-token prompts</td><td>bench log</td></tr>
+                  <tr><td>Time to first token</td><td>0.14–0.28 s</td><td>bench log</td></tr>
+                  <tr><td>Context window</td><td>262K &rarr; <strong>512K live</strong> (n_ctx 524288): int8 KV 6.0 GiB elastic cap, 78.9% VRAM, 189K–374K-token prompts served with no refusals</td><td>live engine + bench</td></tr>
+                  <tr><td>Engine migration</td><td>llama.cpp 183–223 → Basalt 0.6.2 349.7–392.5 → <strong>0.7.2 444.8–552.8 tok/s</strong>, identical methodology</td><td>bench logs</td></tr>
+                  <tr><td>Undervolt validation</td><td>decode flat with P5 + CO &minus;10: 487&ndash;530 tok/s vs 513&ndash;553 baseline; 3h03m gaming + agent co-run: 122.3 GB drawn, GPU &le; 64 &deg;C, CPU &le; 60 &deg;C</td><td>CapFrameX readout</td></tr>
+                  <tr><td>Model swap</td><td>one double-click; 54 s full chain; zero keystrokes; verified 3 ways</td><td>switch run log</td></tr>
+                  <tr><td>Engine selection</td><td>15 research passes, 288 cited evidence rows, write-time integrity gate</td><td>research ledger</td></tr>
+                  <tr><td>Tool-call reliability</td><td><strong>6/6</strong> structured JSON parsed and correct on every bench</td><td>bench log</td></tr>
+                </tbody>
+              </table>
+              </div>
+              <p class="tablenote">Every number comes from the harness&rsquo;s own bench runs &mdash; identical house prompts across engines, labels read from the live engine&rsquo;s API rather than guessed. The bench logs and the 288-row research ledger are the receipts.</p>
+            </section>
+
+            <section class="dsec dsec-wide">
+              <h2 class="dsec-title">what&rsquo;s next</h2>
+              <ul class="dsec-list">
+                <li><strong>Dynamic model routing.</strong> Pick the model per workload &mdash; the one-double-click switch chain was built for it.</li>
+                <li><strong>Flash-Next cutover.</strong> The staged second engine route, awaiting its decision.</li>
+                <li><strong>Remote wake / self-healing startup.</strong> Bring the harness back online from an offline state without touching the box &mdash; Wake-on-LAN, boot-triggered self-heal, or an authenticated remote-boot hook.</li>
+              </ul>
+            </section>
+          </>
+        )}
+
+        {slug === 'cmg-auto-accept' && (
+          <>
+            <section class="dsec">
+              <div class="dsec-info">
+                <h2 class="dsec-title">what it does</h2>
+                <ul class="highlights detail-highlights">
+                  {p.highlights.map(x => <li>{x}</li>)}
+                </ul>
+              </div>
+              <figure class="dsec-media">
+                {/* ACCEPT FLOW — the page's own highlights as a flow: observer ->
+                    the site's own accept flow -> debounced re-clicks -> badge. */}
+                <svg class="dg" viewBox="0 0 600 440" width="600" height="440" role="img" aria-label="Flow diagram: a match-ready popup appears, a MutationObserver watches the DOM, the site's own accept flow runs with no synthetic events, and the icon badge shows gold for on or green for just accepted.">
+                  <rect class="dg-plate" x="100" y="12" width="400" height="64" rx="10"/>
+                  <text class="dg-t" x="300" y="40" text-anchor="middle">Match-ready popup appears</text>
+                  <text class="dg-s" x="300" y="62" text-anchor="middle">the 30-second accept timer</text>
+                  <line class="dg-arrow" x1="300" y1="76" x2="300" y2="108"/><polygon class="dg-arrowhead" points="300,116 294,106 306,106"/>
+                  <rect class="dg-plate" x="100" y="116" width="400" height="64" rx="10"/>
+                  <text class="dg-t" x="300" y="144" text-anchor="middle">MutationObserver watches the DOM</text>
+                  <text class="dg-s" x="300" y="166" text-anchor="middle">selectors verified against the live site bundle</text>
+                  <line class="dg-arrow" x1="300" y1="180" x2="300" y2="212"/><polygon class="dg-arrowhead" points="300,220 294,210 306,210"/>
+                  <rect class="dg-plate" x="100" y="220" width="400" height="64" rx="10"/>
+                  <text class="dg-t" x="300" y="248" text-anchor="middle">The site&rsquo;s own accept flow</text>
+                  <text class="dg-s" x="300" y="270" text-anchor="middle">no synthetic events · text fallback survives markup renames</text>
+                  <line class="dg-arrow" x1="300" y1="284" x2="300" y2="316"/><polygon class="dg-arrowhead" points="300,324 294,314 306,314"/>
+                  <rect class="dg-plate2" x="130" y="332" width="150" height="48" rx="24"/>
+                  <circle class="dg-dot-gold" cx="162" cy="356" r="7"/><text class="dg-m" x="182" y="361">ON</text>
+                  <rect class="dg-plate2" x="310" y="332" width="190" height="48" rx="24"/>
+                  <circle class="dg-dot-ok" cx="342" cy="356" r="7"/><text class="dg-m" x="362" y="361">just accepted</text>
+                  <text class="dg-mut" x="300" y="416" text-anchor="middle">the extension&rsquo;s icon badge shows state</text>
+                </svg>
+                <figcaption class="dg-src">Flow: the page&rsquo;s own highlights &mdash; observer, the site&rsquo;s accept flow, debounced re-clicks, badge states.</figcaption>
+              </figure>
+            </section>
+
+            <section class="dsec dsec-wide">
+              <h2 class="dsec-title">topics &amp; source</h2>
+              <p class="topics-line">{p.topics.join(' · ')}</p>
+              {p.repo && (
+                <p class="dsec-copy">Source: <a href={p.repo} target="_blank" rel="noopener">{p.repo.replace('https://', '')} ↗</a></p>
+              )}
+            </section>
+          </>
+        )}
+
+        {slug === 'subscription-manager' && (
+          <>
+            <section class="dsec">
+              <div class="dsec-info">
+                <h2 class="dsec-title">what it does</h2>
+                <ul class="highlights detail-highlights">
+                  {p.highlights.map(x => <li>{x}</li>)}
+                </ul>
+              </div>
+              <figure class="dsec-media">
+                {/* SERVER LIFECYCLE — the tab-tied lifecycle exactly as the
+                    highlights state it (~7 s grace, heartbeat, crash backstop). */}
+                <svg class="dg" viewBox="0 0 600 460" width="600" height="460" role="img" aria-label="Lifecycle diagram: a browser tab opens, the stdlib http.server and sqlite3 start with no pip installs, heartbeat pings run, the last tab closing starts a 7 second grace window, then the server stops with a crash backstop verified in-browser.">
+                  <rect class="dg-plate" x="100" y="12" width="400" height="52" rx="10"/>
+                  <text class="dg-t" x="300" y="44" text-anchor="middle">Browser tab opens</text>
+                  <line class="dg-arrow" x1="300" y1="64" x2="300" y2="88"/><polygon class="dg-arrowhead" points="300,96 294,86 306,86"/>
+                  <rect class="dg-plate" x="100" y="96" width="400" height="68" rx="10"/>
+                  <text class="dg-t" x="300" y="126" text-anchor="middle">http.server + sqlite3 starts</text>
+                  <text class="dg-s" x="300" y="150" text-anchor="middle">no pip installs — zero dependencies</text>
+                  <line class="dg-arrow" x1="300" y1="164" x2="300" y2="188"/><polygon class="dg-arrowhead" points="300,196 294,186 306,186"/>
+                  <rect class="dg-plate" x="100" y="196" width="400" height="68" rx="10"/>
+                  <text class="dg-t" x="300" y="226" text-anchor="middle">Heartbeat pings</text>
+                  <text class="dg-s" x="300" y="250" text-anchor="middle">goodbye beacon fires on tab close</text>
+                  <line class="dg-arrow" x1="300" y1="264" x2="300" y2="288"/><polygon class="dg-arrowhead" points="300,296 294,286 306,286"/>
+                  <rect class="dg-plate" x="100" y="296" width="400" height="52" rx="10"/>
+                  <text class="dg-t" x="300" y="328" text-anchor="middle">~7 s grace window — last tab closed</text>
+                  <line class="dg-arrow" x1="300" y1="348" x2="300" y2="372"/><polygon class="dg-arrowhead" points="300,380 294,370 306,370"/>
+                  <rect class="dg-hi" x="100" y="380" width="400" height="68" rx="10"/>
+                  <text class="dg-t" x="300" y="410" text-anchor="middle">Server stops</text>
+                  <text class="dg-s" x="300" y="434" text-anchor="middle">crash backstop verified in-browser</text>
+                </svg>
+                <figcaption class="dg-src">Lifecycle: the page&rsquo;s own highlights &mdash; stdlib server, heartbeat, ~7 s tab-tied stop, crash backstop.</figcaption>
+              </figure>
+            </section>
+
+            <section class="dsec dsec-wide">
+              <h2 class="dsec-title">topics &amp; source</h2>
+              <p class="topics-line">{p.topics.join(' · ')}</p>
+              {p.repo && (
+                <p class="dsec-copy">Source: <a href={p.repo} target="_blank" rel="noopener">{p.repo.replace('https://', '')} ↗</a></p>
+              )}
+            </section>
+          </>
+        )}
+
+        {slug === 'comfy-sunset' && (
+          <>
+            <section class="dsec">
+              <div class="dsec-info">
+                <h2 class="dsec-title">what it does</h2>
+                <ul class="highlights detail-highlights">
+                  {p.highlights.map(x => <li>{x}</li>)}
+                </ul>
+              </div>
+              <figure class="dsec-media">
+                {/* SCHEME LINEAGE — the credit chain exactly as the highlights
+                    state it. Scheme names only, neutral chips: no color claims
+                    (the real previews live in the repo — nothing fabricated). */}
+                <svg class="dg" viewBox="0 0 600 400" width="600" height="400" role="img" aria-label="Lineage diagram: Comfy by NYRI4 and Comfy-Shadow by ohitsom are the credited foundations of Comfy-Sunset, which carries five schemes and is a listed contributor to the 810-star Comfy-Themes overhaul.">
+                  <rect class="dg-plate" x="48" y="16" width="224" height="64" rx="10"/>
+                  <text class="dg-t" x="160" y="42" text-anchor="middle">Comfy</text>
+                  <text class="dg-mut" x="160" y="64" text-anchor="middle">NYRI4</text>
+                  <rect class="dg-plate" x="328" y="16" width="224" height="64" rx="10"/>
+                  <text class="dg-t" x="440" y="42" text-anchor="middle">Comfy-Shadow</text>
+                  <text class="dg-mut" x="440" y="64" text-anchor="middle">ohitsom</text>
+                  <line class="dg-arrow" x1="160" y1="80" x2="160" y2="100"/><line class="dg-arrow" x1="440" y1="80" x2="440" y2="100"/>
+                  <line class="dg-arrow" x1="160" y1="100" x2="440" y2="100"/><line class="dg-arrow" x1="300" y1="100" x2="300" y2="100"/>
+                  <line class="dg-arrow" x1="300" y1="100" x2="300" y2="124"/><polygon class="dg-arrowhead" points="300,132 294,122 306,122"/>
+                  <rect class="dg-hi" x="140" y="132" width="320" height="76" rx="10"/>
+                  <text class="dg-t" x="300" y="162" text-anchor="middle">Comfy-Sunset</text>
+                  <text class="dg-s" x="300" y="186" text-anchor="middle">five schemes — SCSS source, compiled CSS</text>
+                  <line class="dg-arrow" x1="300" y1="208" x2="300" y2="224"/>
+                  <rect class="dg-plate2" x="34" y="228" width="100" height="36" rx="18"/><text class="dg-m" x="84" y="251" text-anchor="middle">Sunset</text>
+                  <rect class="dg-plate2" x="142" y="228" width="100" height="36" rx="18"/><text class="dg-m" x="192" y="251" text-anchor="middle">Shadow</text>
+                  <rect class="dg-plate2" x="250" y="228" width="100" height="36" rx="18"/><text class="dg-m" x="300" y="251" text-anchor="middle">Neon</text>
+                  <rect class="dg-plate2" x="358" y="228" width="100" height="36" rx="18"/><text class="dg-m" x="408" y="251" text-anchor="middle">Forest</text>
+                  <rect class="dg-plate2" x="466" y="228" width="100" height="36" rx="18"/><text class="dg-m" x="516" y="251" text-anchor="middle">Sakura</text>
+                  <line class="dg-arrow" x1="300" y1="264" x2="300" y2="296"/><polygon class="dg-arrowhead" points="300,304 294,294 306,294"/>
+                  <rect class="dg-plate" x="100" y="304" width="400" height="76" rx="10"/>
+                  <text class="dg-t" x="300" y="334" text-anchor="middle">Comfy-Themes overhaul — 810★</text>
+                  <text class="dg-s" x="300" y="358" text-anchor="middle">Sunset scheme shipped · listed contributor</text>
+                </svg>
+                <figcaption class="dg-src">Lineage: the page&rsquo;s own highlights &mdash; credited foundations, five schemes, the 810★ overhaul credit.</figcaption>
+              </figure>
+            </section>
+
+            <section class="dsec dsec-wide">
+              <h2 class="dsec-title">topics &amp; source</h2>
+              <p class="topics-line">{p.topics.join(' · ')}</p>
+              {p.repo && (
+                <p class="dsec-copy">Source: <a href={p.repo} target="_blank" rel="noopener">{p.repo.replace('https://', '')} ↗</a></p>
+              )}
+            </section>
+          </>
+        )}
+
+        {isGroup && (
+          <>
+            <p class="dsec-lead">Three plugins for one Elgato Stream Deck, built to one convention: every tile shows real state. Colors follow on/off per tile, an explicit OFFLINE state appears when the data source goes down, and transient feedback uses image overrides instead of extra manifest states.</p>
+
+            <section class="dsec">
+              <div class="dsec-info">
+                <h2 class="dsec-title">hwinfo toggle &mdash; the master-gate</h2>
+                <p class="dsec-copy">One key starts or stops HWiNFO64 through an elevated, windowless task chain &mdash; no focus steal, no console flash &mdash; then a short post-press poll reads the real state and paints the tile. The same key gates the sensor tiles: zero registry reads while the master is off, tiles flip OFFLINE if HWiNFO64 dies mid-session, and a long-press forces a manual resync.</p>
+              </div>
+              <figure class="dsec-media tile-figure" role="group" aria-label="HWiNFO master toggle tile states: off, on, crashed">
+                {/* MASTER TOGGLE — UNIFIED DECK-TILE LANGUAGE (owner
+                    2026-12-24): the three documented tile states as real tile
+                    panes, same presentation language as the IR figures.
+                    Panes = the production HWiNFO wordmark from the device hero
+                    render (face + wordmark only — the render's border
+                    bevel-highlight is masked out by construction) on a uniform
+                    black face with one CSS frame; state keys sit centered in
+                    each tile's own grid column (the ~01:20 structural-
+                    alignment fix, carried over). On-state = the render's
+                    production blue; off/crashed = the SAME real wordmark
+                    recomposited in the toggle spec's state colors — the
+                    render holds only the on-state tile, so tile geometry,
+                    type and face stay the render's and only the state color
+                    is spec-applied. */}
+                <div class="tile-row" style="--n:3">
+                  <div class="tile-unit">
+                    <span class="deck-tile"><img src="/assets/tiles/tile-hwnfo-off.png" alt="HWiNFO master tile, off state: HWiNFO wordmark in red on a black deck key" width="368" height="367" loading="lazy"></span>
+                    <span class="tile-key"><span class="tile-key-name"><i class="tile-dot" style="--c:#e05252"></i><b>off</b></span><em>HWiNFO64 stopped</em></span>
+                  </div>
+                  <div class="tile-unit">
+                    <span class="deck-tile"><img src="/assets/tiles/tile-hwnfo-on.png" alt="HWiNFO master tile, on state: HWiNFO wordmark in light blue on a black deck key" width="368" height="367" loading="lazy"></span>
+                    <span class="tile-key"><span class="tile-key-name"><i class="tile-dot" style="--c:#50a9fb"></i><b>on</b></span><em>running</em></span>
+                  </div>
+                  <div class="tile-unit">
+                    <span class="deck-tile"><img src="/assets/tiles/tile-hwnfo-crashed.png" alt="HWiNFO master tile, crashed state: HWiNFO wordmark in amber on a black deck key" width="368" height="367" loading="lazy"></span>
+                    <span class="tile-key"><span class="tile-key-name"><i class="tile-dot" style="--c:#e8b44c"></i><b>crashed</b></span><em>amber warning while on</em></span>
+                  </div>
+                </div>
+              </figure>
+            </section>
+
+            <section class="dsec flip">
+              <div class="dsec-info">
+                <h2 class="dsec-title">sensor tiles</h2>
+                <p class="dsec-copy">Six live tiles &mdash; VRAM, memory, GPU/CPU temperature, GPU/CPU usage &mdash; read from HWiNFO&rsquo;s shared-memory registry on a selectable 0.5&ndash;3 s poll (2 s default), one shared read per cycle. Values render through a clean-room SVG tile renderer (cleanroom-1.4.4) under 87 tests with golden snapshots; only changed images are pushed, so a static OFFLINE tile costs the app zero traffic. Per-sensor format and title memory survive sensor switches.</p>
+                <p class="dsec-note">Measured footprint: ~0.4% of one core / 0.02% of total CPU with six tiles visible. <a href="https://github.com/Pownque/hwinfosensors" target="_blank" rel="noopener">Source (alpha repo) ↗</a></p>
+              </div>
+              <figure class="dsec-media">
+                {/* SENSOR TILES — the six documented sensors as tiles (labels
+                    only: NO values are invented), plus the explicit OFFLINE
+                    state and the measured footprint from this page. */}
+                <svg class="dg" viewBox="0 0 600 420" width="600" height="420" role="img" aria-label="Grid of six live sensor tiles — VRAM, memory, GPU temperature, CPU temperature, GPU usage, CPU usage — plus an explicit OFFLINE tile for when HWiNFO64 is down.">
+                  <rect class="dg-plate2" x="24" y="24" width="170" height="104" rx="14"/>
+                  <text class="dg-lab" x="42" y="64">VRAM</text><circle class="dg-dot-gold" cx="170" cy="58" r="5"/><line class="dg-grid" x1="42" y1="86" x2="176" y2="86"/>
+                  <rect class="dg-plate2" x="214" y="24" width="170" height="104" rx="14"/>
+                  <text class="dg-lab" x="232" y="64">MEMORY</text><circle class="dg-dot-gold" cx="360" cy="58" r="5"/><line class="dg-grid" x1="232" y1="86" x2="366" y2="86"/>
+                  <rect class="dg-plate2" x="404" y="24" width="170" height="104" rx="14"/>
+                  <text class="dg-lab" x="422" y="64">GPU TEMP</text><circle class="dg-dot-gold" cx="550" cy="58" r="5"/><line class="dg-grid" x1="422" y1="86" x2="556" y2="86"/>
+                  <rect class="dg-plate2" x="24" y="148" width="170" height="104" rx="14"/>
+                  <text class="dg-lab" x="42" y="188">CPU TEMP</text><circle class="dg-dot-gold" cx="170" cy="182" r="5"/><line class="dg-grid" x1="42" y1="210" x2="176" y2="210"/>
+                  <rect class="dg-plate2" x="214" y="148" width="170" height="104" rx="14"/>
+                  <text class="dg-lab" x="232" y="188">GPU USAGE</text><circle class="dg-dot-gold" cx="360" cy="182" r="5"/><line class="dg-grid" x1="232" y1="210" x2="366" y2="210"/>
+                  <rect class="dg-plate2" x="404" y="148" width="170" height="104" rx="14"/>
+                  <text class="dg-lab" x="422" y="188">CPU USAGE</text><circle class="dg-dot-gold" cx="550" cy="182" r="5"/><line class="dg-grid" x1="422" y1="210" x2="556" y2="210"/>
+                  <rect class="dg-offline" x="24" y="284" width="130" height="52" rx="12"/>
+                  <text class="dg-mut" x="89" y="315" text-anchor="middle">OFFLINE</text>
+                  <text class="dg-s" x="174" y="304">tiles flip OFFLINE if HWiNFO64 dies mid-session —</text>
+                  <text class="dg-s" x="174" y="326">an explicit state, not a silent stale tile</text>
+                  <text class="dg-m" x="24" y="376">one shared registry read per cycle · image dedupe: only changed tiles push</text>
+                  <text class="dg-s" x="24" y="400">measured footprint: ~0.4% of one core / 0.02% of total CPU, six tiles visible</text>
+                </svg>
+                <figcaption class="dg-src">Tile set and poll window: this page&rsquo;s sensor-tile spec &mdash; 0.5&ndash;3 s, one shared read per cycle.</figcaption>
+              </figure>
+            </section>
+
+            <section class="dsec">
+              <div class="dsec-info">
+                <h2 class="dsec-title">vendor specific settings</h2>
+                <p class="dsec-copy">Tile colors are dynamic: the plugin detects the hardware behind each sensor &mdash; CPU vendor (Intel/AMD), GPU vendor (NVIDIA/AMD) &mdash; and drives the tile palette from it, with manual override. Text-position presets cover the two ways a deck lives &mdash; Centered for an angled stand, Raised for flat on the desk &mdash; plus fine-grained sliders. The property inspector previews every change live through the production renderer.</p>
+              </div>
+              <figure class="dsec-media">
+                {/* VENDOR ROUTING — detection -> palette routing + the two
+                    text-position presets, exactly as this page specifies. */}
+                <svg class="dg" viewBox="0 0 600 344" width="600" height="344" role="img" aria-label="Routing diagram: CPU and GPU sensor vendors — Intel, AMD, NVIDIA — drive the tile palette with manual override; text-position presets are Centered for an angled stand and Raised for a flat desk.">
+                  <rect class="dg-plate" x="24" y="24" width="140" height="56" rx="10"/>
+                  <text class="dg-t" x="44" y="58">CPU sensor</text>
+                  <rect class="dg-plate2" x="184" y="32" width="88" height="40" rx="20"/><text class="dg-s" x="228" y="57" text-anchor="middle">Intel</text>
+                  <rect class="dg-plate2" x="282" y="32" width="88" height="40" rx="20"/><text class="dg-s" x="326" y="57" text-anchor="middle">AMD</text>
+                  <line class="dg-arrow" x1="378" y1="52" x2="410" y2="52"/><polygon class="dg-arrowhead" points="418,52 408,46 408,58"/>
+                  <rect class="dg-hi" x="424" y="24" width="152" height="56" rx="10"/>
+                  <text class="dg-t" x="444" y="48">tile palette</text>
+                  <text class="dg-mut" x="444" y="68">manual override</text>
+                  <rect class="dg-plate" x="24" y="112" width="140" height="56" rx="10"/>
+                  <text class="dg-t" x="44" y="146">GPU sensor</text>
+                  <rect class="dg-plate2" x="184" y="120" width="90" height="40" rx="20"/><text class="dg-s" x="229" y="145" text-anchor="middle">NVIDIA</text>
+                  <rect class="dg-plate2" x="284" y="120" width="90" height="40" rx="20"/><text class="dg-s" x="329" y="145" text-anchor="middle">AMD</text>
+                  <line class="dg-arrow" x1="382" y1="140" x2="410" y2="140"/><polygon class="dg-arrowhead" points="418,140 408,134 408,146"/>
+                  <rect class="dg-hi" x="424" y="112" width="152" height="56" rx="10"/>
+                  <text class="dg-t" x="444" y="136">tile palette</text>
+                  <text class="dg-mut" x="444" y="156">manual override</text>
+                  <rect class="dg-plate" x="24" y="200" width="150" height="56" rx="10"/>
+                  <text class="dg-t" x="44" y="234">Text position</text>
+                  <rect class="dg-plate2" x="194" y="208" width="190" height="40" rx="20"/><text class="dg-s" x="289" y="233" text-anchor="middle">Centered — angled stand</text>
+                  <rect class="dg-plate2" x="394" y="208" width="160" height="40" rx="20"/><text class="dg-s" x="474" y="233" text-anchor="middle">Raised — flat desk</text>
+                  <text class="dg-s" x="24" y="300">fine-grained sliders · the property inspector previews every change</text>
+                  <text class="dg-s" x="24" y="324">live through the production renderer</text>
+                </svg>
+                <figcaption class="dg-src">Routing: CPU/GPU vendor detection drives the tile palette; presets Centered / Raised (this page&rsquo;s spec).</figcaption>
+              </figure>
+            </section>
+
+            <section class="dsec flip">
+              <div class="dsec-info">
+                <h2 class="dsec-title">instant replay</h2>
+                <p class="dsec-copy">Three-state control for NVIDIA Instant Replay (ShadowPlay): off, on, and an amber state for the case where the replay buffer runs while the overlay is disabled. Every accepted press also shows the WORKING tile &mdash; instant confirmation while the 2&ndash;3 s toggle payload runs &mdash; then locks the tile until the payload and its gate clear, so mashing or a held key can&rsquo;t double-fire or cycle modes.</p>
+              </div>
+              <figure class="dsec-media tile-figure" role="group" aria-label="NVIDIA Instant Replay tile states: off, on, overlay off, working">
+                {/* IR TILE STATES — UNIFIED DECK-TILE LANGUAGE (owner
+                    2026-12-24): the four states as real tile panes (face +
+                    wordmark from the production renders; the border
+                    bevel-highlight is masked out by construction), one CSS
+                    frame, key centered under each tile in its own grid column
+                    — the ~01:20 four-across alignment carried over as
+                    structure, not grid luck. Dots = each tile's measured
+                    wordmark color; descriptions live in the dsec-copy above. */}
+                <div class="tile-row" style="--n:4">
+                  <div class="tile-unit">
+                    <span class="deck-tile"><img src="/assets/tiles/tile-ir-off.png" alt="Instant Replay tile, off state: NVIDIA REPLAY wordmark in red on a black deck key" width="368" height="367" loading="lazy"></span>
+                    <span class="tile-key"><span class="tile-key-name"><i class="tile-dot" style="--c:#fa5050"></i><b>off</b></span></span>
+                  </div>
+                  <div class="tile-unit">
+                    <span class="deck-tile"><img src="/assets/tiles/tile-ir-on.png" alt="Instant Replay tile, on state: NVIDIA REPLAY wordmark in green on a black deck key" width="368" height="367" loading="lazy"></span>
+                    <span class="tile-key"><span class="tile-key-name"><i class="tile-dot" style="--c:#5af091"></i><b>on</b></span></span>
+                  </div>
+                  <div class="tile-unit">
+                    <span class="deck-tile"><img src="/assets/tiles/tile-ir-overlayoff.png" alt="Instant Replay tile, overlay-off state: OVERLAY OFF wordmark in amber on a black deck key" width="368" height="367" loading="lazy"></span>
+                    <span class="tile-key"><span class="tile-key-name"><i class="tile-dot" style="--c:#f9c229"></i><b>overlayoff</b></span></span>
+                  </div>
+                  <div class="tile-unit">
+                    <span class="deck-tile"><img src="/assets/tiles/tile-ir-working.png" alt="Instant Replay tile, working state: WORKING wordmark in white on a black deck key" width="368" height="367" loading="lazy"></span>
+                    <span class="tile-key"><span class="tile-key-name"><i class="tile-dot" style="--c:#e8ebf0"></i><b>working</b></span></span>
+                  </div>
+                </div>
+              </figure>
+            </section>
+
+            <section class="dsec dsec-wide">
+              <h2 class="dsec-title">how they&rsquo;re built</h2>
+              <ul class="dsec-list">
+                <li><strong>Sideloaded.</strong> Marketplace plugins are checksum-protected, so all three are sideloaded com.pownque.* plugins &mdash; each with its own manifest and state machine, and the sensor tiles with a full property inspector.</li>
+                <li><strong>States stay 0&ndash;2.</strong> Transient feedback goes through image overrides; a fourth persisted state poisons the State field &mdash; a failure mode found in the field and documented.</li>
+                <li><strong>Verified on hardware.</strong> Every state, color, and press path checked on the physical deck &mdash; debug logs, window captures, and a hands-on pass before any deploy. The v1.6.0.0 master-gate campaign came back clean the same day: performance mode, crash&rarr;amber, amber recovery, and hold-resync all verified on the MK.2 before the official push.</li>
+              </ul>
+              <p class="topics-line">{p.topics.join(' · ')}</p>
+            </section>
+          </>
+        )}
+      </div>
+
       <nav class="detail-pager" aria-label="project navigation">
         {prev
-          ? <a href={`/projects/${prev.id.toLowerCase()}/`}>← {prev.data.name}</a>
+          ? <a class="pg-prev" href={`/projects/${prev.id.toLowerCase()}/`}><span class="pg-arrow" aria-hidden="true">←</span> {prev.data.name}</a>
           : <span aria-hidden="true"></span>}
         <a class="pager-home" href="/#projects">all projects</a>
         {next
-          ? <a href={`/projects/${next.id.toLowerCase()}/`}>{next.data.name} →</a>
+          ? <a class="pg-next" href={`/projects/${next.id.toLowerCase()}/`}>{next.data.name} <span class="pg-arrow" aria-hidden="true">→</span></a>
           : <span aria-hidden="true"></span>}
+      </nav>
+
+      <!-- Pager round 2026-12-26 (owner-approved): desktop-only arrow pager.
+           Dual DOM, not media-query surgery: .detail-pager above stays
+           byte-identical for the <1001px mobile render (it renders there);
+           this nav is display:none below the gate. Wrap-around at both ends
+           (owner: last-to-first, first-to-last). The cross-document View
+           Transition side-slide is tagged by data-vt via the inline pager
+           script at the bottom of this file (native @view-transition — no
+           router, no framework). -->
+      <nav class="pager-arrows" aria-label="project navigation">
+        <!-- CHEVRON SHAPES (owner direction ~21:50 ET: "im thinking transition
+             arrows for project pages kinda like this shape" + reference image of
+             a solid rounded chevron; iteration ~22:05 ET: "remove the circle from
+             the transition arrows and make them bigger"): inline SVG rounded
+             chevrons, 40px, BARE — circle chrome removed (no fixed box, border,
+             or background; the chevron IS the target); stroke="currentColor" so
+             the approved color behavior (muted at rest, accent on hover) is
+             inherited; edge positioning + data-vt slide wiring untouched. Stroke
+             width / size are one-value flips. Iteration #3 ~21:25 ET:
+             "transition arrows bigger still and remove the underline when
+             hovering" -> 40->56px; the hover underline = the global M1
+             animated link underline (global.css:534-537) - pager now opts
+             out via background-image:none in the CSS below. -->
+        <a class="pg-arrow-btn" href={`/projects/${wrapPrev.id.toLowerCase()}/`} data-vt="prev" aria-label={`Previous project: ${wrapPrev.data.name}`}><svg aria-hidden="true" width="56" height="56" viewBox="0 0 24 24" fill="none"><path d="M15 4 L8 12 L15 20" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <a class="pg-arrow-btn" href={`/projects/${wrapNext.id.toLowerCase()}/`} data-vt="next" aria-label={`Next project: ${wrapNext.data.name}`}><svg aria-hidden="true" width="56" height="56" viewBox="0 0 24 24" fill="none"><path d="M9 4 L16 12 L9 20" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
       </nav>
     </div>
   </main>
@@ -280,8 +886,12 @@ python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</
   // after it ended. Muted (the recording has no audio track) so browser autoplay
   // policies allow it. Only the ticket-triage page carries the video; the guard
   // makes this a no-op everywhere else.
-  const demo = document.querySelector('video.demo-video');
-  if (demo) {
+  // PPR 2026-12-23 (item 4 mobile hold): the desktop sectioned body and the
+  // mobile single-column body are BOTH in the DOM (CSS-toggled at 1101px), so
+  // the page can carry two demo-video elements — one display:none per viewport.
+  // querySelectorAll arms every copy; the hidden one never intersects, so only
+  // the visible copy ever plays. Same observer options as before.
+  document.querySelectorAll('video.demo-video').forEach((demo) => {
     demo.muted = true;
     demo.dataset.autoplay = 'armed';
     new IntersectionObserver((entries) => {
@@ -296,29 +906,38 @@ python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</
         }
       }
     }, { threshold: 0.35 }).observe(demo);
-  }
+  });
 </script>
 
 <style>
   /* Detail-page scoped styles (v4 P1). Tokens come from global.css; the
      .layers rule is migrated from the retired HarnessDeepDive.astro scoped
      block (identical values). */
-  .back{display:inline-block;margin:28px 0 10px;font-family:var(--mono);font-size:13px;color:var(--muted);text-decoration:none}
+  .back{display:inline-block;margin:28px 0 10px;font-family:var(--sans);font-size:13px;color:var(--muted);text-decoration:none}
   .back:hover{color:var(--gold-dim)}
   .detail-head{max-width:var(--col);margin:6px auto 30px}
   .detail-head h1{font-size:clamp(34px,4.4vw,52px);font-weight:600;letter-spacing:-0.02em;margin:8px 0 10px;line-height:1.08}
   .detail-tagline{font-size:clamp(15px,1.5vw,19px);line-height:1.5;color:var(--muted);max-width:72ch;margin:0 0 18px}
   .headrow{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:14px}
-  .repo-link{font-family:var(--mono);font-size:13px;color:var(--gold-dim);text-decoration:none}
+  .repo-link{font-family:var(--sans);font-size:13px;color:var(--gold-dim);text-decoration:none}
   .repo-link:hover{text-decoration:underline}
   /* Official project marks (owner 2026-12-19): dark-variant assets straight
      from each project -- Hermes docs (logo-dark.png), Basalt repo
      (assets/basalt-lockup-dark.png), Qwen GitHub org avatar. Hand-balanced
      heights: the wordmark lockups (Basalt, Tailscale) render shorter (36px)
-     than the symbol marks (40px) for optical balance. */
+     than the symbol marks (40px) for optical balance.
+     WAVE-2 (owner 2026-12-23): item 1 — all five marks "a little bit bigger
+     in general" (40->46 symbol, 36->42 lockup base); item 5 — tailscale read
+     comparatively small, gets its own rule at parity with the symbol marks
+     (.bl-tail 46); item 3 — the V2 ring emblem is visually lighter than the
+     solid wordmarks at equal height, so it gets a slightly taller scoped
+     height (.bl-v2 48) to match weight. CSS height wins over the img height
+     attribute; the attributes above are kept in sync for CLS. */
   .brandrow{display:flex;align-items:center;gap:30px;flex-wrap:wrap;margin:4px 0 18px}
-  .brandrow img{display:block;width:auto;height:40px;opacity:.9}
-  .brandrow img.bl-mark{height:36px}
+  .brandrow img{display:block;width:auto;height:46px;opacity:.9}
+  .brandrow img.bl-mark{height:42px}
+  .brandrow img.bl-tail{height:46px}
+  .brandrow img.bl-v2{height:48px}
   .brandrow img:hover{opacity:1}
   .detail-hero{max-width:var(--col);margin:0 auto 44px}
   /* in-body .detail-hero figures (IR strip, demo video) sit flush with the
@@ -343,10 +962,23 @@ python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</
      67.4vh = 48vh x 1.404 device aspect. */
   .detail-hero.hero-flush img{border:none;border-radius:2.115% / 2.969%;background:transparent;width:min(100%,67.4vh);height:auto}
   /* archimedes hero-ring (owner 2026-12-19): the gilded TUI terminal hero is a
-     transparent composite -- no box, no border; hover glow = two-layer
-     drop-shadow hugging the window silhouette. */
-  .detail-hero.hero-ring img{border:none;background:transparent;border-radius:0;width:min(100%,67.4vh);height:auto;transition:filter .25s var(--ease-out)}
-  .detail-hero.hero-ring img:hover{filter:drop-shadow(0 0 22px rgb(107 163 227/.5)) drop-shadow(0 0 64px rgb(107 163 227/.26))}
+     transparent composite -- no box, no border. Glow history: primitive
+     2-layer drop-shadow (22px/.5 + 64px/.26, widest plateau 10px) -> GEO
+     .glow-sil (plateau ~5px) -> OWNER-PICK ITERATION (Demo #4, 2026-12-21):
+     the masked bloom -> REMOVED 2026-12-26 (glow rework round; owner:
+     "remove the old glow effects"). This round's scope for the hero was
+     bloom removal only: the hero carries NO glow layer now (a hover-dynamic
+     MomentGlow mount here is flagged as an open question in the round
+     report). --glow-intensity:1.3 stays as an inert per-element token (the
+     figure keeps position:relative as its positioning convention); the
+     bloom's gb-shape mask-size rule + the <figure>'s .glow-host wiring are
+     gone with the markup (position:relative lives on the element itself,
+     never depended on .glow-host alone). */
+  .detail-hero.hero-ring{position:relative;--glow-intensity:1.3}
+  .detail-hero.hero-ring img{position:relative;z-index:2;border:none;background:transparent;border-radius:0;width:min(100%,67.4vh);height:auto}
+  /* caption stacking convention kept (the bloom it painted above is removed;
+     the z-index pair is inert now but harmless and revert-safe) */
+  .detail-hero.hero-ring figcaption{position:relative;z-index:2}
   /* IR strip captions: a state legend tied to the tiles above (owner
      2026-12-19, round 2: the narrow 4-column text stacks read badly --
      "mostly like reading a vertical stack of text"). Redesign: figure at
@@ -362,6 +994,28 @@ python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</
   .detail-hero .ir-captions{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:14px;font-size:15px;line-height:1.5;color:var(--muted);text-align:center;max-width:none}
   .ir-captions b{color:var(--text-bright);font-weight:600}
   .ir-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:7px;vertical-align:middle}
+  /* ---- UNIFIED DECK-TILE LANGUAGE (owner 2026-12-24, tile-unify): one
+     presentation for every tile figure — real tile panes cropped from the
+     production renders (face + wordmark only; the hero render's border
+     bevel-highlight is masked out by construction — panes carry no border
+     ring), one CSS frame in the site's media-frame language (1px var(--border)
+     + 12px radius, same as .detail-hero img), and the state key centered in
+     the tile's own grid column (structural alignment, per the ~01:20 cleanup).
+     Panes: /assets/tiles/*.png — 368x367, wordmarks measured off the renders;
+     key dots carry each tile's own measured wordmark color. Supersedes
+     .ir-captions/.ir-dot (IR legends) and .mst-word (HWiNFO SVG keys): those
+     rules stay for easy revert but are no longer used by any markup. ---- */
+  .tile-figure{margin:0}
+  .detail-body .tile-figure{margin:0 0 44px}
+  .tile-row{display:grid;grid-template-columns:repeat(var(--n,3),1fr);gap:clamp(10px,1.3vw,16px);align-items:start}
+  .tile-unit{display:grid;gap:10px;justify-items:center;min-width:0}
+  .deck-tile{display:block;width:100%;border:1px solid var(--border);border-radius:12px;background:#000;overflow:hidden;line-height:0}
+  .deck-tile img{display:block;width:100%;height:auto}
+  .tile-key{display:grid;justify-items:center;gap:2px;text-align:center;line-height:1.35}
+  .tile-key-name{display:inline-flex;align-items:center;gap:7px;font-size:13.5px;color:var(--muted)}
+  .tile-key-name b{color:var(--text-bright);font-weight:600}
+  .tile-dot{width:9px;height:9px;border-radius:50%;background:var(--c);flex:none}
+  .tile-key em{font-style:normal;color:var(--muted);font-size:12px}
   /* Center-focused composition (owner 2026-12-19, rounds 1-3): round 1
      centered blocks but mixed alignments read "wonky"; round 2 gave every
      block ONE shared 1080 column -- but pixel probes showed the visual mass
@@ -380,10 +1034,262 @@ python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</
   .layers li strong{color:var(--text);font-weight:600}
   .detail-highlights{font-size:15px;max-width:72ch}
   .detail-highlights li{margin:7px 0}
-  .topics-line{color:var(--muted);font-family:var(--mono);font-size:12.5px;margin:0 0 10px}
-  .detail-pager{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:60px auto 48px;max-width:var(--col);padding-top:26px;border-top:1px solid var(--border);font-family:var(--mono);font-size:13px}
+  .topics-line{color:var(--muted);font-family:var(--sans);font-size:12.5px;margin:0 0 10px}
+  .detail-pager{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:60px auto 48px;max-width:var(--col);padding-top:26px;border-top:1px solid var(--border);font-family:var(--sans);font-size:13px}
   .detail-pager a{color:var(--muted);text-decoration:none}
   .detail-pager a:hover{color:var(--gold-dim)}
   .pager-home{color:var(--gold-dim)!important}
   .shot video.demo-video{width:100%;height:auto;display:block;border:1px solid var(--border);border-radius:12px;background:#000;aspect-ratio:16/9}
+
+  /* ====================================================================
+     PPR 2026-12-23 (project-pages-restructure-spec Items 1-5, 7) —
+     desktop sectioned rework + pager buttons. SCOPING (item 4 mobile
+     hold): every layout rule below lives under @media
+     (min-width:1101px) — the existing breakpoint family (global.css uses
+     1100/1000/640/1921). Below 1101px: .detail-sections is display:none
+     and .detail-body (today's markup, untouched) renders exactly as
+     pre-build. The header scroll behavior is the one all-viewport
+     exception (global.css PPR block).
+     ==================================================================== */
+  .detail-sections{display:none}
+  .detail{--scol:min(1200px,100%)}
+  @media (min-width:1101px){
+    /* the mobile body steps aside; the sectioned body takes the page */
+    .detail-body{display:none}
+    .detail-sections{display:block;margin:0 auto;max-width:var(--scol)}
+    .detail-sections section{padding:0;margin:0 0 clamp(56px,5vw,84px)}
+    .detail-sections .dsec-lead{font-size:17.5px;line-height:1.65;color:var(--text);max-width:80ch;margin:0 0 clamp(44px,4vw,68px)}
+    /* zigzag: two equal columns, info/media alternate via .flip */
+    .dsec{display:grid;grid-template-columns:1fr 1fr;gap:clamp(40px,4.5vw,80px);align-items:center}
+    .dsec.flip .dsec-info{order:2}
+    .dsec-wide{display:block}
+    /* type ladder (item 3): section text at/above 16px, headlines read as
+       section titles; supporting text 15px. (Owner: "the text is too
+       small" — old ladder: body 14-15px, subheads 12px, notes 13px.) */
+    .dsec-title{font-size:23px;font-weight:600;letter-spacing:-0.01em;line-height:1.2;color:var(--text-bright);margin:0 0 14px}
+    .dsec-copy{font-size:16.5px;line-height:1.65;color:var(--text);margin:0;max-width:64ch}
+    .dsec-note{font-size:15px;line-height:1.6;color:var(--muted);margin:12px 0 0;max-width:64ch}
+    .dsec-note a{color:var(--gold-dim)}
+    .dsec-list{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+    .dsec-list li{border-left:2px solid var(--border);padding-left:16px;font-size:16px;line-height:1.6;color:var(--muted)}
+    .dsec-list li strong{color:var(--text);font-weight:600}
+    /* raised ladder for the carried-over classes inside sections only */
+    .detail-sections .detail-highlights{font-size:16px}
+    .detail-sections .detail-highlights li{margin:9px 0}
+    .detail-sections .evaltable{font-size:14.5px}
+    .detail-sections .evaltable th{font-size:13px}
+    .detail-sections .tablenote{font-size:15px;line-height:1.6;margin:14px 0 0}
+    .detail-sections .topics-line{font-size:13.5px;margin:18px 0 0}
+    .detail-sections pre.quickstart{font-size:13.5px;line-height:1.7;margin:0}
+    /* media column */
+    .dsec-media{margin:0;min-width:0}
+    .dsec-media figcaption{font-size:14px;color:var(--muted);margin-top:10px;line-height:1.55}
+    .dsec-media figcaption.dg-src{font-family:var(--sans);font-size:12px;max-width:none}
+    .detail-hero.dsec-media{margin:0;max-width:none}
+    /* IR legend: 4 columns, one key per tile. The strip's dividers measure at
+       24.6 / 50.0 / 75.3% of the image width, so quarter columns land on tile
+       centers (owner 2026-12-24: the 2x2 reflow "looked super sloppy" against
+       the 4 tiles). Keys are dot + state name only — the old long descriptions
+       caused the unreadable narrow rows AND repeated the copy above. */
+    .detail-sections .ir-captions{grid-template-columns:repeat(4,1fr);text-align:center;gap:10px 8px;font-size:13px}
+    /* HWiNFO master-tile strip (owner 2026-12-24): deck tile-style figure —
+       wordmark type only; state keys ride inside the SVG coordinate space */
+    .mst-word{font-family:var(--sans);font-weight:800;font-size:27px;letter-spacing:.5px}
+    /* wide-section visuals stay centered + capped so diagram type lands
+       near 1:1 instead of stretching */
+    .dsec-wide-media{margin:0 0 22px}
+    .dg-wide{max-width:860px;margin-inline:auto}
+    /* ---- generated-visual language (item 5): gilded dark theme from site
+       tokens, never pure black; data-provenance lines sit under each ---- */
+    .dg{width:100%;height:auto;display:block}
+    .dg-plate{fill:var(--surface);stroke:var(--border);stroke-width:1}
+    .dg-plate2{fill:color-mix(in srgb,var(--surface2) 62%,var(--surface));stroke:var(--border);stroke-width:1}
+    .dg-hi{fill:color-mix(in srgb,var(--gold) 9%,var(--surface));stroke:var(--gold-dim);stroke-width:1.2}
+    .dg-accent{fill:var(--gold-dim);opacity:.55}
+    .dg-arrow{stroke:var(--gold-dim);stroke-width:1.6;fill:none;opacity:.8}
+    .dg-arrowhead{fill:var(--gold-dim);opacity:.8}
+    .dg-boundary{fill:none;stroke:var(--gold-dim);stroke-width:1.2;stroke-dasharray:5 7;opacity:.35}
+    .dg-grid{stroke:var(--border);stroke-width:1;opacity:.5}
+    .dg-axis{stroke:var(--border);stroke-width:1.4}
+    .dg-bar1{fill:color-mix(in srgb,var(--surface2) 85%,transparent);stroke:var(--border);stroke-width:1}
+    .dg-bar2{fill:var(--gold-dim);opacity:.9}
+    .dg-bar2-mid{opacity:.5}
+    .dg-offline{fill:none;stroke:var(--muted);stroke-width:1.2;stroke-dasharray:5 6;opacity:.7}
+    .dg-dot-gold{fill:var(--gold-dim)}
+    .dg-dot-ok{fill:#4ade80}
+    .dg-t{fill:var(--text-bright);font-family:var(--sans);font-size:14px;font-weight:500}
+    .dg-s{fill:var(--muted);font-family:var(--sans);font-size:12px}
+    .dg-lab{fill:var(--text);font-family:var(--sans);font-size:13px;font-weight:600;letter-spacing:.04em}
+    .dg-m{fill:var(--gold-dim);font-family:var(--mono);font-size:12px}
+    .dg-mut{fill:var(--muted);font-family:var(--mono);font-size:11px;letter-spacing:.06em}
+    .dg-val{fill:var(--text-bright);font-family:var(--mono);font-size:12px;font-weight:600}
+    /* ---- item 7: the pager as real transition buttons (desktop). Markup
+       and classes are shared with mobile; everything below is
+       desktop-scoped, so the mobile pager renders byte-identical. prev/
+       next = surface-card buttons with direction arrows + a mono direction
+       label (::before — pseudo-elements never touch mobile); "all projects"
+       stays the quiet index link. Hover/focus in the site's language:
+       gold-dim border + the GEO glow ladder + lift, reduced-motion
+       guarded; focus-visible = the global convention (outline). ---- */
+    .detail-pager{max-width:var(--scol);margin:clamp(72px,7vw,112px) auto clamp(56px,5vw,84px);padding-top:clamp(30px,3vw,44px);gap:20px}
+    .detail-pager a.pg-prev,.detail-pager a.pg-next{background-image:none;display:grid;gap:2px 14px;align-items:center;padding:14px 22px;border:1px solid var(--border);border-radius:12px;background:linear-gradient(180deg,color-mix(in srgb,var(--surface2) 30%,var(--surface)) 0%,var(--surface) 55%);text-decoration:none;font-family:var(--sans);font-size:15px;font-weight:500;color:var(--text);line-height:1.3;transition:border-color .16s var(--ease-out),box-shadow .16s var(--ease-out),transform .16s var(--ease-out)}
+    .detail-pager a.pg-prev{grid-template-columns:auto 1fr}
+    .detail-pager a.pg-next{grid-template-columns:1fr auto;text-align:right}
+    .detail-pager a.pg-prev::before{content:"previous";grid-column:2;grid-row:1;font-family:var(--sans);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:500}
+    .detail-pager a.pg-next::before{content:"next";grid-column:1;grid-row:1;font-family:var(--sans);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:500}
+    .detail-pager .pg-arrow{grid-row:1 / span 2;font-family:var(--sans);font-size:17px;color:var(--gold-dim);transition:transform .16s var(--ease-out)}
+    .detail-pager a.pg-prev .pg-arrow{grid-column:1}
+    .detail-pager a.pg-next .pg-arrow{grid-column:2}
+    .detail-pager a.pg-prev:hover,.detail-pager a.pg-next:hover{border-color:var(--gold-dim);color:var(--text-bright);text-decoration:none}
+  }
+  @media (min-width:1101px) and (prefers-reduced-motion: no-preference){
+    .detail-pager a.pg-prev:hover,.detail-pager a.pg-next:hover{box-shadow:0 2px 4px rgb(0 0 0/.5),0 10px 26px -8px rgb(0 0 0/.45),0 0 16px rgb(var(--glow-blue)/calc(.160*var(--glow-intensity))),0 0 27px rgb(var(--glow-blue)/calc(.128*var(--glow-intensity))),0 0 46px rgb(var(--glow-blue)/calc(.102*var(--glow-intensity)));transform:translateY(-2px)}
+    .detail-pager a.pg-prev:hover .pg-arrow{transform:translateX(-4px)}
+    .detail-pager a.pg-next:hover .pg-arrow{transform:translateX(4px)}
+  }
+  /* ---- Pager round 2026-12-26 (owner-approved): the desktop ARROW pager.
+     Gated >1000px — the snap engine's MOBILE_MQ gate (index.astro:
+     matchMedia('(max-width:1000px)')) — so the 390px mobile render is
+     untouched: .pager-arrows is display:none below the gate and the
+     byte-identical .detail-pager (title links + all-projects) renders
+     there instead. The item-7 card rules above stay in place (owner's
+     uncommitted stack — NOT reverted) but are now inert: .detail-pager is
+     hidden at >=1001px, where the arrows replace it. Placement (owner
+     order 2026-12-26): the two arrows are position:fixed to the VIEWPORT —
+     one pinned near the left edge, one near the right, both vertically
+     centered (~half height), fixed while the page scrolls. Full-viewport
+     flex overlay (inset:0, pointer-events:none; buttons re-enable
+     pointer-events); z-index:40 above article content (2), below navbar (50).
+     Dim -> lit
+     hover = the site's language: gold-dim ring + glyph, then the GEO glow
+     ladder + lift under reduced-motion guard; focus-visible = the global
+     convention (global.css outline). ---- */
+  .pager-arrows{display:none}
+  @media (min-width:1001px){
+    .detail-pager{display:none}
+    .pager-arrows{position:fixed;inset:0;display:flex;justify-content:space-between;align-items:center;pointer-events:none;padding:0 clamp(14px,2vw,28px);margin:0;border-top:none;z-index:40}
+    /* BARE CHEVRONS (owner ~22:05 ET: "remove the circle from the transition
+       arrows and make them bigger"): circle chrome gone — no fixed 46px box,
+       border, or background; the 40px chevron IS the target. The hover glow
+       moves from box-shadow to a shape-following drop-shadow filter (site
+       precedent: the organic moment's silhouette shadow, not a rect).
+       Iteration #3 (~21:25 ET, "bigger still" + "remove the underline when
+       hovering"): chevron 40->56px; background-image:none opts the pager out of
+       the global M1 animated link underline (global.css:534-537 -- "they carry
+       their own hover languages"; navbar/wordmark pattern): the expanding 1px
+       line under the anchor was the hover underline the owner saw. */
+    .pager-arrows a.pg-arrow-btn{pointer-events:auto;display:grid;place-items:center;color:var(--muted);text-decoration:none;background-image:none;transition:color .16s var(--ease-out),filter .16s var(--ease-out),transform .16s var(--ease-out)}
+    .pager-arrows a.pg-arrow-btn:hover{color:var(--gold-dim);text-decoration:none}
+    /* CHEVRON REST TRANSPARENCY (owner ~21:52 ET: "Id like the arrows to be
+       clearish and light up apon hover"): chevron recedes to 50% opacity at
+       rest, full brightness on hover — the approved accent color + glow-blue
+       ladder + lift already light it up; the opacity makes the rest state
+       recede further. One-value flip for the rest level. */
+    .pager-arrows a.pg-arrow-btn svg{opacity:.5;transition:opacity .16s var(--ease-out)}
+    .pager-arrows a.pg-arrow-btn:hover svg{opacity:1}
+  }
+  @media (min-width:1001px) and (prefers-reduced-motion: no-preference){
+    .pager-arrows a.pg-arrow-btn:hover{filter:drop-shadow(0 2px 6px rgb(0 0 0/.45)) drop-shadow(0 0 10px rgb(var(--glow-blue)/calc(.30*var(--glow-intensity)))) drop-shadow(0 0 26px rgb(var(--glow-blue)/calc(.16*var(--glow-intensity))));transform:translateY(-2px)}
+  }
 </style>
+
+<style is:global>
+  /* ==================================================================
+     Pager round 2026-12-26 (owner-approved): NATIVE cross-document View
+     Transitions side-transition between project detail pages. No router,
+     no framework — the @view-transition at-rule + the inline pager script
+     below. is:global because these are document-level rules (at-rule +
+     pseudo-elements), not component-scoped selectors.
+     GATES: >1000px (the snap engine's MOBILE_MQ gate) AND
+     prefers-reduced-motion: no-preference. Below the gate, or under
+     reduced motion, the at-rule never applies -> plain document load.
+     DIRECTION: the pager script tags html[data-vt=next|prev] — arrow
+     click on the source records the direction (sessionStorage + a tag on
+     the source document), the destination re-tags at parse time. Typed
+     navigations slide; untyped ones (history traverse between detail
+     pages) get the soft fade default.
+     HOME PAGE deliberately NOT opted in: the snap engine + glow canvases
+     make root snapshots heavy, and home<->detail stays a plain load (the
+     back link / navbar already cover that navigation).
+     FALLBACK: browsers without VT support ignore the at-rule and the
+     ::view-transition pseudo-elements (CSS error recovery); the arrows
+     are plain <a> links -> normal navigation. The navigation itself
+     needs no JS (progressive enhancement).
+     F6 ANIMATION LANGUAGE (reuse this): directional slide .45s, default
+     fade .30s, easing cubic-bezier(.22,1,.36,1) (= --ease-out, the M1
+     token), translateX/opacity only (compositor-friendly, no layout),
+     full-viewport tiling — the old snapshot's trailing edge meets the
+     new snapshot's leading edge at every progress point, so there is no
+     seam and no gap mid-slide. animation-fill-mode: both holds the
+     from-state before start (no first-paint flash).
+     ================================================================== */
+  @media (min-width:1001px) and (prefers-reduced-motion: no-preference){
+    @view-transition{navigation:auto}
+    ::view-transition-old(root){animation:vt-fade-out .3s cubic-bezier(.22,1,.36,1) both}
+    ::view-transition-new(root){animation:vt-fade-in .3s cubic-bezier(.22,1,.36,1) both}
+    html[data-vt=next]::view-transition-old(root){animation:vt-slide-out-left .45s cubic-bezier(.22,1,.36,1) both}
+    html[data-vt=next]::view-transition-new(root){animation:vt-slide-in-right .45s cubic-bezier(.22,1,.36,1) both}
+    html[data-vt=prev]::view-transition-old(root){animation:vt-slide-out-right .45s cubic-bezier(.22,1,.36,1) both}
+    html[data-vt=prev]::view-transition-new(root){animation:vt-slide-in-left .45s cubic-bezier(.22,1,.36,1) both}
+  }
+  @keyframes vt-fade-out{from{opacity:1}to{opacity:0}}
+  @keyframes vt-fade-in{from{opacity:0}to{opacity:1}}
+  @keyframes vt-slide-out-left{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+  @keyframes vt-slide-in-right{from{transform:translateX(100%)}to{transform:translateX(0)}}
+  @keyframes vt-slide-out-right{from{transform:translateX(0)}to{transform:translateX(100%)}}
+  @keyframes vt-slide-in-left{from{transform:translateX(-100%)}to{transform:translateX(0)}}
+  /* ==================================================================
+     PLAIN-BLACK PROJECT PAGES — owner order 2026-12-26 ~21:55 ET:
+     "make all project pages backgrounds our black color for now pls".
+     The approved atmosphere has TWO paint sources, both suppressed HERE
+     ONLY — this is:global block rides on /projects/<slug>/ pages
+     exclusively, so Layout.astro + global.css stay untouched (zero
+     shared-file diff, no JS race with the dither script): (1) the body
+     CSS fade gradient (global.css ~445, rgba(26,123,231) wash peaking
+     15% alpha mid-page) and (2) the #fade-dither canvas Layout's script
+     paints on every page (mirrors the same fade, opaque, S-scaled on
+     short pages). Page background = plain --bg (#080808) at rest.
+     Desktop tier only (min-width:1001px = the snap engine's MOBILE_MQ
+     gate) — the 390px render stays byte-identical per the standing
+     mobile-freeze rule; if the owner lifts the freeze, drop the
+     wrapper. "FOR NOW" = tombstone: restoring the atmosphere on these
+     pages = delete this block. The dither script still runs (draws into
+     the hidden canvas — invisible, cheap); gating it inside
+     Layout.astro is the follow-up only if this is ever revisited.
+     ================================================================== */
+  /* !important REQUIRED (probe-verified ~22:30 ET): Layout's dither script sets
+     INLINE display:block on the canvas (Layout.astro:110 cssText) — inline beats
+     any plain stylesheet rule, so the served display:none never applied (computed
+     display stayed 'block' at 1920 while the rule was served). !important is the
+     only stylesheet lever over an inline style. */
+  @media (min-width:1001px){
+    body{background-image:none}
+    #fade-dither{display:none!important}
+  }
+</style>
+
+<script is:inline>
+  // Pager round 2026-12-26: tag the cross-document View Transition
+  // direction. SOURCE side: an arrow click records the direction
+  // (sessionStorage — same tab, same origin) and tags this document.
+  // DESTINATION side: this inline script runs during parse (before the
+  // reveal), consumes the flag and re-tags the new document, so the
+  // slide animation has its direction before it starts. Browsers without
+  // VT support never animate anything — the arrows are plain links and
+  // the navigation itself needs no JS (progressive enhancement).
+  (() => {
+    const KEY = 'pager-vt-dir';
+    document.addEventListener('click', (e) => {
+      const a = e.target && e.target.closest && e.target.closest('.pager-arrows a[data-vt]');
+      if (!a) return;
+      try { sessionStorage.setItem(KEY, a.dataset.vt); } catch (err) { /* storage blocked — tag below still works for same-document case */ }
+      document.documentElement.dataset.vt = a.dataset.vt;
+    }, true);
+    let dir = null;
+    try { dir = sessionStorage.getItem(KEY); } catch (err) { /* ignore */ }
+    if (dir) {
+      try { sessionStorage.removeItem(KEY); } catch (err) { /* ignore */ }
+      document.documentElement.dataset.vt = dir;
+    }
+  })();
+</script>

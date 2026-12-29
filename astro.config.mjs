@@ -31,6 +31,9 @@ const copyRootAssets = () => ({
 export default defineConfig({
   // base stays '/' (user repo at root scope) — PLAN-V2 architecture.
   integrations: [copyRootAssets()],
+  // NO DEV TOOLBAR (owner order, 2026-12-26): Astro's dev-mode toolbar was
+  // showing on /roadmap; owner: "I dont need these". One-word revert: true.
+  devToolbar: { enabled: false },
   vite: {
     plugins: [tailwindcss()],
   },

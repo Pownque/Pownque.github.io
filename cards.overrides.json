@@ -1,6 +1,6 @@
 {
   "ticket-triage": {
-    "name": "Ticket Triage Assistant",
+    "name": "Ticket Triage Assistant (Legacy)",
     "tagline": "AI-assisted IT ticket triage with a golden-set eval harness",
     "status": "v1 complete — alpha-0.0.3",
     "stack": ["Python 3 stdlib", "SQLite", "local LLM (OpenAI-compatible)"],
@@ -11,7 +11,7 @@
     ],
     "topics": ["helpdesk", "llm", "eval"],
     "featured": true,
-    "order": 1
+    "order": 4
   },
   "ai-harness": {
     "private": true,
@@ -47,7 +47,7 @@
     "order": 3
   },
   "subscription-manager": {
-    "name": "Subscription Manager",
+    "name": "Subscription Manager (Legacy)",
     "tagline": "Zero-dependency subscription tracker with a stdlib web UI",
     "status": "live — tab-tied server lifecycle",
     "stack": ["Python 3 stdlib", "SQLite", "vanilla JS"],
@@ -58,10 +58,10 @@
     ],
     "topics": ["stdlib", "web-ui", "subscriptions"],
     "featured": false,
-    "order": 4
+    "order": 5
   },
   "Comfy-Sunset": {
-    "name": "Comfy-Sunset",
+    "name": "Comfy-Sunset (Legacy)",
     "tagline": "OG Spicetify theme — a warm-sunset color rework of Comfy-Shadow with five schemes; credited contributor to the live Comfy overhaul",
     "status": "public — Spicetify theme, 5 color schemes",
     "stack": ["Spicetify", "SCSS/CSS", "JavaScript"],
@@ -73,7 +73,7 @@
     ],
     "topics": ["spicetify", "theme", "css", "spotify"],
     "featured": false,
-    "order": 5
+    "order": 6
   },
   "stream-deck-utilities": {
     "private": true,
@@ -88,6 +88,6 @@
     ],
     "topics": ["stream-deck", "elgato", "automation", "windows"],
     "featured": false,
-    "order": 6
+    "order": 1
   }
 }

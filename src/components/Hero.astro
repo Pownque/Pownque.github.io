@@ -1,12 +1,17 @@
 ---
-// Asymmetric hero + proof panel — prototype B base; proof-strip numbers are
-// grounded only (v2-D5): eval harness, test suite, citation coverage, AMO signing.
-// 12-13 restructure (owner: "ease them into our metrics"): intro trust line,
-// per-project group labels, plain-language row copy with method fine print.
-// Structure + copy only — colors stay token-driven (palette round is a
-// separate pending verdict).
-// 12-13: hero Résumé button REMOVED per owner ("keep the reference at the
-// bottom") — the résumé link lives in the finale links overlay (Descent).
+// Asymmetric hero + evergreen proof strip.
+// WAVE-2 item 7 (owner 2026-12-23): "I'm not a fan of this [RESULTS panel].
+// Let's remove this and think about how we can fill this space in a more
+// interesting way. Also this is dated." → owner picked option B: evergreen
+// proof strip. The dated numbers panel is REMOVED and its right-column slot
+// now carries durable claims — no numbers that age — each linking to the
+// project that proves it. The "measured, not claimed" spirit lives on in the
+// intro line. The hero grid stays 2-column (global.css .hero .grid
+// 1.15fr/0.85fr — untouched). The M4 count-up script is retired with the
+// panel (it targeted .proofpanel .val — dead once the panel is gone).
+// global.css .proofpanel rules stay in place, unused (that file carries the
+// owner's uncommitted palette edits — do not reformat).
+// Structure + copy only — colors stay token-driven (gilded aesthetic).
 ---
 <header class="hero"><div class="wrap"><div class="grid">
   <div>
@@ -18,81 +23,51 @@
       <a class="btn btn-primary" href="#projects">See the projects</a>
     </div>
   </div>
-  <aside class="proofpanel" aria-label="selected results">
-    <div class="head"><span class="dot"></span><span>results</span></div>
-    <p class="intro">Measured, not claimed — every number below comes from an automated test run on a shipped project.</p>
-    <div class="group">Ticket Triage Assistant</div>
-    <div class="row"><span class="val">31.6% &rarr; 68.4%</span><span class="lab"><span class="plain">It calls the exact right priority — more than doubled after one prompt revision</span><span class="fine">38 labeled test tickets &middot; eval harness</span></span></div>
-    <div class="row"><span class="val">183 tests</span><span class="lab"><span class="plain">The full test suite finishes in about 9 seconds</span><span class="fine">no network &middot; no dependencies &middot; stdlib only</span></span></div>
-    <div class="row"><span class="val">96%</span><span class="lab"><span class="plain">Advice cites the knowledge-base article behind it</span><span class="fine">24 of 25 recommendations traced to a source</span></span></div>
-    <div class="group">CMG Arena Auto-Accept</div>
-    <div class="row"><span class="val">AMO-signed</span><span class="lab"><span class="plain">A Firefox extension reviewed and signed by Mozilla</span><span class="fine">Firefox 140+ &middot; delivered via GitHub Releases</span></span></div>
+  <aside class="proofstrip" aria-label="proof points">
+    <div class="head"><span class="dot"></span><span>proof</span></div>
+    <p class="intro">Measured, not claimed &mdash; durable habits, each linked to the project that proves it.</p>
+    <ul class="strip">
+      <li><a href="/projects/ai-harness/"><span class="claim">Eval harness on every build</span><span class="src">Archimedes</span></a></li>
+      <li><a href="/projects/ticket-triage/"><span class="claim">Stdlib-only test suites that finish in seconds</span><span class="src">Ticket Triage Assistant (Legacy)</span></a></li>
+      <li><a href="/projects/cmg-auto-accept/"><span class="claim">A Mozilla-signed Firefox extension</span><span class="src">CMG Arena Auto-Accept</span></a></li>
+      <li><a href="/projects/ai-harness/"><span class="claim">Decision logs kept with every artifact</span><span class="src">Archimedes</span></a></li>
+    </ul>
   </aside>
 </div></div></header>
 
-<script>
-  // M4 count-up (PLAN-V3 §M4 — owner greenlit 2026-12-13, decision 3 alt:
-  // BUILD). The DOM holds the GROUNDED finals — animate presentation, never
-  // existence: counted values are swapped in only while the panel is on
-  // screen, the final frame restores the EXACT string, and the run happens
-  // ONCE per load (the frequency rule — nav jumps never re-trigger).
-  // Reduced-motion users get the static finals (script never runs). CLS-safe:
-  // final width measured + locked via min-width before the first swap;
-  // tabular-nums while counting. Ranges ("31.6% → 68.4%") count their payoff
-  // endpoint, prefix stays put; non-numeric values ("AMO-signed") untouched.
-  (function(){
-    if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-    if(!('IntersectionObserver' in window))return;
-    var panel=document.querySelector('.proofpanel');
-    if(!panel)return;
-    function spec(v){
-      var t=v.textContent;
-      if(!/\d/.test(t))return null;
-      var m=/(\d[\d,]*(?:\.\d+)?)([^\d]*)$/.exec(t); // suffix keeps separators (" tests") so the final frame restores the EXACT string
-      if(!m)return null;
-      return {head:t.slice(0,m.index),final:parseFloat(m[1].replace(/,/g,'')),dec:(m[1].split('.')[1]||'').length,suffix:m[2]};
-    }
-    var specs=[].slice.call(panel.querySelectorAll('.val')).map(function(v){
-      var s=spec(v);return s?{v:v,s:s}:null;
-    }).filter(Boolean);
-    if(!specs.length)return;
-    var running=false;
-    function count(p){
-      var v=p.v,s=p.s;
-      v.style.minWidth=v.getBoundingClientRect().width+'px'; // lock final width (CLS 0)
-      v.classList.add('counting');
-      var t0=null,DUR=800;
-      function frame(ts){
-        if(t0===null)t0=ts;
-        var prog=Math.min((ts-t0)/DUR,1);
-        var e=1-Math.pow(1-prog,3); // ease-out cubic — the site's motion language
-        v.textContent=s.head+(s.final*e).toFixed(s.dec)+s.suffix;
-        if(prog<1){requestAnimationFrame(frame);return;}
-        v.textContent=s.head+s.final.toFixed(s.dec)+s.suffix; // exact grounded final
-        v.style.minWidth='';
-        v.classList.remove('counting');
-      }
-      requestAnimationFrame(frame);
-    }
-    var obs=new IntersectionObserver(function(entries,ob){
-      entries.forEach(function(e){
-        if(e.isIntersecting&&!running){
-          running=true;ob.disconnect();
-          setTimeout(function(){specs.forEach(count);},600); // let the M2a hero entrance settle
-        }
-      });
-    },{threshold:0.4});
-    obs.observe(panel);
-  })();
-</script>
-
 <style>
-  /* Scoped additions for the restructured proof panel — NEW classes only, so
-     the existing .proofpanel/.val/.lab rules stay in global.css (a file
-     carrying the owner's uncommitted palette + Descent edits). */
-  .proofpanel .intro{margin:0;padding:12px 20px;border-bottom:1px solid var(--border);font-size:12.5px;line-height:1.5;color:var(--muted)}
-  .proofpanel .group{padding:11px 20px 3px;font-family:var(--mono);font-size:10.5px;letter-spacing:0.09em;text-transform:uppercase;color:var(--gold-dim)}
-  .proofpanel .lab .plain{display:block;font-size:13.5px;line-height:1.45;color:var(--text)}
-  .proofpanel .lab .fine{display:block;margin-top:3px;font-family:var(--mono);font-size:11px;line-height:1.45;color:var(--muted)}
-  .proofpanel .val.counting{font-variant-numeric:tabular-nums} /* M4: stable digit widths while counting */
+  /* Wave-2 item 7 — evergreen proof strip. NEW classes only (.proofstrip*),
+     scoped here; the retired .proofpanel rules stay in global.css unused.
+     Surface language mirrors the panel it replaced (top-lit gradient,
+     --highlight top border, 14px radius, dual shadow) so the right column
+     keeps its place in the page's finish language — only the dated CONTENT
+     is gone. Every color is a token; nothing hardcoded. */
+  .proofstrip{background:linear-gradient(180deg,color-mix(in srgb,var(--surface2) 30%,var(--surface)) 0%,var(--surface) 55%);border:1px solid var(--border);border-top-color:var(--highlight);border-radius:14px;overflow:hidden;box-shadow:0 1px 2px rgb(0 0 0/.45),0 6px 18px -6px rgb(0 0 0/.4)}
+  .proofstrip .head{display:flex;align-items:center;gap:8px;padding:14px 20px;border-bottom:1px solid var(--border)}
+  .proofstrip .head .dot{width:7px;height:7px;border-radius:50%;background:var(--gold-dim)}
+  .proofstrip .head span{font-family:var(--sans);font-size:11.5px;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);font-weight:500}
+  .proofstrip .intro{margin:0;padding:12px 20px;border-bottom:1px solid var(--border);font-size:12.5px;line-height:1.5;color:var(--muted)}
+  .proofstrip .strip{list-style:none;margin:0;padding:0}
+  .proofstrip .strip li{border-bottom:1px solid var(--border)}
+  .proofstrip .strip li:last-child{border-bottom:none}
+  /* Row = claim (left, wraps) + project tag (right, mono). Whole row is the
+     link — the tag names WHERE the proof lives. */
+  .proofstrip .strip a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-items:center;padding:12px 20px;text-decoration:none;transition:background-color .15s var(--ease-out)}
+  .proofstrip .strip a:hover{background:color-mix(in srgb,var(--surface2) 45%,transparent)}
+  .proofstrip .claim{font-size:13.5px;line-height:1.45;color:var(--text)}
+  .proofstrip .strip a:hover .claim{color:var(--text-bright)}
+  .proofstrip .src{font-family:var(--sans);font-size:11px;letter-spacing:0.04em;color:var(--gold-dim);text-align:right;white-space:nowrap}
+  .proofstrip .strip a:hover .src{color:var(--gold)}
+  /* Narrow phones: stack the tag under the claim instead of squeezing it. */
+  @media (max-width:480px){
+    .proofstrip .strip a{grid-template-columns:1fr;gap:2px}
+    .proofstrip .src{text-align:left}
+  }
+  /* Entrance: same motion language + delay slot as the M2a hero stagger
+     (global.css) that the proof panel used to ride — local keyframes so the
+     scoped style stays self-contained. */
+  @media (prefers-reduced-motion: no-preference){
+    .proofstrip{animation:ps-rise 300ms var(--ease-out) 275ms both}
+    @keyframes ps-rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+  }
 </style>

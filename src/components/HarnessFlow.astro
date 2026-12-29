@@ -1,0 +1,1028 @@
+---
+// HarnessFlow.astro — ZOOM BUILD (2026-12-28); FULL-BLEED PASS 2026-12-28
+// (owner, verbatim ~00:25 ET: "The flow chart should take up the entire
+// screenspace, not be constrained to a smaller rectangle within the screen
+// space. Remove the description text at the top of the screen ... The only
+// other thing that should be taken up the website space is the header at the
+// top. ... Same with the text at the bottom of the screen, gone."). The
+// legend + provenance copy blocks are REMOVED (page furniture only — no
+// chart content lost); the chart coordinate space is stretched x1.13
+// (viewBox 1800x1090 -> 2034x1090) so its aspect (~1.89) matches a
+// 16:9-minus-navbar stage (~1.89) instead of letterboxing ~15% per side
+// (old chart aspect 1.65 vs stage 1.89). Y coordinates are untouched.
+//
+// Owner picks (verbatim 2026-12-28 ~00:08 ET):
+// "1. one chart 2. touch pinch. horizontal flowchart only for now. mobile
+// users can just turn their phone. 3. ok 4. ok 5. ok" — decoded:
+//   1. the single chart REPLACES views 01-04: cluster boxes carry the old card
+//      content at zoom detail (LOD), view-03's coordinator chain is the
+//      coordinator cluster's interior, view-04's loop folds into the ↺
+//      annotation on the chart (the HTML legend note that also carried it was
+//      removed by the full-bleed pass — the chart-internal block carries it).
+//   2. HORIZONTAL at ALL widths — no stacked tier; fit-to-viewport scaling
+//      handles small screens; mobile = pinch zoom + rotate to landscape (a
+//      subtle one-line portrait hint sits in the stage).
+//   3. /harness is now a SMALL-JS page: this vanilla <script> island
+//      (Astro-bundled, Navbar.astro precedent, ~4 kB raw, no framework, no
+//      hydration). The rest of the site stays zero-JS.
+//   4. zoom-to-fit default + SVG/PNG export buttons + ?static=1 print view.
+//   5. chart fills the viewport, page does NOT scroll on desktop, discipline =
+//      cross-cutting band, zoom clamp 0.35-8x, fit on load.
+//
+// ARCHITECTURE (per harness-zoom-research-2026-12-27.md): the chart body is
+// STATIC HTML — Astro renders one inline SVG from the hand-placed data arrays
+// below. The script only adds interaction: wheel-zoom-to-cursor
+// ({passive:false} + getScreenCTM().inverse() mapping), drag-pan, two-pointer
+// pinch, dblclick, +/−/0 keys, fit/reset HUD, the two-state LOD morph
+// (--lod across the 1.1x-1.9x band + runtime --fs fill scales), exports,
+// ?static=1. One root <g id="hf-world" transform="translate(tx ty) scale(k)">
+// carries the whole view state (screen = content*k + t).
+//
+// CONTENT: every node/edge claim is ported VERBATIM from the pass-2 grounding
+// table (D:/AI/experience/harness-flow-pass2-2026-12-27.md) — no new grounding
+// work this round. The "Q system" cluster carries the owner's correction
+// (2026-12-27 23:59 ET): AGENT QUEUE HANDLER — cap 2 live, queuing ON depth 4,
+// enqueue at capacity, drains on every slot release (config.yaml:1847/:1850).
+// Public-safe curation held: no hostnames, session IDs, counts, bench numbers.
+//
+// TWEAK GUIDE (owner taste pass): ALL coordinates live in the four arrays
+// below, in one shared coordinate space (the SVG viewBox is 0 0 2034 1090 —
+// x-stretched 1.13x from the original 1800-wide space; every array x/w and
+// every literal x in the template is in the stretched space):
+//   nodes    — top-level boxes: {x, y, w, h, name, sub:[lines]}
+//   clusters — dashed subsystem boxes: {x, y, w, h, label, role:[lines]}
+//   lod      — fade-in internals: chips {kind:'chip',...} and coordinator
+//              chain nodes {kind:'cnode',...}; absolute x/y like everything else
+//   edges    — {x1,y1,x2,y2, label:[lines], lx, ly} label anchor point
+// Change a number, save, HMR re-renders. Render order (back→front): cluster
+// boxes → edges → nodes → cluster titles → LOD internals.
+//
+// Scoped .hf-* styles only; every color/font token is reused verbatim from
+// global.css (:root) — nothing redefined, nothing written to the shared sheet.
+// Reduced-motion: the two-state LOD morph snaps to binary states and all its
+// transitions are guarded (see the --lod CSS block).
+
+// ---- top-level nodes (view 01 content, verbatim) ----
+const nodes = [
+  { x: 45.2, y: 295, w: 248.6, h: 125, name: 'Owner', sub: ['directs the agent from the desk', '— or from a phone'] },
+  { x: 435.05, y: 295, w: 316.4, h: 125, name: 'Hermes Agent 1.0.7', sub: ['agent layer — gateway · sessions ·', 'skills · persistent memory'], tint: true },
+  { x: 920.95, y: 295, w: 248.6, h: 125, name: 'Basalt 0.11.0', sub: ['local inference engine'], tint: true },
+  { x: 1316.45, y: 295, w: 293.8, h: 125, name: 'Qwen4-35B-A3B · 262K', sub: ['model — 262K context live · int8 KV ·', '3 serving slots'], tint: true },
+  { x: 1768.45, y: 295, w: 226, h: 125, name: 'Results delivery', sub: ['Hermes TUI · Hermes Mobile app', 'Discord — option, rarely used'] },
+  { x: 429.4, y: 40, w: 282.5, h: 110, name: 'Phone', sub: ['the same agent, reachable anywhere', 'on the tailnet'] },
+  { x: 791, y: 40, w: 282.5, h: 110, name: 'Voice / STT', sub: ['speech-to-text input for the agent'] },
+  { x: 1175.2, y: 40, w: 316.4, h: 110, name: 'Ops loop', sub: ['24/7 — idle-gated task scheduler ·', 'state handoff file'] },
+];
+
+// ---- subsystem clusters (view 02 cards 01-05; card 06 discipline is the
+// cross-cutting band at the bottom; view 03 chain is the coordinator's LOD) ----
+// sumTitle: the label pre-split into centered summary lines (LOD refinement
+// round, owner ~00:45 ET: the zoomed-out card text "should fill up the entire
+// space"). Split at the middot where the full line would overflow the box at
+// the 16px summary base size; words are UNCHANGED (same as label/aria).
+const clusters = [
+  { x: 45.2, y: 560, w: 305.1, h: 280, label: 'Q system · agent queue handler', sumTitle: ['Q system', 'agent queue handler'], role: ['bounding delegated work so a', 'runaway can’t pile up'] },
+  { x: 372.9, y: 560, w: 305.1, h: 280, label: 'Agent handlers · delegation', sumTitle: ['Agent handlers', 'delegation'], role: ['spawning, steering, and grading', 'the child agents'] },
+  { x: 700.6, y: 560, w: 305.1, h: 280, label: 'Restart protocol · recovery', sumTitle: ['Restart protocol', 'recovery'], role: ['bringing the engine and gateway', 'back, safely'] },
+  { x: 1028.3, y: 560, w: 632.8, h: 350, label: 'Coordinator infrastructure', sumTitle: ['Coordinator', 'infrastructure'], role: ['keeping one session in charge, around the clock'] },
+  { x: 1683.7, y: 560, w: 259.9, h: 350, label: 'Tools, skills & memory', sumTitle: ['Tools, skills', '& memory'], role: ['the agent’s reach and what', 'it remembers'] },
+];
+
+// ---- LOD refinement: centered summary layouts (two presentations per card) ----
+// Zoomed OUT (lod=0): the summary text block is centered in its box and scaled
+// up by --fs (measured at runtime by the island) to FILL the card — no more
+// "cramped at top + empty body". Zoomed IN (lod=1): clusters crossfade to the
+// top-left header + LOD internals; nodes/band/ws settle to base size. Baselines
+// are computed so each block sits optically centered in its box; the island's
+// fill scale pivots on the block's own bbox center, keeping it centered.
+const sumLine = (text, cls, x, y) => ({ text, cls, x, y });
+const clusterSums = clusters.map((c) => {
+  const nT = c.sumTitle.length, nR = c.role.length;
+  const titleLH = 21, roleLH = 18, gap = 10;
+  const blockH = nT * titleLH + gap + nR * roleLH;
+  const top = c.y + (c.h - blockH) / 2;
+  const cx = c.x + c.w / 2;
+  const lines = [];
+  for (let i = 0; i < nT; i++) lines.push(sumLine(c.sumTitle[i], 'hf-csum-title', cx, top + 15 + i * titleLH));
+  const roleTop = top + nT * titleLH + gap + 12;
+  for (let i = 0; i < nR; i++) lines.push(sumLine(c.role[i], 'hf-csum-role', cx, roleTop + i * roleLH));
+  return { c, lines };
+});
+const nodeSums = nodes.map((n) => {
+  const nS = n.sub.length;
+  const nameLH = 20, subLH = 16, gap = 7;
+  const blockH = nameLH + gap + nS * subLH;
+  const top = n.y + (n.h - blockH) / 2;
+  const cx = n.x + n.w / 2;
+  const nameY = top + 15;
+  const subTop = top + nameLH + gap + 11;
+  const lines = [sumLine(n.name, 'hf-node-name', cx, nameY)];
+  for (let i = 0; i < nS; i++) lines.push(sumLine(n.sub[i], 'hf-node-sub', cx, subTop + i * subLH));
+  return { n, lines };
+});
+
+// ---- LOD internals: fade in past ~1.4x zoom (view 02 parts + view 03 chain) ----
+const lod = [
+  // Q system · agent queue handler (card 01 parts, verbatim)
+  { kind: 'chip', x: 63.28, y: 648, w: 268.94, h: 34, name: 'delegation cap 2 (live)' },
+  { kind: 'chip', x: 63.28, y: 690, w: 268.94, h: 34, name: 'queuing ON, bounded depth 4' },
+  { kind: 'chip', x: 63.28, y: 732, w: 268.94, h: 34, name: 'enqueue at capacity' },
+  { kind: 'chip', x: 63.28, y: 774, w: 268.94, h: 34, name: 'queue drains on every slot release' },
+  // Agent handlers · delegation (card 02 parts, verbatim)
+  { kind: 'chip', x: 390.98, y: 648, w: 268.94, h: 34, name: 'delegate_task spawn' },
+  { kind: 'chip', x: 390.98, y: 690, w: 268.94, h: 34, name: 'steer/continue controls' },
+  { kind: 'chip', x: 390.98, y: 732, w: 268.94, h: 34, name: 'child registry' },
+  { kind: 'chip', x: 390.98, y: 774, w: 268.94, h: 34, name: 'grading ledger' },
+  // Restart protocol · recovery (card 03 parts, verbatim)
+  { kind: 'chip', x: 718.68, y: 648, w: 268.94, h: 34, name: 'engine + gateway restart shims' },
+  { kind: 'chip', x: 718.68, y: 690, w: 268.94, h: 34, name: 'engine-stop sentinel' },
+  { kind: 'chip', x: 718.68, y: 732, w: 268.94, h: 34, name: 'watchdog auto-restart & verify' },
+  { kind: 'chip', x: 718.68, y: 774, w: 268.94, h: 34, name: 'drain-retry' },
+  // Coordinator infrastructure (view 03 chain, verbatim names + subs; subs
+  // wrapped to two lines inside the 256px card — the words are unchanged)
+  { kind: 'cnode', x: 1046.38, y: 636, w: 289.28, h: 62, name: 'Front-door session', sub: ['one pinned coordinator session', 'stays in charge'] },
+  { kind: 'cnode', x: 1353.74, y: 636, w: 289.28, h: 62, name: 'Transition + pressure guard', sub: ['context pressure or a compaction cap', 'fires a clean session swap'] },
+  { kind: 'cnode', x: 1046.38, y: 706, w: 289.28, h: 62, name: 'Orphan hunt', sub: ['the new session adopts any', 'landed-but-uncollected results'] },
+  { kind: 'cnode', x: 1353.74, y: 706, w: 289.28, h: 62, name: 'STATE.md handoff', sub: ['a verbatim state file carries context', 'across the swap'] },
+  { kind: 'cnode', x: 1046.38, y: 776, w: 289.28, h: 62, name: 'Child ledger', sub: ['every dispatched child is', 'recorded and graded'] },
+  { kind: 'cnode', x: 1353.74, y: 776, w: 289.28, h: 62, name: 'Adopter flag', sub: ['a scanner flags ungraded children', 'for the next pickup'] },
+  // Tools, skills & memory (card 05 parts, verbatim) — single column: the
+  // long names ("persistent memory", "state handoff file") need the width
+  { kind: 'chip', x: 1701.78, y: 648, w: 223.74, h: 30, name: 'browser' },
+  { kind: 'chip', x: 1701.78, y: 686, w: 223.74, h: 30, name: 'terminal' },
+  { kind: 'chip', x: 1701.78, y: 724, w: 223.74, h: 30, name: 'cron' },
+  { kind: 'chip', x: 1701.78, y: 762, w: 223.74, h: 30, name: 'skills' },
+  { kind: 'chip', x: 1701.78, y: 800, w: 223.74, h: 30, name: 'persistent memory' },
+  { kind: 'chip', x: 1701.78, y: 838, w: 223.74, h: 30, name: 'state handoff file' },
+];
+
+// ---- edges (view 01 labels verbatim; subsystem ties are structural) ----
+const edges = [
+  // spine
+  { x1: 293.8, y1: 357, x2: 432.79, y2: 357, label: ['directs · delegates'], lx: 363.86, ly: 344 },
+  { x1: 751.45, y1: 357, x2: 918.69, y2: 357, label: ['local inference API'], lx: 835.07, ly: 344 },
+  { x1: 1169.55, y1: 357, x2: 1314.19, y2: 357, label: ['serves'], lx: 1241.87, ly: 344 },
+  { x1: 1655.45, y1: 357, x2: 1766.19, y2: 357, label: ['results delivered out'], lx: 1710.82, ly: 344 },
+  // tied-in systems -> workstation
+  { x1: 570.65, y1: 150, x2: 570.65, y2: 228, label: ['tailnet-only tunnel → OAuth', 'sign-in gate · no public ports'], lx: 570.65, ly: 176 },
+  { x1: 932.25, y1: 150, x2: 932.25, y2: 228, label: ['push-to-talk in · STT runs', 'CPU-only — never the GPU'], lx: 932.25, ly: 176 },
+  { x1: 1333.4, y1: 152, x2: 1333.4, y2: 228, label: ['idle-gated — yields to', 'interactive sessions'], lx: 1333.4, ly: 176, dash: true, both: true },
+  // workstation -> subsystem clusters (structural ties, no labels)
+  { x1: 440.7, y1: 480, x2: 197.75, y2: 558, tie: true },
+  { x1: 610.2, y1: 480, x2: 525.45, y2: 558, tie: true },
+  { x1: 853.15, y1: 480, x2: 853.15, y2: 558, tie: true },
+  { x1: 1310.8, y1: 480, x2: 1344.7, y2: 558, tie: true },
+  { x1: 1525.5, y1: 480, x2: 1813.65, y2: 558, tie: true },
+];
+
+// ---- coordinator chain connectors (view 03, inside the LOD group) ----
+const chainLinks = [
+  'M1335.66,667 L1351.48,667',                       // front-door -> transition
+  'M1498.38,698 L1498.38,702 L1191.02,702 L1191.02,704',   // transition -> orphan hunt (wrap)
+  'M1335.66,737 L1351.48,737',                       // orphan hunt -> STATE.md handoff
+  'M1498.38,768 L1498.38,772 L1191.02,772 L1191.02,774',   // STATE.md -> child ledger (wrap)
+  'M1335.66,807 L1351.48,807',                       // child ledger -> adopter flag
+];
+---
+
+<div class="hf">
+  <section class="hf-stage" id="hf-stage" aria-labelledby="hf-chart-title">
+    <h1 class="hf-sr" id="hf-chart-title">The harness, mapped — one continuous flow chart</h1>
+
+    <svg
+      id="hf-chart"
+      class="hf-chart"
+      viewBox="0 0 2034 1090"
+      preserveAspectRatio="xMidYMid meet"
+      role="img"
+      aria-label="One continuous flow chart of the Archimedes harness: the owner directs the agent layer on one dedicated workstation; the tied-in systems (phone, voice, ops loop) reach it over private paths; results land in the Hermes TUI and the Hermes Mobile app, with Discord as a rarely-used option; five subsystem clusters (agent queue handler, delegation handlers, restart protocol, coordinator infrastructure, tools and memory) hang below the workstation; the discipline layer is a cross-cutting band at the bottom."
+    >
+      <title>The harness, mapped — one continuous flow chart</title>
+      <defs>
+        <marker id="hf-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path class="hf-arrow" d="M0,0 L10,5 L0,10 z" />
+        </marker>
+      </defs>
+
+      <g id="hf-world">
+        <!-- 1 · cluster boxes (behind everything) -->
+        <g class="hf-clusterboxes">
+          <rect class="hf-cluster-box hf-ws-box" x={389.85} y={230} width={1265.6} height={250} rx={14} />
+          {clusters.map((c) => (
+            <rect class="hf-cluster-box" x={c.x} y={c.y} width={c.w} height={c.h} rx={14} />
+          ))}
+        </g>
+
+        <!-- 2 · edges -->
+        <g class="hf-edges">
+          {edges.map((e) => (
+            <g>
+              <path
+                class={`hf-edge${e.dash ? ' hf-edge-dash' : ''}${e.tie ? ' hf-edge-tie' : ''}`}
+                d={`M${e.x1},${e.y1} L${e.x2},${e.y2}`}
+                marker-end="url(#hf-ah)"
+                marker-start={e.both ? 'url(#hf-ah)' : undefined}
+              />
+              {e.label?.map((line, j) => (
+                <text class="hf-edge-label" x={e.lx} y={e.ly + j * 15} text-anchor="middle">{line}</text>
+              ))}
+            </g>
+          ))}
+          {/* workstation box label + glue note — the label gets the same
+              two-state treatment (modest fill scale when zoomed out, settles
+              when zoomed in); it is a container caption, not a card body. */}
+          <g class="hf-wssum">
+            <text class="hf-cluster-label hf-ws-label" x={1022.65} y={262} text-anchor="middle">one dedicated workstation · windows · rtx 5090</text>
+          </g>
+          <text class="hf-annot" x={1022.65} y={462} text-anchor="middle">glue layer: Python 3 stdlib tooling</text>
+          {/* ↺ operating-loop annotation (view 04, folded in). FULL-BLEED PASS:
+              moved from top-right to the empty top-left corner (x 45.2, left of
+              the Phone node at 429.4) — the HUD button cluster owns the
+              top-right screen corner and was overlapping these lines at fit
+              view on 16:9 stages. */}
+          <text class="hf-loopnote" x={45.2} y={44}>↺ the operating loop — one cycle, run around the clock:</text>
+          <text class="hf-loopnote" x={45.2} y={61}>① owner directs · ② agent proposes &amp; dispatches ·</text>
+          <text class="hf-loopnote" x={45.2} y={78}>③ verify &amp; measure · ④ state handoff — unattended work</text>
+          <text class="hf-loopnote" x={45.2} y={95}>runs only when no interactive session needs the engine —</text>
+          <text class="hf-loopnote" x={45.2} y={112}>and the state handoff file carries context from one session</text>
+          <text class="hf-loopnote" x={45.2} y={129}>to the next. Then the loop picks up again.</text>
+        </g>
+
+        {/* 3 · nodes — each node's text is ONE centered summary group (.hf-nsum)
+               that the island fill-scales to fill the box when zoomed out and
+               settles to base size when zoomed in (no separate internals). */}
+        <g class="hf-nodes">
+          {nodeSums.map(({ n, lines }) => (
+            <g class={`hf-node${n.tint ? ' hf-node-in' : ''}`}>
+              <rect x={n.x} y={n.y} width={n.w} height={n.h} rx={12} />
+              <g class="hf-nsum" data-bw={n.w} data-bh={n.h} data-cap="1.35" data-pad="14">
+                {lines.map((l) => (
+                  <text class={l.cls} x={l.x} y={l.y} text-anchor="middle">{l.text}</text>
+                ))}
+              </g>
+            </g>
+          ))}
+          {/* discipline band (view 01 band + view 02 card 06, cross-cutting) */}
+          <g class="hf-node hf-band-node">
+            <rect x={45.2} y={960} width={1949.25} height={110} rx={12} />
+            <line class="hf-band-edge" x1={46.9} y1={968} x2={46.9} y2={1062} />
+            <g class="hf-bsum" data-bw={1949.25} data-bh={110} data-cap="1.4" data-pad="18">
+              <text class="hf-band-name" x={72.32} y={992}>discipline layer · how the harness proves its work</text>
+              <text class="hf-node-sub" x={72.32} y={1018}>measurement pass · citation ledger · eval harnesses · phase-gated plans</text>
+              <text class="hf-node-sub" x={72.32} y={1040}>every AI capability ships with a measurement pass · every external claim lands in a citation ledger · eval harnesses (the ticket-triage golden set is the proof point)</text>
+            </g>
+          </g>
+        </g>
+
+        {/* 4 · cluster text — TWO presentations per box:
+               .hf-csum  = centered summary that FILLS the card when zoomed out
+               .hf-chead = top-left label+role, the zoomed-in detail anchor
+               the island crossfades between them across the zoom band (--lod). */}
+        <g class="hf-clusterlabels">
+          {clusterSums.map(({ c, lines }) => (
+            <g>
+              <g class="hf-csum" data-bw={c.w} data-bh={c.h} data-cap="2.15" data-pad="20">
+                {lines.map((l) => (
+                  <text class={l.cls} x={l.x} y={l.y} text-anchor="middle">{l.text}</text>
+                ))}
+              </g>
+              <g class="hf-chead">
+                <text class="hf-cluster-label" x={c.x + 16} y={c.y + 30}>{c.label}</text>
+                {c.role.map((line, j) => (
+                  <text class="hf-cluster-role" x={c.x + 16} y={c.y + 52 + j * 16}>{line}</text>
+                ))}
+              </g>
+            </g>
+          ))}
+        </g>
+
+        {/* 5 · LOD internals (fade in past ~1.4x) */}
+        <g class="hf-lod">
+          {lod.map((item) => (
+            item.kind === 'chip' ? (
+              <g class="hf-chip">
+                <rect x={item.x} y={item.y} width={item.w} height={item.h} rx={9} />
+                <text class="hf-chip-name" x={item.x + item.w / 2} y={item.y + item.h / 2 + 4} text-anchor="middle">{item.name}</text>
+              </g>
+            ) : (
+              <g class="hf-chip hf-chip-cnode">
+                <rect x={item.x} y={item.y} width={item.w} height={item.h} rx={9} />
+                <text class="hf-chip-name hf-chip-name-left" x={item.x + 10} y={item.y + 18}>{item.name}</text>
+                {item.sub.map((line, j) => (
+                  <text class="hf-chip-sub" x={item.x + 10} y={item.y + 34 + j * 14}>{line}</text>
+                ))}
+              </g>
+            )
+          ))}
+          <g class="hf-lod-links">
+            {chainLinks.map((d) => (
+              <path class="hf-edge" d={d} marker-end="url(#hf-ah)" />
+            ))}
+          </g>
+          {/* never-silent annotation (view 03 band, folded in) */}
+          <text class="hf-annot" x={1046.38} y={866}>never-silent — every transition failure notifies the owner — and the guard</text>
+          <text class="hf-annot" x={1046.38} y={882}>never starts or restarts anything on its own; it only swaps the session and hands off state</text>
+        </g>
+      </g>
+    </svg>
+
+    <div class="hf-hud" id="hf-hud" aria-label="chart controls">
+      <span class="hf-zoomval" id="hf-zoomval">1.00×</span>
+      <button type="button" id="hf-zin" title="zoom in">+</button>
+      <button type="button" id="hf-zout" title="zoom out">−</button>
+      <button type="button" id="hf-fit" title="zoom to fit">fit</button>
+      <button type="button" id="hf-reset" title="reset view">⟲</button>
+      <span class="hf-hud-sep" aria-hidden="true"></span>
+      <button type="button" id="hf-export-svg" title="download the chart as SVG">svg</button>
+      <button type="button" id="hf-export-png" title="download the chart as PNG">png</button>
+    </div>
+
+    <p class="hf-portrait-hint" aria-hidden="true">↻ turn your phone sideways for a wider view — pinch still works</p>
+  </section>
+</div>
+
+<script>
+  // Vanilla zoom island — ported from the research spike (Chrome-verified:
+  // D:/AI/hermes/cache/scratch/harness-zoom-spike/). Zero dependencies,
+  // Astro-bundled like Navbar's script. View state (k, tx, ty) on one root <g>:
+  //   screen = content * k + t   (t in viewBox user units)
+  // Wheel-zoom-to-cursor keeps the user-space point under the cursor fixed:
+  //   t' = c - (c - t) * r   where c = cursor in content coords, r = k'/k.
+  // Anchor rounding: clientX/Y are integers (IDL long), so the zoom anchor
+  // rounds — bounded sub-pixel drift under a held-still cursor; inherent to
+  // pointer integers (d3-zoom shares it), invisible at these rates. Do not
+  // "fix" it by accumulating floats differently.
+  (() => {
+    const svg = document.getElementById('hf-chart');
+    const world = document.getElementById('hf-world');
+    const stage = document.getElementById('hf-stage');
+    const zoomval = document.getElementById('hf-zoomval');
+    if (!svg || !world || !stage) return;
+
+    // keep the page's no-scroll column exact: the navbar links WRAP on narrow
+    // screens (Navbar.astro is not this page's to edit), so measure its real
+    // height into --nav-h — harness.astro consumes it in the viewport calc.
+    // Ceil: a fractional navbar must never leave a sub-pixel scroll behind.
+    // ResizeObserver (not just window resize): the navbar can RE-WRAP without
+    // a resize event — webfont swap changes glyph metrics and reflows the
+    // link rows (observed 2026-12-28: --nav-h stuck at 98px while the navbar
+    // had re-wrapped to 143px -> 45px of page scroll at 390x844). The
+    // observer fires on any navbar box change; fonts.ready re-measures once
+    // after the swap settles.
+    const nav = document.querySelector('.navbar');
+    if (nav) {
+      const setNavH = () => document.documentElement.style.setProperty('--nav-h', `${Math.ceil(nav.getBoundingClientRect().height)}px`);
+      setNavH();
+      window.addEventListener('resize', setNavH);
+      if ('ResizeObserver' in window) new ResizeObserver(setNavH).observe(nav);
+      if (document.fonts?.ready) document.fonts.ready.then(setNavH).catch(() => {});
+    }
+
+    const K_MIN = 0.35, K_MAX = 8, LOD_K = 1.4;
+    // LOD refinement round: the two-state morph is CONTINUOUS across a zoom
+    // band (owner ~00:45 ET: "dynamically go to the detailed view as you zoom
+    // in") — --lod 0 = zoomed-out summary presentation, 1 = detailed view.
+    // The band starts just above the fit k (~1.03) so the default view is pure
+    // summary, and completes by ~1.9x so the internals are fully readable
+    // before the user is deep in. .zoomed (LOD_K) still toggles as the coarse
+    // marker the instrumentation + export checks.
+    const K_MORPH0 = 1.1, K_MORPH1 = 1.9;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const STATIC = new URLSearchParams(location.search).has('static');
+
+    let k = 1, tx = 0, ty = 0;
+    let lodNow = 0;
+
+    const apply = () => {
+      world.setAttribute('transform', `translate(${tx} ${ty}) scale(${k})`);
+      svg.classList.toggle('zoomed', k >= LOD_K);
+      let lod = (k - K_MORPH0) / (K_MORPH1 - K_MORPH0);
+      lod = Math.min(1, Math.max(0, lod));
+      // reduced motion: no eased morph — snap the two states at the band midpoint
+      if (reduceMotion.matches) lod = lod >= 0.5 ? 1 : 0;
+      lodNow = lod;
+      svg.style.setProperty('--lod', lod.toFixed(3));
+      applyFills(lod);
+      if (zoomval) zoomval.textContent = k.toFixed(2) + '×';
+    };
+
+    // ---- fill scales + LOD transforms (fix round 2026-12-28): the summary
+    // groups' lod-linked transform is an EXPLICIT SVG ATTRIBUTE —
+    // translate(pivot) scale(s) translate(-pivot) — not a CSS transform on
+    // transform-box:fill-box. Why: the owner's 2026-12-28 screenshot showed
+    // the two wide cluster cards' summaries vanished at a lod where the
+    // opacity ramps said they should be visible — the CSS fill-box origin
+    // resolution was the only per-card variable in that path, and a scale
+    // pivoting on the wrong box throws text out of its card. An attribute
+    // transform with a measured pivot is engine-independent: every browser
+    // scales the block around the same point. computeFills measures each
+    // group's text bbox once (transform attribute removed during the read so
+    // it can never feed back on itself), caches pivot + fit scale, and
+    // applyFills() rewrites the attributes on every --lod change. Re-run
+    // after the webfont swap (Geist changes glyph metrics). Caps keep wide
+    // boxes from inflating text to poster size; pads keep a confident margin
+    // inside the dashed borders.
+    const fills = [];
+    const applyFills = (lod) => {
+      for (const f of fills) {
+        const s = f.kind === 'csum' ? f.fs * (1 - 0.1 * lod)
+          : f.kind === 'wssum' ? 1.3 * (1 - lod) + lod
+            : f.fs * (1 - lod) + lod;
+        const dy = f.kind === 'csum' ? -10 * lod : 0;
+        const { x: px, y: py } = f.pivot;
+        f.g.setAttribute('transform',
+          `translate(${px.toFixed(2)} ${(py + dy).toFixed(2)}) scale(${s.toFixed(4)}) translate(${(-px).toFixed(2)} ${(-py).toFixed(2)})`);
+      }
+    };
+    const computeFills = () => {
+      fills.length = 0;
+      const measure = (sel, kind) => {
+        svg.querySelectorAll(sel).forEach((g) => {
+          g.removeAttribute('transform');
+          let bb;
+          try { bb = g.getBBox(); } catch (_) { bb = null; }
+          if (!bb || !bb.width || !bb.height) return;
+          const bw = parseFloat(g.dataset.bw), bh = parseFloat(g.dataset.bh);
+          let fs = 1;
+          if (bw && bh) {
+            const cap = parseFloat(g.dataset.cap) || 1.5;
+            const pad = parseFloat(g.dataset.pad) || 16;
+            fs = Math.max(0.6, Math.min((bw - pad * 2) / bb.width, (bh - pad * 2) / bb.height, cap));
+          }
+          // pivot: the block's own bbox center; the discipline band grows from
+          // its gold left edge instead (bsum), as before
+          const pivot = kind === 'bsum'
+            ? { x: bb.x, y: bb.y + bb.height / 2 }
+            : { x: bb.x + bb.width / 2, y: bb.y + bb.height / 2 };
+          fills.push({ g, kind, fs, pivot });
+        });
+      };
+      measure('.hf-csum', 'csum');
+      measure('.hf-nsum', 'nsum');
+      measure('.hf-bsum', 'bsum');
+      measure('.hf-wssum', 'wssum');
+      applyFills(lodNow);
+    };
+
+    // client px -> viewBox user units (CTM handles preserveAspectRatio
+    // letterboxing; getBoundingClientRect math alone breaks there)
+    const toUser = (cx, cy) => {
+      const m = svg.getScreenCTM().inverse();
+      const p = new DOMPoint(cx, cy).matrixTransform(m);
+      return { x: p.x, y: p.y };
+    };
+
+    const zoomAt = (cx, cy, ratio) => {
+      const k2 = Math.min(K_MAX, Math.max(K_MIN, k * ratio));
+      const r = k2 / k;
+      if (r === 1) return;
+      const c = toUser(cx, cy);
+      tx = c.x - (c.x - tx) * r;
+      ty = c.y - (c.y - ty) * r;
+      k = k2;
+      apply();
+    };
+
+    const fit = () => {
+      const b = world.getBBox();
+      const vb = svg.viewBox.baseVal;
+      const pad = 12;
+      const kf = Math.min((vb.width - pad * 2) / b.width, (vb.height - pad * 2) / b.height);
+      k = Math.min(K_MAX, Math.max(K_MIN, kf));
+      tx = (vb.width - b.width * k) / 2 - b.x * k;
+      ty = (vb.height - b.height * k) / 2 - b.y * k;
+      apply();
+    };
+
+    const center = () => {
+      const r = svg.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    };
+
+    // ---- exports: serialize the chart. The page CSS styles the SVG, so the
+    // clone gets computed fill/stroke/font inlined onto each element + a
+    // background rect from the resolved --bg token. The export shows the FULL
+    // chart at identity transform with LOD internals forced visible (the file
+    // should carry the whole chart regardless of the on-screen zoom). Fonts
+    // fall back to system stacks inside the exported file (Geist is not
+    // embedded) — names/positions are exact.
+    const STYLE_PROPS = ['fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'font-family', 'font-size', 'font-weight', 'letter-spacing', 'text-anchor', 'text-transform', 'opacity', 'font-style'];
+    // oklch()/color() strings render in browsers but not in every SVG viewer
+    // (design tools, older engines) — pixel-convert fully opaque colors to hex
+    // so exports are portable. Unparseable / semi-transparent values pass
+    // through untouched (they still render in any browser).
+    const pxCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const colorCache = new Map();
+    const toHex = (v) => {
+      if (colorCache.has(v)) return colorCache.get(v);
+      let out = v;
+      pxCtx.clearRect(0, 0, 1, 1);
+      pxCtx.fillStyle = 'rgba(0, 0, 0, 0)';
+      pxCtx.fillStyle = v;
+      pxCtx.fillRect(0, 0, 1, 1);
+      const d = pxCtx.getImageData(0, 0, 1, 1).data;
+      if (d[3] === 255) out = '#' + [d[0], d[1], d[2]].map((n) => n.toString(16).padStart(2, '0')).join('');
+      colorCache.set(v, out);
+      return out;
+    };
+    const serialize = () => {
+      const clone = svg.cloneNode(true);
+      const src = svg.querySelectorAll('*');
+      const dst = clone.querySelectorAll('*');
+      const bg = toHex(getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()) || '#080808';
+      src.forEach((el, i) => {
+        const d = dst[i];
+        if (!d) return;
+        const cs = getComputedStyle(el);
+        STYLE_PROPS.forEach((p) => {
+          let v = cs.getPropertyValue(p);
+          if (!v) return;
+          if (p === 'fill' || p === 'stroke') v = toHex(v);
+          d.style.setProperty(p, v);
+        });
+      });
+      const w = clone.querySelector('#hf-world');
+      if (w) w.removeAttribute('transform');
+      clone.classList.remove('zoomed');
+      // EXPORT DECISION (LOD refinement round): exports carry the DETAILED
+      // state regardless of the on-screen zoom — summary presentations hidden,
+      // headers + internals visible (the file should carry the whole chart;
+      // same intent as the pre-refinement "LOD forced visible" behavior).
+      clone.style.setProperty('--lod', '1');
+      clone.querySelectorAll('.hf-csum').forEach((el) => el.style.setProperty('opacity', '0'));
+      clone.querySelectorAll('.hf-chead').forEach((el) => el.style.setProperty('opacity', '1'));
+      clone.querySelectorAll('.hf-lod').forEach((el) => el.style.setProperty('opacity', '1'));
+      // fill/drift transforms are SVG attributes now (island); at the forced
+      // lod=1 detail state every summary group settles to scale 1 — drop the
+      // attributes so the clone renders at base geometry
+      clone.querySelectorAll('.hf-csum, .hf-nsum, .hf-bsum, .hf-wssum').forEach((el) => el.removeAttribute('transform'));
+      clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      // strip Astro-scoping noise from the exported file (root included)
+      [...clone.attributes].forEach((a) => { if (a.name.startsWith('data-astro')) clone.removeAttribute(a.name); });
+      clone.querySelectorAll('*').forEach((el) => {
+        [...el.attributes].forEach((a) => { if (a.name.startsWith('data-astro')) el.removeAttribute(a.name); });
+      });
+      const vb = svg.viewBox.baseVal;
+      // explicit intrinsic size: viewers + <img> rasterization stay crisp
+      clone.setAttribute('width', String(vb.width));
+      clone.setAttribute('height', String(vb.height));
+      const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      rect.setAttribute('x', String(vb.x)); rect.setAttribute('y', String(vb.y));
+      rect.setAttribute('width', String(vb.width)); rect.setAttribute('height', String(vb.height));
+      rect.setAttribute('fill', bg);
+      clone.insertBefore(rect, clone.firstChild);
+      return new XMLSerializer().serializeToString(clone);
+    };
+
+    const download = (blob, name) => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    };
+
+    document.getElementById('hf-export-svg')?.addEventListener('click', () => {
+      download(new Blob([serialize()], { type: 'image/svg+xml' }), 'harness-flow.svg');
+    });
+
+    document.getElementById('hf-export-png')?.addEventListener('click', () => {
+      const str = serialize();
+      const vb = svg.viewBox.baseVal;
+      const scale = 2;
+      const img = new Image();
+      const url = URL.createObjectURL(new Blob([str], { type: 'image/svg+xml' }));
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = vb.width * scale;
+        canvas.height = vb.height * scale;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(url);
+        canvas.toBlob((blob) => { if (blob) download(blob, 'harness-flow.png'); }, 'image/png');
+      };
+      img.onerror = () => URL.revokeObjectURL(url);
+      img.src = url;
+    });
+
+    if (STATIC) {
+      // ?static=1 — print/screenshot view: static fit render, no interaction,
+      // no HUD chrome (class on <html> hides it via CSS). Fit k ~1.03 sits
+      // below the morph band, so the static view shows the ZOOMED-OUT summary
+      // presentation (the default view IS the screenshot view, owner pick 5).
+      document.documentElement.classList.add('hf-static');
+      fit();
+      computeFills();
+      return;
+    }
+
+    // ---- wheel: passive:false so preventDefault works (Chrome/Firefox
+    // default root-level wheel listeners to passive; registering on the SVG
+    // element keeps it blocking). Scoped to the chart, not window — the page
+    // itself does not scroll (the stage fills the viewport and the document
+    // fits it), and nothing outside the chart is affected.
+    svg.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      let dy = e.deltaY;
+      if (e.deltaMode === 1) dy *= 16;        // lines -> px
+      else if (e.deltaMode === 2) dy *= 100;  // pages -> px
+      const factor = Math.pow(2, -dy * 0.0022);
+      zoomAt(e.clientX, e.clientY, factor);
+    }, { passive: false });
+
+    // ---- pointer pan + two-pointer pinch (Pointer Events; touch-action:none
+    // on the SVG means we own the gestures). NOTE: the pinch path is logically
+    // exercised but NOT tested on real touch hardware this round.
+    const pointers = new Map();
+    let pinchDist = 0, pinchMid = null;
+
+    svg.addEventListener('pointerdown', (e) => {
+      try { svg.setPointerCapture(e.pointerId); } catch (_) { /* noop */ }
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 2) {
+        const [a, b] = [...pointers.values()];
+        pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+        pinchMid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      }
+      svg.classList.add('panning');
+    });
+
+    svg.addEventListener('pointermove', (e) => {
+      if (!pointers.has(e.pointerId)) return;
+      const prev = pointers.get(e.pointerId);
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (pointers.size === 1) {
+        const scale = svg.getScreenCTM().a; // px per user unit (uniform)
+        tx += (e.clientX - prev.x) / scale;
+        ty += (e.clientY - prev.y) / scale;
+        apply();
+      } else if (pointers.size === 2) {
+        const [a, b] = [...pointers.values()];
+        const dist = Math.hypot(a.x - b.x, a.y - b.y);
+        const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+        if (pinchDist > 0) zoomAt(mid.x, mid.y, dist / pinchDist);
+        const scale = svg.getScreenCTM().a;
+        tx += (mid.x - pinchMid.x) / scale;
+        ty += (mid.y - pinchMid.y) / scale;
+        apply();
+        pinchDist = dist; pinchMid = mid;
+      }
+    });
+
+    const endPointer = (e) => {
+      pointers.delete(e.pointerId);
+      if (pointers.size < 2) { pinchDist = 0; pinchMid = null; }
+      if (pointers.size === 0) svg.classList.remove('panning');
+    };
+    svg.addEventListener('pointerup', endPointer);
+    svg.addEventListener('pointercancel', endPointer);
+
+    // ---- double-click zoom in at cursor
+    svg.addEventListener('dblclick', (e) => { e.preventDefault(); zoomAt(e.clientX, e.clientY, 1.6); });
+
+    // ---- HUD buttons (also the a11y / screenshot path: "fit" = whole-chart view)
+    document.getElementById('hf-zin')?.addEventListener('click', () => { const c = center(); zoomAt(c.x, c.y, 1.35); });
+    document.getElementById('hf-zout')?.addEventListener('click', () => { const c = center(); zoomAt(c.x, c.y, 1 / 1.35); });
+    document.getElementById('hf-reset')?.addEventListener('click', () => { k = 1; tx = 0; ty = 0; apply(); });
+    document.getElementById('hf-fit')?.addEventListener('click', fit);
+
+    // ---- keyboard
+    window.addEventListener('keydown', (e) => {
+      if (e.key === '+' || e.key === '=') { const c = center(); zoomAt(c.x, c.y, 1.35); }
+      else if (e.key === '-') { const c = center(); zoomAt(c.x, c.y, 1 / 1.35); }
+      else if (e.key === '0') { k = 1; tx = 0; ty = 0; apply(); }
+    });
+
+    // ---- fit on load (owner pick 5: the default view IS the screenshot view)
+    fit();
+    computeFills();
+    // the Geist webfont swap changes glyph metrics -> re-measure the fill
+    // scales once fonts settle (same hook pattern as the navbar height)
+    if (document.fonts?.ready) document.fonts.ready.then(() => { computeFills(); }).catch(() => {});
+  })();
+</script>
+
+<style>
+  /* Scoped, additive: .hf-* names only — never touches shared sheets.
+     Tokens reused verbatim from global.css (:root). The chart body is static
+     SVG rendered by Astro; the only motion is the LOD opacity fade, guarded
+     by prefers-reduced-motion below. */
+
+  .hf {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .hf-sr {
+    position: absolute;
+    width: 1px; height: 1px;
+    margin: -1px; padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  /* ---- stage: the zoom surface — FULL-BLEED (owner, 2026-12-28: "take up
+     the entire screenspace, not ... a smaller rectangle"). No border, no
+     radius: the stage IS the screenspace below the navbar, edge to edge.
+     overflow hidden = the chart never scrolls the page; the wheel is
+     preventDefault-ed on the SVG itself. Height comes from the page
+     (flex:1 inside the 100dvh column). padding:0 overrides the global
+     `section{padding:clamp(48px,6.5vw,80px)}` rule. touch-action:none
+     is required or the browser steals touch gestures. */
+  .hf-stage {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 320px;
+    padding: 0;
+    overflow: hidden;
+    background: var(--surface);
+  }
+
+  .hf-chart {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .hf-chart.panning { cursor: grabbing; }
+
+  /* ---- SVG skins (tokens verbatim; matches the old card language) ---- */
+  .hf-node rect {
+    fill: var(--surface);
+    stroke: var(--border);
+    stroke-width: 1;
+  }
+  .hf-node-in rect { fill: var(--surface2); }
+  .hf-node-name {
+    fill: var(--text-bright);
+    font-family: var(--sans);
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+  }
+  .hf-node-sub {
+    fill: var(--muted);
+    font-family: var(--sans);
+    font-size: 12.5px;
+  }
+
+  /* cross-cutting discipline band — dashed gold left edge, as the old bands */
+  .hf-band-node rect {
+    fill: var(--surface);
+    stroke: var(--border);
+  }
+  .hf-band-edge {
+    stroke: var(--gold-dim);
+    stroke-width: 3;
+  }
+  .hf-band-name {
+    fill: var(--gold-dim);
+    font-family: var(--sans);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .hf-cluster-box {
+    fill: color-mix(in srgb, var(--surface) 55%, transparent);
+    stroke: var(--gold-dim);
+    stroke-width: 1;
+    stroke-dasharray: 5 4;
+  }
+  .hf-ws-box {
+    /* the workstation box keeps the old .hf-box language: solid border */
+    stroke: var(--border);
+    stroke-dasharray: none;
+  }
+  .hf-cluster-label {
+    fill: var(--gold-dim);
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+  }
+  .hf-ws-label {
+    font-family: var(--sans);
+    letter-spacing: 0.08em;
+  }
+  .hf-cluster-role {
+    fill: var(--text);
+    font-family: var(--sans);
+    font-size: 13px;
+  }
+
+  .hf-edge {
+    stroke: var(--border);
+    stroke-width: 1.4;
+    fill: none;
+  }
+  .hf-edge-dash { stroke-dasharray: 4 4; }
+  .hf-edge-tie {
+    stroke-width: 1;
+    opacity: 0.75;
+  }
+  .hf-edge-label {
+    fill: var(--muted);
+    font-family: var(--sans);
+    font-size: 11.5px;
+    /* halo: keeps labels readable where they cross lines/boxes — paint-order
+       stroke draws the --bg halo UNDER the glyph fill */
+    paint-order: stroke;
+    stroke: var(--bg);
+    stroke-width: 3px;
+    stroke-linejoin: round;
+  }
+  .hf-arrow { fill: var(--gold-dim); }
+
+  .hf-loopnote {
+    fill: var(--muted);
+    font-family: var(--sans);
+    font-size: 11px;
+    font-style: italic;
+  }
+
+  /* ---- two-state LOD (refinement round, owner ~2026-12-28 00:45 ET) ----
+     Every card has a ZOOMED-OUT summary presentation (text centered, scaled
+     by --fs to FILL the card) and a ZOOMED-IN detail presentation (cluster:
+     top-left header + internals; nodes/band/ws: text settles to base size).
+     The island drives --lod (0..1) CONTINUOUSLY across the zoom band
+     [1.1x, 1.9x] — the morph is zoom-linked ("the card opens up"), not a hard
+     switch at one k. NO css transition is used on these var()-derived props:
+     browsers stall transitions whose value comes from a custom property, and
+     none is needed — apply() rewrites --lod on every wheel/pinch event, so
+     opacity/transform track the gesture frame-for-frame (discrete HUD/key/
+     fit jumps snap, reading as responsive LOD stepping). --fs (fill scale)
+     is measured per card by the island after the fonts settle; the lod-linked
+     fill/drift transforms are island-side SVG transform ATTRIBUTES with an
+     explicit measured pivot (fix round 2026-12-28 — no transform-box origin
+     resolution for engines to differ on per card). */
+  .hf-chart { --lod: 0; }
+
+  /* cluster summary: fills the card at lod=0; as lod rises it drifts up +
+     eases down in scale (island-side transform attribute) while fading —
+     settling toward the header position. Handoff floor (fix round
+     2026-12-28): the summary holds FULL opacity until lod=0.5 and clears by
+     lod=0.8, while the header ramps in from lod=0.3 (full at 0.55) — the
+     ramps overlap so max(csum, chead) never drops below ~0.9. The pre-fix
+     ramps (csum gone at lod 0.588, chead only 0.29 there) left a dead band
+     at k~1.4-1.6 where every cluster card rendered with no legible
+     title/summary. */
+  .hf-csum {
+    opacity: clamp(0, calc((0.8 - var(--lod)) / 0.3), 1);
+  }
+  .hf-csum-title {
+    fill: var(--gold-dim);
+    font-family: var(--mono);
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+  }
+  .hf-csum-role {
+    fill: var(--text);
+    font-family: var(--sans);
+    font-size: 13px;
+  }
+
+  /* cluster header (detail state): the pre-refinement top-left label+role,
+     sliding down into place as the summary clears. Ramps in from lod=0.3,
+     full at 0.55 — ahead of the summary's clear (lod 0.5-0.8) so the
+     handoff never leaves a card without legible text (fix round
+     2026-12-28) */
+  .hf-chead {
+    opacity: clamp(0, calc((var(--lod) - 0.3) / 0.25), 1);
+    transform: translateY(calc(-8px * (1 - var(--lod))));
+  }
+
+  /* node + band + ws summaries: same text at two sizes — fill at lod=0,
+     lerp back to base size at lod=1 (nodes/band have no internals to
+     reveal). The scale is an island-side transform ATTRIBUTE with an
+     explicit measured pivot (the band grows from its gold left edge;
+     captions center-pivot) — see computeFills/applyFills in the island. */
+
+  /* LOD internals: fade + slide up as the card opens (staggered to land
+     after the summary has mostly cleared) */
+  .hf-lod {
+    /* re-sequenced with the summary hold (fix round 2026-12-28): internals
+       start landing at lod 0.55 — after the header is established and the
+       summary has begun clearing — so the detail state never ghosts through
+       a full-opacity summary (the pre-fix 0.45 start predates the new hold) */
+    opacity: clamp(0, calc((var(--lod) - 0.55) / 0.45), 1);
+    transform: translateY(calc(12px * (1 - var(--lod))));
+    pointer-events: none;
+  }
+
+  .hf-chip rect {
+    fill: var(--surface2);
+    stroke: var(--border);
+    stroke-width: 1;
+  }
+  .hf-chip-name {
+    fill: var(--text-bright);
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .hf-chip-name-left { text-anchor: start; }
+  .hf-chip-sub {
+    fill: var(--muted);
+    font-family: var(--sans);
+    font-size: 10.5px;
+  }
+  .hf-annot {
+    fill: var(--muted);
+    font-family: var(--sans);
+    font-size: 11.5px;
+    font-style: italic;
+  }
+
+  /* ---- HUD ---- */
+  .hf-hud {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    background: color-mix(in srgb, var(--surface) 85%, transparent);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 7px 10px;
+    z-index: 5;
+  }
+  .hf-hud button {
+    font: inherit;
+    color: var(--gold-dim);
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 3px 9px;
+    cursor: pointer;
+  }
+  .hf-hud button:hover { border-color: var(--gold-dim); }
+  .hf-zoomval { min-width: 44px; text-align: right; }
+  .hf-hud-sep {
+    width: 1px;
+    height: 18px;
+    background: var(--border);
+    margin: 0 2px;
+  }
+
+  /* ---- portrait hint: subtle, one line, narrow + portrait only ---- */
+  .hf-portrait-hint {
+    display: none;
+    position: absolute;
+    left: 50%;
+    bottom: 10px;
+    transform: translateX(-50%);
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    background: color-mix(in srgb, var(--surface) 85%, transparent);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 4px 10px;
+    /* wraps on narrow stages — nowrap clipped both ends at 390px */
+    max-width: calc(100% - 24px);
+    text-align: center;
+    line-height: 1.4;
+    z-index: 5;
+    pointer-events: none;
+  }
+  @media (max-width: 1000px) and (orientation: portrait) {
+    .hf-portrait-hint { display: block; }
+  }
+
+  /* ---- ?static=1: no interaction chrome, static fit render ---- */
+  :global(html.hf-static) .hf-hud,
+  :global(html.hf-static) .hf-portrait-hint { display: none; }
+  :global(html.hf-static) .hf-chart { cursor: default; }
+
+  @media print {
+    .hf-hud, .hf-portrait-hint { display: none; }
+    .hf-stage {
+      border: none;
+      background: transparent;
+      height: auto;
+      min-height: 0;
+    }
+    .hf-chart { height: 620px; }
+  }
+
+  /* ---- reduced motion: handled in the island — under prefers-reduced-motion
+     it snaps --lod to 0/1 at the band midpoint (binary summary/detail states,
+     no gradual morph). The morph props carry no css transition to guard. ---- */
+</style>

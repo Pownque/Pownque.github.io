@@ -1,0 +1,94 @@
+---
+// harness.astro — harness-flow workshop round, 2026-12-26; SECOND PASS 2026-12-27;
+// ZOOM BUILD 2026-12-28; FULL-BLEED PASS 2026-12-28.
+// Standalone route /harness: a system-map view of the Archimedes harness
+// (the ai-harness project), rendered by src/components/HarnessFlow.astro.
+//
+// FULL-BLEED PASS (owner, verbatim 2026-12-28 ~00:25 ET: "The flow chart
+// should take up the entire screenspace, not be constrained to a smaller
+// rectangle within the screen space. Remove the description text at the top
+// of the screen and simply use all of the screenspace. The only other thing
+// that should be taken up the website space is the header at the top.
+// Everything else is a simple clean flow chart that is zoomable. Same with
+// the text at the bottom of the screen, gone."):
+//   - The page is now navbar + full-bleed chart, nothing else. The lede
+//     (kicker/h1/sub), the back link, the legend note, the provenance
+//     paragraph and the footer copy are all REMOVED — visible page text is
+//     gone. The <head> title/description meta stay for SEO, and the chart
+//     keeps its screen-reader-only h1 (inside HarnessFlow.astro) as the
+//     page's accessible heading.
+//   - main fills 100dvh minus the measured navbar EDGE TO EDGE (padding 0,
+//     no max-width column wrapper): the stage IS the screenspace. The
+//     letterboxing is fixed component-side — the chart coordinate space is
+//     x-stretched 1.13x (viewBox 2034x1090, aspect ~1.87) so the fit view
+//     fills a 16:9-minus-navbar stage (~1.89 aspect) instead of floating
+//     inside it: ~1.3% margin per side at 1080p/1440p, vs ~15% before.
+//   - KEPT: the navbar (the only "website space"), every zoom-island
+//     behavior, the HUD overlay buttons, chart-internal labels (including
+//     the ↺ loop annotation — chart content, not page furniture), and the
+//     transient portrait rotate hint (absolute overlay, zero layout space,
+//     portrait ≤1000px only — the vehicle for the owner-approved "turn
+//     their phone" mobile answer).
+//
+// ZOOM BUILD (owner picks, verbatim 2026-12-28 ~00:08 ET: "1. one chart
+// 2. touch pinch. horizontal flowchart only for now. mobile users can just
+// turn their phone. 3. ok 4. ok 5. ok"):
+//   - ONE continuous inline-SVG flow chart replaces the four static views.
+//   - /harness is now a SMALL-JS page: the chart ships a vanilla ~4 kB script
+//     island (wheel-zoom-to-cursor, drag-pan, touch pinch, LOD, fit default,
+//     0.35-8x clamps, SVG/PNG export, ?static=1 print view). Astro bundles it
+//     like Navbar's script — no framework, no hydration. The rest of the site
+//     stays zero-JS.
+//   - Chart stays HORIZONTAL at all widths (no stacked tier); mobile = pinch
+//     + rotate to landscape; fit-to-viewport scaling handles small screens.
+//   - The page does NOT scroll: main is a calc(100dvh - navbar) flex column,
+//     the stage takes the remainder, overflow:hidden guarantees no scroll.
+//
+// Route-name decision (first pass, unchanged): /harness over /architecture —
+// it matches the project's deep-dive anchor (#harness) and the public copy
+// already says "personal AI harness".
+//
+// Footprint rules honored: this page + HarnessFlow.astro only — zero writes
+// to global.css or any shared file; scoped .hf-page styles below use
+// .hf-page-* names exclusively. No nav link — URL-only, owner call later.
+// Build deferred to the central rebuild. Dev server :4321 live — readbacks
+// there, HMR compiles on demand.
+import Layout from '../layouts/Layout.astro';
+import Navbar from '../components/Navbar.astro';
+import HarnessFlow from '../components/HarnessFlow.astro';
+---
+
+<Layout
+  title="The harness, mapped — Seth Luksik"
+  description="A system-map view of the Archimedes AI harness: one continuous, zoomable flow chart — the workstation core, the named subsystems (agent queue handler, delegation handlers, restart protocol), the coordinator front door, and the operating loop."
+  url="https://pownque.github.io/harness/"
+>
+  <Navbar />
+
+  <main class="hf-page">
+    <HarnessFlow />
+  </main>
+</Layout>
+
+<style>
+  /* Scoped, additive: .hf-page only — never touches shared sheets.
+     Tokens reused from global.css (:root), nothing redefined.
+     FULL-BLEED: the page is a fixed viewport-height flex column — navbar
+     (measured into --nav-h by the chart island; Navbar.astro is not owned by
+     this page and its links wrap on narrow screens, so 65px is only the
+     desktop default) on top, main fills the ENTIRE remainder edge to edge.
+     No padding, no column wrapper: per the owner (2026-12-28) the chart
+     stage IS the screenspace below the header — the only other website
+     space is the navbar. The document does not scroll (owner pick 5: "the
+     flow chart page doesn't have a vertical or horizontal scroll");
+     overflow:hidden on main guarantees it even on short viewports. */
+
+  .hf-page {
+    height: calc(100vh - var(--nav-h, 65px));
+    height: calc(100dvh - var(--nav-h, 65px));
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 0;
+  }
+</style>

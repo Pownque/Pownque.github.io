@@ -1,0 +1,244 @@
+{
+  "$comment": [
+    "OWNER-EDITABLE roadmap timeline data — rendered by src/pages/roadmap.astro at /roadmap.",
+    "RULE: every dated entry stays GROUNDED (git commit / GitHub API / working note). The 'source' field on each entry records the grounding; it is NOT rendered on the page.",
+    "dayOne is the single swappable anchor: the earliest grounded artifact found. If the owner declares a different true Day 1, change dayOne.date — day numbers recompute around it automatically.",
+    "Entry types: 'event' = dated milestone (tag: project|infra|site; optional link to a /projects/<slug> page); 'present' = the 'today' marker; 'next' = forward-looking, owner-curatable, no invented commitments.",
+    "EVOLVED 2026-12-26 (horizontal roadmap redesign, owner direction: 'don't focus too much on Days but rather infra/project changes that were impactful'):",
+    "  - ADDITIVE fields on events: 'era' (id referencing the top-level 'eras' array — the page groups milestone cards into era panels) and 'visual' (hint: {kind:'image', src, alt, w, h} for real repo assets served at /assets/, or {kind:'diagram', diagram:<id>} for the page's inline SVG diagrams). Older files without these fields still render (cards fall back to text-only).",
+    "  - The legacy standalone 'era' entry ('First days — model & engine setup') MOVED into eras[0] — title/range/body/source unchanged, nothing dropped.",
+    "  - DAY N chips are no longer rendered (owner emphasis on impact over day counts); dates remain as subtle meta. dayOne still backs the 'first artifact' anchor chip.",
+    "Prototype 2026-12-26. Build deferred to the central rebuild after the glow round lands."
+  ],
+  "dayOne": {
+    "date": "2026-12-10",
+    "label": "first artifact",
+    "source": "git 914a4fd, D:/AI/projects/ticket-triage — 'Phase 1: schema, 71-seed synthetic corpus, generator, CSV/JSON importer, CLI (init/generate/import/add/list/show), 15-test suite'. Earliest grounded artifact in the workspace; GitHub repo created 2026-12-11T20:03:56Z (gh api repos/Pownque/ticket-triage .created_at)."
+  },
+  "eras": [
+    {
+      "id": "first-days",
+      "title": "First days — model & engine setup",
+      "range": "early December 2026 · approximate",
+      "body": "Before the first project artifact: a local inference engine stood up, models were swapped and quantization trade-offs measured, voice input and startup companions were wired into the machine. The harness took more real time than any single project — the early weeks were infrastructure, and that is the honest shape of it.",
+      "visual": {
+        "kind": "image",
+        "src": "/assets/archimedes-hero.webp",
+        "alt": "Archimedes harness console ringed by the Hermes, Basalt, Qwen, and Tailscale marks, with the caduceus emblem inside the terminal",
+        "w": 1635,
+        "h": 1037
+      },
+      "source": "owner statement 2026-12-26 ~02:30 ET: 'first days probably didnt have much project work think model and engine setup. different things tried along the way... we've probably spent more real time tweaking the harness setup than working on projects so far.' Earliest dated harness note: STT + companions verified live 2026-12-05 (experience/STATE-archive-2026-12.md L194). Engine era: Strata retired 2026-12-12 (experience/research-quant-speed-update-2026-12-24.md). Visual: the site's own ai-harness moment asset (Projects.astro MOMENT_VISUALS), reused unmodified."
+    },
+    {
+      "id": "first-artifacts",
+      "title": "First artifacts ship",
+      "range": "Dec 10 – 11",
+      "body": "Within two days of the anchor: three projects and this site's skeleton reach their first commits — several with public repos created the same evening.",
+      "source": "Aggregated from the member entries' sources: git 914a4fd (ticket-triage 12-10); git ee6f4c2 + gh api subscription-manager .created_at (12-11); git 2b8f8ab + gh api cmg-auto-accept .created_at (12-11); git b96a04d + gh api Pownque.github.io .created_at (12-11)."
+    },
+    {
+      "id": "infra",
+      "title": "Infrastructure hardens",
+      "range": "Dec 12 – 20",
+      "body": "The engine era: the serving stack is swapped under the projects, the whole workspace goes under version control with off-site mirrors, the first unattended overnight run lands, voice input is rebuilt, and the 512K context window goes live — then passes its A/B bench.",
+      "source": "Aggregated from the member entries' sources: research-quant-speed-update-2026-12-24.md + STATE-archive-2026-12.md L95 (engine swap); git aa74b81 + STATE-archive L48 + gh api mirror .created_at (version control); STATE-archive L34 (overnight run); STATE-archive L47+L165 (voice rebuild); 512k-context-experiment.md L3 + L104-106 (512K + A/B PASS)."
+    },
+    {
+      "id": "site-suite",
+      "title": "The site & the suite go public",
+      "range": "Dec 13 – 21",
+      "body": "Earth Sky locks and ships the same day, the homepage restructures display-first, the Stream Deck suite goes public, and glow effects start being verified on real pixels.",
+      "source": "Aggregated from the member entries' sources: git 2cd533c + STATE-archive L96 (palette); git 6922979 + 3825901 (site restructure); gh api hwinfosensors .created_at (stream deck); glowfx-demo-slate-spec.md (glow verification)."
+    }
+  ],
+  "entries": [
+    {
+      "type": "event",
+      "date": "2026-12-10",
+      "anchor": true,
+      "era": "first-artifacts",
+      "tag": "project",
+      "title": "First artifact: Ticket Triage Assistant",
+      "body": "Phase 1 lands in a single commit: schema, a 71-seed synthetic corpus, generator, importers, CLI, and a 15-test suite — the earliest grounded artifact in the workspace.",
+      "link": { "href": "/projects/ticket-triage/", "label": "ticket-triage" },
+      "visual": {
+        "kind": "image",
+        "src": "/assets/ticket-triage-queue.webp",
+        "alt": "Ticket Triage dashboard: the untriaged queue with live stats — 71 tickets, 62 triaged, confidence 0.84",
+        "w": 3840,
+        "h": 2160
+      },
+      "source": "git 914a4fd (D:/AI/projects/ticket-triage, first commit, 2026-12-10). Visual: the site's own ticket-triage moment asset (Projects.astro MOMENT_VISUALS), reused unmodified."
+    },
+    {
+      "type": "event",
+      "date": "2026-12-11",
+      "era": "first-artifacts",
+      "tag": "project",
+      "title": "Subscription Manager — first commit",
+      "body": "A stdlib CLI plus tab-lifecycle web UI; the public repo is created the same evening.",
+      "link": { "href": "/projects/subscription-manager/", "label": "subscription-manager" },
+      "visual": {
+        "kind": "image",
+        "src": "/assets/subscription-manager.webp",
+        "alt": "Subscription Manager web UI: monthly totals, subscription table with per-row actions, and add form",
+        "w": 1784,
+        "h": 1083
+      },
+      "source": "git ee6f4c2 (D:/AI/projects/subscriptions, 2026-12-11) + gh api repos/Pownque/subscription-manager .created_at 2026-12-11T20:02:22Z. Visual: the site's own subscription-manager moment asset, reused unmodified."
+    },
+    {
+      "type": "event",
+      "date": "2026-12-11",
+      "era": "first-artifacts",
+      "tag": "project",
+      "title": "CMG Arena Auto-Accept — first commit",
+      "body": "A Firefox MV3 extension that auto-accepts match-ready popups; repo public the same day, later shipped as an AMO-signed .xpi.",
+      "link": { "href": "/projects/cmg-auto-accept/", "label": "cmg-auto-accept" },
+      "visual": {
+        "kind": "image",
+        "src": "/assets/cmg-popup.webp",
+        "alt": "CMG Arena Auto-Accept toolbar popup with the auto-accept toggle",
+        "w": 1200,
+        "h": 914
+      },
+      "source": "git 2b8f8ab (D:/AI/projects/extensions/cmg-auto-accept, 2026-12-11) + gh api repos/Pownque/cmg-auto-accept .created_at 2026-12-11T20:02:14Z. Visual: the site's own cmg-auto-accept moment asset, reused unmodified."
+    },
+    {
+      "type": "event",
+      "date": "2026-12-11",
+      "era": "first-artifacts",
+      "tag": "site",
+      "title": "This site gets its skeleton",
+      "body": "The portfolio site's first commit — gilded single-file UI, hand-written cards, hero/about/links. The GitHub repo is created the same evening.",
+      "link": { "href": "/", "label": "the site you're on" },
+      "visual": { "kind": "diagram", "diagram": "site-skeleton" },
+      "source": "git b96a04d (site repo, first commit, 2026-12-11) + gh api repos/Pownque/Pownque.github.io .created_at 2026-12-11T19:56:24Z."
+    },
+    {
+      "type": "event",
+      "date": "2026-12-12",
+      "era": "infra",
+      "tag": "infra",
+      "title": "Engine swap",
+      "body": "The first local engine is retired; Basalt becomes the serving stack for Qwen4-35B-A3B. Model and quantization experiments run into the night.",
+      "visual": { "kind": "diagram", "diagram": "engine-swap" },
+      "source": "experience/research-quant-speed-update-2026-12-24.md ('The box retired Strata (2026-12-12) and now serves Qwen4-35B-A3B-NVFP4 on Basalt') + experience/STATE-archive-2026-12.md L95 (Flash-Next on Basalt phase 1, owner-approved 12-12 ~20:55 ET)."
+    },
+    {
+      "type": "event",
+      "date": "2026-12-13",
+      "era": "site-suite",
+      "tag": "site",
+      "title": "Palette locked: Earth Sky ships live",
+      "body": "Twelve palette trials in, the owner picks the Earth Sky direction — and it ships to the live site the same day.",
+      "visual": { "kind": "diagram", "diagram": "palette" },
+      "source": "git 2cd533c (site repo, 2026-12-13) + experience/STATE-archive-2026-12.md L96 ('TRIAL #12 EARTH SKY — SHIPPED LIVE 2026-12-13'). Swatch diagram uses the site's own :root tokens (global.css) — no new colors."
+    },
+    {
+      "type": "event",
+      "date": "2026-12-14",
+      "era": "infra",
+      "tag": "infra",
+      "title": "Version control for everything",
+      "body": "The whole AI workspace gets its first git commit — a whitelisted hard-work tree — plus off-site mirrors the same day. Nothing unbacked after this point.",
+      "visual": { "kind": "diagram", "diagram": "mirrors" },
+      "source": "git aa74b81 (D:/AI repo, first commit 'Initial backup: D:/AI hard-work layer', 2026-12-14) + experience/STATE-archive-2026-12.md L48 (backup regime built ~12:05 ET) + gh api .created_at ai-workspace-backup 2026-12-14T16:50:51Z / hermes-agent-backup 16:53:21Z / basalt-backup 16:53:15Z. Diagram shows generic 'off-site mirror' boxes (repo names deliberately not surfaced)."
+    },
+    {
+      "type": "event",
+      "date": "2026-12-16",
+      "era": "infra",
+      "tag": "infra",
+      "title": "First unattended overnight run",
+      "body": "An idle-gated scheduler lets the agent work a research queue overnight while the owner sleeps; the morning report is ready at 04:45.",
+      "visual": { "kind": "diagram", "diagram": "overnight" },
+      "source": "experience/STATE-archive-2026-12.md L34 ('OVERNIGHT ... research run COMPLETE + morning report ready (2026-12-16 ~04:45 ET; unattended, idle-gated scheduler, owner asleep)'). Game-specific topic dropped for public copy."
+    },
+    {
+      "type": "event",
+      "date": "2026-12-17",
+      "era": "infra",
+      "tag": "infra",
+      "title": "Voice input, rebuilt",
+      "body": "The push-to-talk voice trigger is reworked to eliminate stuck-key delays — owner-verified the same evening: 'a much better implementation and it's working.'",
+      "visual": { "kind": "diagram", "diagram": "voice" },
+      "source": "experience/STATE-archive-2026-12.md L47 + L165 (Alt+S voice rebuild, 2026-12-17 ~18:45-18:48 ET). Keybind detail kept off the page."
+    },
+    {
+      "type": "event",
+      "date": "2026-12-18",
+      "era": "infra",
+      "tag": "infra",
+      "title": "512K context window goes live",
+      "body": "KV cache and context tuning for long-context serving: the 512K window is switched on — then A/B-benched two days later. Verdict: no measurable cost at house prompt sizes.",
+      "visual": { "kind": "diagram", "diagram": "context" },
+      "source": "experience/512k-context-experiment.md (L3: 'LIVE since 2026-12-18 17:29:46 ET'; L104-106: A/B bench 2026-12-20 ~01:15 ET, 'Verdict: PASS — the 512K window costs nothing measurable')."
+    },
+    {
+      "type": "event",
+      "date": "2026-12-18",
+      "era": "site-suite",
+      "tag": "site",
+      "title": "The site restructures, display-first",
+      "body": "The homepage becomes five full-viewport moments — one project at a time — with dedicated /projects pages carrying the details. A region-gated scroll engine lands the same day.",
+      "visual": { "kind": "diagram", "diagram": "moments" },
+      "source": "git 6922979 (v4 P1 display-first restructure) + git 3825901 (region snap engine), site repo, both 2026-12-18."
+    },
+    {
+      "type": "event",
+      "date": "2026-12-19",
+      "era": "site-suite",
+      "tag": "project",
+      "title": "Stream Deck suite goes public",
+      "body": "Three plugins for one Elgato Stream Deck, built to one convention: every tile shows real state — verified on hardware before deploy.",
+      "link": { "href": "/projects/stream-deck-utilities/", "label": "stream-deck-utilities" },
+      "visual": {
+        "kind": "image",
+        "src": "/assets/stream-deck-device.webp",
+        "alt": "Stream Deck tiles on a 15-key deck: NVIDIA states, live HWiNFO sensor tiles, the toggle, and an OFFLINE example",
+        "w": 2364,
+        "h": 1684
+      },
+      "source": "gh api repos/Pownque/hwinfosensors .created_at 2026-12-19T06:53:07Z (repo = stream-deck-utilities card per projects.json). Copy phrasing matches the site's own shipped detail-page intro. Visual: the site's own stream-deck moment asset, reused unmodified."
+    },
+    {
+      "type": "event",
+      "date": "2026-12-21",
+      "era": "site-suite",
+      "tag": "site",
+      "title": "Glow effects, verified on real pixels",
+      "body": "A capture-and-measure pipeline for the site's glow effects: verification happens on rendered frames with amplified inspection strips — never on estimates.",
+      "visual": { "kind": "diagram", "diagram": "glow-pipeline" },
+      "source": "experience/glowfx-demo-slate-spec.md (header dated 2026-12-21; references glow-worklog rounds 1+). Rounds continue through 12-26 (gradient-anti-banding pass)."
+    },
+    {
+      "type": "present",
+      "date": "2026-12-26",
+      "title": "Today",
+      "body": "Day 17 of the running build — projects public or live, the harness a daily driver at 512K, and a timeline that grows as the work does.",
+      "source": "projects.json statuses (read 2026-12-26) + machine date. Owner asked for this page 2026-12-26 ~02:25 ET."
+    }
+  ],
+  "nextItems": [
+    {
+      "type": "next",
+      "title": "Remote wake / self-healing startup",
+      "body": "Bring the harness back online from an offline state without touching the box — wake-on-LAN, boot-triggered self-heal, or an authenticated remote-boot hook.",
+      "source": "Already public site copy: /projects/ai-harness/ detail page 'what's next' list ([slug].astro L221). Not a new commitment — surfacing an existing public one."
+    },
+    {
+      "type": "next",
+      "title": "The balance shifts",
+      "body": "More real time on projects, less on harness setup — but this will change!",
+      "source": "owner statement 2026-12-26 ~02:30 ET (paraphrased per owner direction; his tone kept)."
+    },
+    {
+      "type": "next",
+      "title": "This timeline keeps running",
+      "body": "Every new artifact earns a dated entry. The roadmap grows with the build.",
+      "source": "Meta-intent of the roadmap page itself (owner request 2026-12-26: 'Start from first day to present'). Not an external commitment."
+    }
+  ]
+}

@@ -8,21 +8,41 @@
 // projects.json via the typed content collection (grounding gate unchanged).
 import { getCollection } from 'astro:content';
 import { statusKind } from '../lib/status';
+import MomentGlow from './MomentGlow.astro';
 
 const projects = (await getCollection('projects'))
   .sort((a, b) => a.data.order - b.data.order);
 
 // Per-project moment visuals (v4 asset phase 2026-12-18 — live captures /
 // real UI / repo previews, vision-verified). Dimensions recorded for CLS.
-const MOMENT_VISUALS: Record<string, { src: string; alt: string; w: number; h: number }> = {
+const MOMENT_VISUALS: Record<string, { src: string; alt: string; w: number; h: number; glowMask?: string }> = {
   'ticket-triage': {
     src: '/assets/ticket-triage-queue.webp', w: 3840, h: 2160,
     alt: 'Ticket Triage dashboard: the untriaged queue with live stats — 71 tickets, 62 triaged, confidence 0.84',
   },
   'ai-harness': {
     // cluster composite (owner 2026-12-19): homepage-only presentation —
-    // gilded terminal + logo ring + caduceus emblem, transparent silhouette
-    src: '/assets/archimedes-hero.webp', w: 1860, h: 1240,
+    // gilded terminal + logo ring + caduceus emblem, transparent silhouette.
+    // alpha asset history: the owner-pick iteration (Demo #4 2026-12-21)
+    // keyed the masked-bloom glow to this same asset; that bloom system was
+    // REMOVED 2026-12-26 (glow rework — owner: "remove the old glow
+    // effects"). GLOW UNION-MASK TRANSFER (2026-12-26, owner GO ~22:25 ET): the
+    // painted field's silhouette-mask source is now the DEDICATED union-snapped
+    // mask (glowMask below) — the demo winner's FILLED merged blob (window base
+    // UNION dilated marks UNION caduceus, per-pixel max) — NOT the composite's
+    // own alpha. The composite alpha is a union WITH transparent gaps (sparse
+    // ink marks): it painted edge bands + a hollow black middle instead of the
+    // owner-approved continuous halo ("C union isnt being used / black middle
+    // band"). Mask reproduced from the demo's baked shape C (build_demo.py).
+    // WAVE-2 (2026-12-23): (a) the archimedes emblem now composites BEHIND
+    // the terminal window (compose-archimedes-hero.py, owner: "in the
+    // background as I had it on the demo builder"); (b) the canvas is trimmed
+    // to the content bbox (1860x1240 -> 1635x1037) so the cluster fills the
+    // frame and the preview reads bigger — owner: "feels smaller than the
+    // other previews". w/h below MUST match the asset (CLS). Revert: restore
+    // archimedes-hero.webp.bak-wave2 + these attrs to w:1860 h:1240.
+    src: '/assets/archimedes-hero.webp', w: 1635, h: 1037,
+    glowMask: '/assets/archimedes-glow-union-mask.png',
     alt: 'Archimedes harness console ringed by the Hermes, Basalt, Qwen, and Tailscale marks, with the caduceus emblem inside the terminal',
   },
   'cmg-auto-accept': {
@@ -42,6 +62,23 @@ const MOMENT_VISUALS: Record<string, { src: string; alt: string; w: number; h: n
     alt: 'Stream Deck tiles on a 15-key deck: NVIDIA states, live HWiNFO sensor tiles, the toggle, and an OFFLINE example',
   },
 };
+
+// MomentGlow mask source per moment. ai-harness uses the DEDICATED union-snapped
+// glow mask (archimedes-glow-union-mask.png): the demo winner's FILLED merged
+// blob — terminal window base UNION the five dilated ink marks
+// (Hermes/Basalt/Qwen/Tailscale/Archimedes) UNION the caduceus emblem, per-pixel
+// max — reproduced from the demo's baked mask (glow-demo/build/build_demo.py
+// shape C). The composite's OWN alpha (archimedes-hero.webp) is a union WITH
+// transparent gaps and painted edge bands + a hollow middle (the defect this
+// transfer fixes). stream-deck runs flush with a proportional frame radius
+// (2.115%/2.969%); the framed moments match their 12px frame. Silhouettes ride
+// in ALPHA (RGBA mask, RGB flat white).
+const momentGlowMask = (id: string, glowMask?: string) =>
+  id === 'ai-harness' && glowMask
+    ? { shape: 'alpha' as const, mask: glowMask }
+    : id === 'stream-deck-utilities'
+      ? { shape: 'rect' as const, rxPct: 2.115, ryPct: 2.969 }
+      : { shape: 'rect' as const, radius: 12 };
 ---
 
 <div id="projects" class="projects">
@@ -70,7 +107,8 @@ const MOMENT_VISUALS: Record<string, { src: string; alt: string; w: number; h: n
           <a class="moment-details" href={href}>details →</a>
         </div>
         {v && (
-          <a class={`moment-visual${p.id === 'stream-deck-utilities' ? ' flush' : p.id === 'ai-harness' ? ' flush organic' : ''}`} href={href} tabindex="-1" aria-hidden="true">
+          <a class={`moment-visual${p.id === 'stream-deck-utilities' ? ' flush' : p.id === 'ai-harness' ? ' flush organic' : p.id === 'cmg-auto-accept' ? ' compact' : ''}`} href={href} tabindex="-1" aria-hidden="true">
+            <MomentGlow mg={momentGlowMask(p.id, v.glowMask)} />
             <img src={v.src} alt="" width={v.w} height={v.h} loading="lazy">
           </a>
         )}
@@ -96,7 +134,35 @@ const MOMENT_VISUALS: Record<string, { src: string; alt: string; w: number; h: n
     align-items:center;
     min-height:100svh;
     padding:clamp(48px,6vw,96px) 0;
-  }
+    /* BLEND-ISOLATION FIX (2026-12-27): the section carries .reveal →
+       animation-timeline:view(), which Chromium keeps as a compositing
+       isolation group even at rest (computed transform:none). That isolates
+       the MomentGlow canvas's mix-blend-mode:plus-lighter from the page
+       backdrop — the additive glow composites OPAQUELY (blue-to-black
+       falloff, owner verdict). Fix: paint the section with the page's own
+       --bg (#080808). The isolation group's backdrop is now identical to
+       the page, so plus-lighter blends additively against it — same visual
+       result as the glow-demo reference (static host, no isolation), zero
+       structural change, reveal animation untouched. The background is
+       pixel-identical to the page (var(--bg)) so it is invisible; the
+       former fa-fade alpha-ramp workaround in MomentGlow.astro is removed
+       (demo-verbatim alpha=255 restored). */
+    background:var(--bg);
+    /* RIGHT-OVERHANG BACKDROP (same fix, second half): the glow canvas
+       overhangs its host by GPAD=260px on every side (MomentGlow.astro),
+       but ai-harness's console is flush with the section's RIGHT edge —
+       so the right overhang strip (260px past the section box) lies
+       outside the --bg painted above. There the isolation group's
+       backdrop is transparent and plus-lighter composites the canvas's
+       ~zero-RGB far field as TRUE BLACK (measured luma 0 from 90px out,
+       demo reads 8). A zero-blur box-shadow of the SAME --bg offset
+       260px right extends the section's own paint — and thus the
+       isolation group's backdrop — over exactly that strip. Same colour
+       as the page → invisible on its own; paints below all descendants
+       → serves as the canvas's blending backdrop there. Keep 260px in
+       sync with GPAD in MomentGlow.astro. */
+    box-shadow:260px 0 0 0 var(--bg);
+    }
   .moment-text{min-width:0}
   .moment-num{margin-bottom:14px}
   .moment-name{font-size:clamp(30px,3.6vw,46px);font-weight:600;letter-spacing:-0.02em;line-height:1.06;margin:0 0 12px}
@@ -108,9 +174,12 @@ const MOMENT_VISUALS: Record<string, { src: string; alt: string; w: number; h: n
   .moment-tagline{font-size:clamp(15px,1.4vw,18px);line-height:1.5;color:var(--muted);max-width:54ch;margin:0 0 18px}
   .moment-highlights{margin:18px 0 22px;font-size:14.5px;max-width:54ch}
   .moment-highlights li{margin:6px 0}
-  .moment-details{font-family:var(--mono);font-size:14px;color:var(--gold-dim);text-decoration:none}
+  .moment-details{font-family:var(--sans);font-size:14px;color:var(--gold-dim);text-decoration:none}
   .moment-details:hover{text-decoration:underline}
-  .moment-visual{min-width:0;display:block}
+  /* position:relative = containing block for the MomentGlow painted field
+     (MomentGlow.astro — absolute/out-of-flow -> zero layout shift). Glow
+     landing 2026-12-26 (owner-approved fixed recipe C×T3l). */
+  .moment-visual{min-width:0;display:block;position:relative}
   /* The visual wrapper is an <a> — without this opt-out the global link hover
      language (M1 animated underline: currentColor gradient + a:hover
      text-decoration, global.css) paints a near-white 1px underline at the
@@ -118,33 +187,101 @@ const MOMENT_VISUALS: Record<string, { src: string; alt: string; w: number; h: n
      notches as stray white bars (owner-reported 2026-12-19). Same opt-out
      convention as .navbar nav a,.btn,.skip in global.css. */
   .moment-visual,.moment-visual:hover{background-image:none;text-decoration:none}
-  .moment-visual img{width:100%;height:auto;display:block;border:1px solid var(--border);border-radius:12px;background:#000;box-shadow:0 16px 48px -16px rgb(0 0 0/.55),0 0 0 0 rgb(255 255 255/0),0 0 0 0 rgb(255 255 255/0),0 0 0 0 rgb(255 255 255/0),0 0 0 0 rgb(255 255 255/0);transition:box-shadow .28s var(--ease-out)}
+  /* position:relative: the img is a positioned sibling that paints ABOVE the
+     MomentGlow canvas (tree order; both z-auto) so the additive glow stays a
+     halo around the visual instead of tinting it. Glow landing 2026-12-26.
+     REST SHADOW (owner ruling 2026-12-26 ~20:50 ET: "soft blakc glow shadow
+     when not hovered over"): this dark depth shadow IS the rest state, on
+     every moment. The 4 zeroed white slots that trailed it are REMOVED —
+     they existed only for slot-parity with the hover white ladder, which
+     this round deletes; being alpha-0 + zero-geometry their removal is
+     pixel-neutral at every width (incl. the 390px no-change target). The
+     box-shadow transition moves to the gated F6 block at the bottom of this
+     sheet (.16s vocabulary, reduced-motion = instant). */
+  .moment-visual img{position:relative;width:100%;height:auto;display:block;border:1px solid var(--border);border-radius:12px;background:#000;box-shadow:0 16px 48px -16px rgb(0 0 0/.55)}
   /* stream-deck moment runs flush (owner 2026-12-19): no frame, no radius --
-     the mockup's backdrop blends into the page; the base drop shadow and the
-     hover/tap glow layers stay. */
+     the mockup's backdrop blends into the page. It inherits the SAME base
+     rest shadow as the framed moments (consistent six-moment treatment,
+     owner ruling 2026-12-26); the hover glow is the MomentGlow painted
+     field (the proportional radius 2.115%/2.969% matches its rect mask). */
   .moment-visual.flush img{border:none;border-radius:2.115% / 2.969%;background:transparent}
   /* archimedes moment runs flush-organic (owner 2026-12-19): the cluster
      composite is an irregular silhouette -- box-shadow would paint a
-     rectangle around it, so the hover glow is a two-layer drop-shadow
-     that follows the alpha edge instead. */
-  .moment-visual.flush.organic img{border:none;border-radius:0;background:transparent;box-shadow:none;transition:filter .28s var(--ease-out)}
-  .moment-visual.flush.organic:hover img{box-shadow:none;filter:drop-shadow(0 0 20px rgb(107 163 227/.38)) drop-shadow(0 0 52px rgb(107 163 227/.18))}
-  /* Hover glow — owner direction 2026-12-19, rounds 3-5. The white glow sits
-     OVER the depth shadow (shadow stays; rounds 3-4 shipped it that way and the
-     owner validated the look). Round 5: the old 2-layer glow (22px/23.4% +
-     56px/14.4%) showed a transition kink where the tight layer handed off to
-     the wide one — "color banding between the glow transition layers" on dark
-     backgrounds. Fix: 4 layers with geometrically-spaced blurs (18/26/42/66,
-     ~x1.5 steps) and decaying alphas (14/17/11.5/5.5%) — the composite
-     falloff is near-exponential with no discrete handoff, so the bloom reads
-     as one smooth gradient. Same 5-slot count in both states (shadow + 4 glow
-     slots) so box-shadow still interpolates smoothly on hover. Alphas tuned
-     over two measured iterations against the 2-layer profile (approved look:
-     L~38 at 1px, ~25 at 15px, ~20 at 39px); transition zone (7-25px) matches
-     within ±1 unit, core ~+2 hotter, extent ~-1 tighter — both within
-     perceptual noise. The global dither overlay (global.css body::after)
-     fuzzes any residual 8-bit steps on top. */
-  .moment-visual:hover img{box-shadow:0 16px 48px -16px rgb(0 0 0/.55),0 0 18px -5px color-mix(in oklch,var(--text-bright) 14%,transparent),0 0 26px -8px color-mix(in oklch,var(--text-bright) 17%,transparent),0 0 42px -13px color-mix(in oklch,var(--text-bright) 11.5%,transparent),0 0 66px -21px color-mix(in oklch,var(--text-bright) 5.5%,transparent)}
+     rectangle around it. Glow history: primitive 2-layer (20px/.38 +
+     52px/.18 -- widest 8-bit plateau 10px) -> GEO .glow-sil 6-slot ladder
+     (plateau 5px, reach 93px) -> OWNER-PICK ITERATION (Demo #4, 2026-12-21):
+     the masked bloom — REMOVED 2026-12-26 (glow rework; owner: "remove the
+     old glow effects"), along with the <a>'s .glow-host wiring (the host
+     keeps position:relative via .moment-visual itself). The moment's glow
+     is now the MomentGlow painted field — hover-dynamic since the same
+     round (MomentGlow.astro) — and the <img> sits above it
+     (position:relative;z-index:2) so the glow bleeds out past the alpha
+     edge instead of tinting the subject. .glow-sil remains defined in
+     global.css as the GEO revert path. */
+  .moment-visual.flush.organic img{border:none;border-radius:0;background:transparent;box-shadow:none;position:relative;z-index:2}
+  /* REST SHADOW SHAPE — organic composite (owner ruling 2026-12-26: the
+     spec gives ai-harness a rest shadow too). box-shadow tracks the
+     border-box RECTANGLE; on a transparent-background cluster that paints
+     a dark rectangle around the artwork. filter:drop-shadow follows the
+     ALPHA silhouette instead (the technique this site already uses for the
+     irregular-composite hover glow), so the shadow hugs the terminal +
+     marks + caduceus cluster. Both variants were rendered side-by-side for
+     the owner (evidence: glow-rest-shadow-evidence-2026-12-26/
+     ai-harness-shadow-shape-*); silhouette-following is the shipped
+     recommendation. drop-shadow has no spread slot, so the blur is tuned
+     under the framed 48px for comparable depth (luma deltas in the round
+     report). DESKTOP-GATED (>1000px): at <=1000px the organic moment
+     keeps its pre-round shadow-less render (390px byte-identical target).
+     SHAPE RESHAPE (owner 2026-12-27, post-backdrop round: the organic
+     shadow "should just be draped around the sides and the bottom edge but
+     is bleeding out from all sides"): the rectangular moments' box-shadow
+     0 16px 48px -16px measures top 0 / sides 13 / bottom ~29px (the
+     owner's reference drape); the shipped 0 16px 38px drop-shadow measured
+     top ~30 / sides ~45 / bottom ~60px — an all-sides bleed. Empirical
+     Chromium reach for drop-shadow ~= 1.18*blur -/+ offset (calibrated on
+     the 38px-vs-23px same-geometry A/B: 23px still left a ~11px top band),
+     and drop-shadow has NO spread slot, so zeroing the top needs
+     offset >= 1.18*blur: final 0 20px 17px measures top ~0 / sides ~20 /
+     bottom ~40px — the drape reads sides+bottom like the rectangles
+     (sides/bottom run a bit heavier than 13/28 because there is no spread
+     inset; the alternative is the all-sides bleed). Same .55 depth; the
+     hover-zero rule keeps the SAME geometry (alpha-0 slot) so the .16s
+     filter swap stays in-place. */
+  @media (min-width:1001px){
+    .moment-visual.flush.organic img{filter:drop-shadow(0 20px 17px rgb(0 0 0/.55))}
+  }
+  /* wave-2 item 10 (owner 2026-12-23): the CMG popup capture is the tallest
+     preview (1200x914 ~= 1.31:1) and, framed at full column width, dominated
+     its moment — "feels bigger than the others". Smallest scoped fix: render
+     ONLY this moment's visual at 86% of the shared 7fr column, centered.
+     Artwork untouched; the 5fr/7fr grid and every other preview unchanged. */
+  .moment-visual.compact{width:86%;margin-inline:auto}
+  /* HOVER SWAP (owner ruling 2026-12-26 ~20:50 ET: "shadow removes and glow
+     effect applied when hovered over"). The old WHITE box-shadow ladder —
+     4 --text-bright color-mix slots at 18/26/42/66px — is REMOVED ENTIRELY:
+     the owner had already rejected it ("old banded"; the 19:29 ring-banded
+     white-halo artifact). Hover now does two things in one move:
+       (a) the rest shadow fades to alpha-0 IN PLACE — same geometry, one
+           slot -> one slot, so box-shadow interpolates smoothly (explicit
+           alpha-0 beat `none` for deterministic interpolation);
+       (b) the MomentGlow painted field (winner recipe C×T3l, flat 1.3,
+           zero-clip) fades in over the same .16s.
+     Leave reverses both. Organic moments swap their drop-shadow instead of
+     box-shadow (their box-shadow is none at every width). ALL gated
+     >1000px — the glow canvases only exist there, so the swap and the glow
+     gate stay in lockstep. Transition HARMONIZED from the old .28s to the
+     F6 .16s cubic-bezier(.22,1,.36,1) vocabulary so shadow-out and
+     glow-in read as ONE coordinated swap (decision documented in the round
+     report); declared only under prefers-reduced-motion: no-preference —
+     reduced motion swaps INSTANTLY, the same convention MomentGlow uses. */
+  @media (min-width:1001px){
+    .moment-visual:hover img{box-shadow:0 16px 48px -16px rgb(0 0 0/0)}
+    .moment-visual.flush.organic:hover img{filter:drop-shadow(0 20px 17px rgb(0 0 0/0))}
+  }
+  @media (min-width:1001px) and (prefers-reduced-motion: no-preference){
+    .moment-visual img{transition:box-shadow .16s var(--ease-out)}
+    .moment-visual.flush.organic img{transition:filter .16s var(--ease-out)}
+  }
   @media (max-width:1000px){
     .moment{grid-template-columns:1fr;min-height:0;gap:28px;padding:clamp(44px,9vw,72px) 0}
   }

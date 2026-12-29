@@ -214,3 +214,26 @@ import Descent from '../components/Descent.astro';
     })();
   </script>
 </Layout>
+
+<style is:global>
+  /* ==================================================================
+     PLAIN-BLACK HOME PAGE — owner order 2026-12-27 (~00:10 ET):
+     "make the home page temporarily our black color and remove the
+     gradient for now." Same treatment as roadmap.astro / [slug].astro
+     (owner-approved ~22:20 ET for projects + roadmap): (1) kill the
+     body CSS fade gradient (global.css ~445, rgba(26,123,231) wash
+     peaking ~15% alpha mid-page) and (2) hide the #fade-dither canvas
+     Layout's script paints on every page. Page background = plain --bg
+     at rest. Desktop tier (min-width:1001px) per the standing
+     mobile-freeze — below 1001px the atmosphere stays (390px render
+     byte-identical). "For now" = delete this block to restore.
+     !important REQUIRED: Layout's dither script sets INLINE
+     display:block on the canvas (Layout.astro:110 cssText) — inline
+     beats any plain stylesheet rule, so !important is the only lever.
+     Mirrors roadmap/[slug] — keep all three blocks in sync.
+     ================================================================== */
+  @media (min-width:1001px){
+    body{background-image:none}
+    #fade-dither{display:none!important}
+  }
+</style>
