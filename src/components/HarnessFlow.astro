@@ -856,7 +856,10 @@ const chainLinks = [
     min-height: 320px;
     padding: 0;
     overflow: hidden;
-    background: var(--surface);
+    background: var(--bg); /* was var(--surface) — owner 2026-12-30 ~16:40:
+    the stage paint must match the site black the navbar/everywhere else
+    uses; --surface reads lighter + blue-tinted beside the header (second
+    pass: the 16:05 fix killed the body atmosphere, this kills the stage) */
   }
 
   .hf-chart {
