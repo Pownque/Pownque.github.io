@@ -540,6 +540,61 @@
                             // the tail origin is off-screen in ALL modes now)
   const MARGIN = 90;        // off-canvas draw margin (px)
 
+  // ---- MOBILE-VARIANT ROUTE tunables (owner mobile-ribbon directive
+  // 2026-12-30 ~17:00 ET, verbatim): "Can we make a mobile friendly version
+  // of the ribbon effect that only loads on the mobile version of the site
+  // and leaves the desktop version untouched." ROOT CAUSE this fixes: the
+  // desktop BL->TR corner anchors pinned the band at ~86% of canvas H at
+  // scroll start (off-screen behind the bottom auto-scroll cluster + fade on
+  // phones), and the desktop harmonics (~2-3.5k px wavelengths) are 4-6x the
+  // ~580px portrait viewport window (no visible weave — a near-straight
+  // stripe creeping along the shallow diagonal). The <=1000px gate (the site
+  // mobile convention — MOBILE_MQ in index.astro) swaps the route for a
+  // mid-canvas corridor at BOTH phone orientations and raises the harmonic
+  // frequencies so the fabric weaves visibly through the timeline. Desktop
+  // (>=1001px) is BYTE-IDENTICAL: cacheGeometry's else branch rewrites the
+  // cache vars to these exact const values (same doubles, same expression
+  // trees — capture-parity proven). Determinism contract untouched: every
+  // value below is a pure f(u)/f(H) constant — no time/random/state.
+  const MOBILE_MQ = (typeof window.matchMedia === 'function')
+    ? window.matchMedia('(max-width: 1000px)') : null;
+  const MOB_Y0_F = 0.58;       // bottom-left anchor y (fraction of H)
+  const MOB_Y1_F = 0.40;       // top-right anchor y (fraction of H)
+  const MOB_SAG_F = 0.05;      // garland sag at mid-path (fraction of H)
+  const MOB_UNDA_F1 = 13;      // slow undulation cycles/path (~1.05k px wl)
+  const MOB_UNDA_A1_F = 0.045; // slow undulation amplitude (fraction of H)
+  const MOB_UNDA_F2 = 22;      // medium undulation cycles/path (~620 px wl)
+  const MOB_UNDA_A2_F = 0.032; // medium undulation amplitude (fraction of H)
+  const MOB_W_CYC1 = 10;       // slow weave cycles/path (~1.37k px wl)
+  const MOB_W_CYC2 = 20;       // fast weave cycles/path (~680 px wl)
+  // MOBILE tail re-parameterization. The ribbon's leading edge (tip) traces
+  // screen_x = -TAIL_OVER + p*(W - 60 + TAIL_OVER) over scroll progress
+  // p:0->1 (derivation: tip = pathX0 + extent*spanX - scrollLeft, extent~p,
+  // spanX-maxScroll = W-60+TAIL_OVER). Desktop (W>=1001): the sweep is wide,
+  // tip enters screen by p~0.08 and the band grows to ~96% width. A 390px
+  // phone with the desktop TAIL_OVER=120 leaves the tip OFF-SCREEN-LEFT
+  // until p = 120/(390+60) = 0.27 — the ribbon is COMPLETELY ABSENT for the
+  // first quarter of the sequence (owner video: "off screen ... mainly at the
+  // start"; confirmed by capture: zero ribbon pixels at 10%/25% scroll).
+  // MOB_TAIL_OVER=0 pins the tip to screen_x = p*(W-60) >= 0 for ALL p —
+  // on-screen from the first scroll — and the band's LEFT end still rides
+  // off-screen (path origin u=0 sits at screen x = -scrollLeft < 0 once
+  // scrolled), so the tail stays clipped by the screen edge (organic-round
+  // item 1 preserved; no hard ribbon end at the border). Desktop pathX0
+  // stays -TAIL_OVER, bit-identical.
+  const MOB_TAIL_OVER = 0;
+  // MOBILE leading-edge taper. Desktop TAPER_END (0.065 = 847px of path) is
+  // tuned for a band that grows to ~1300px; on a phone the whole visible
+  // window is only W+2*MARGIN ~ 570px, so a desktop-width taper would crush
+  // the band's alpha to ~0 everywhere (env multiplies the chase boost too —
+  // see the render passes). With the head pinned to the window's right edge
+  // (extent=uVisMax, below), a 0.02 taper (~260px) leaves the left ~310px of
+  // the window at env=1 (full-bright fabric) and dissolves the last ~260px
+  // into the leading edge, where boost*env still peaks ~200px behind the tip
+  // — so the additive chase bloom stays ON-screen at the leading edge. Pure
+  // f(orientation) constant; desktop keeps TAPER_END bit-for-bit.
+  const MOB_TAPER_END = 0.02;
+
   // ---- ORGANIC-ROUND tunables KEPT (owner critique 2026-12-30 ~03:30 ET;
   // the organic motion is what makes the ribbon "naturally ebb and flow"):
   // tail off-screen origin, amplitude swell, heading meander, arc-length
@@ -609,11 +664,17 @@
     const c = Math.max(0, Math.min(1, t));
     return c * c * (3 - 2 * c);
   };
+  // MOBILE-VARIANT cache swaps (cacheGeometry rewrites these per the
+  // <=1000px gate). The initializers ARE the desktop const values, so on
+  // desktop — and before the first cache pass — every read is bit-identical
+  // to the old const references.
+  let taperEnd = TAPER_END;   // leading-edge alpha taper (fraction of path)
+  let isMobile = false;       // <=1000px gate result (head-mapping swap)
   // alpha envelope: soft dissolve at the leading edge (u = extent). The
   // start-edge taper is gone for ALL modes (NATURAL ROUND): the tail origin
   // sits off-screen left (TAIL_OVER — clipped by the screen edge), so the
   // u=0 terminus is never in view; no fade-in, no hard cut.
-  const env = (u, extent) => smooth((extent - u) / TAPER_END);
+  const env = (u, extent) => smooth((extent - u) / taperEnd);
   const boost = (u, uc) => {
     const d = u - uc;
     return Math.exp(-(d * d) / (2 * SIG_BOOST * SIG_BOOST));
@@ -643,6 +704,17 @@
   let arcN = 0;          // arc table sample count
   let arcTotal = 1;      // total centerline arc length (px)
   let mexCyc1 = 1, mexCyc2 = 1; // meander cycles in u (from x px, cache time)
+  // MOBILE-VARIANT route harmonics (cache-time swaps). The route functions
+  // below read these instead of the NATURAL/FLOW/ORGANIC consts; the
+  // initializers ARE those const values, and cacheGeometry rewrites them per
+  // the <=1000px gate (mobile corridor) or back to the consts (desktop —
+  // same doubles, bit-identical render). Declared here (after the consts at
+  // ~487-528, before the route-function closures at ~700+) so every call
+  // site sees initialized bindings.
+  let routeSag = ROUTE_SAG;
+  let undaF1 = UNDA_F1, undaA1 = UNDA_A1;
+  let undaF2 = UNDA_F2, undaA2 = UNDA_A2;
+  let wCyc1 = W_CYC1, wCyc2 = W_CYC2;
   let strandSw = [];     // per-strand width positions (UNIFORM grid)
 
   // ---- METHOD A (PERF ROUND 2026-12-30): per-frame hoist buffers --------
@@ -718,10 +790,10 @@
   // path visibly flows up and down along its length.
   const undulateY = (u) =>
     Math.sin(Math.PI * u) *
-    (UNDA_A1 * Math.sin(TAU * (UNDA_F1 * u + UNDA_P1)) +
-      UNDA_A2 * Math.sin(TAU * (UNDA_F2 * u + UNDA_P2)));
+    (undaA1 * Math.sin(TAU * (undaF1 * u + UNDA_P1)) +
+      undaA2 * Math.sin(TAU * (undaF2 * u + UNDA_P2)));
   const routeBaseY = (u) =>
-    routeY0 + (routeY1 - routeY0) * u + ROUTE_SAG * Math.sin(Math.PI * u) +
+    routeY0 + (routeY1 - routeY0) * u + routeSag * Math.sin(Math.PI * u) +
     undulateY(u);
   const routeAmp = (u) => routeAmpBase * taperEnv(u);
   // (4a organic, kept) amplitude swell — pure f(x) on the path: the ebb and
@@ -734,8 +806,8 @@
   };
   const weaveY = (u) =>
     routeAmp(u) * swellAt(u) *
-    (W_MIX1 * Math.sin(TAU * (W_CYC1 * u + W_PH1)) +
-      W_MIX2 * Math.sin(TAU * (W_CYC2 * u + W_PH2)));
+    (W_MIX1 * Math.sin(TAU * (wCyc1 * u + W_PH1)) +
+      W_MIX2 * Math.sin(TAU * (wCyc2 * u + W_PH2)));
   // (4b organic, kept) heading meander — single global pool share x the end
   // taper (the drift continues along the whole route, settling at anchors)
   const meanderY = (u) =>
@@ -760,13 +832,46 @@
   const cacheGeometry = () => {
     if (!tl) return false;
     const scrollW = track.scrollWidth;
+    // ---- MOBILE-VARIANT ROUTE gate (owner mobile-ribbon directive
+    // 2026-12-30 ~17:00 ET). At <=1000px (BOTH phone orientations — a phone
+    // is <=1000px wide in portrait AND landscape) the route harmonics +
+    // anchors + tail swap to the mid-canvas corridor / portrait set above;
+    // at >=1001px the else branch rewrites the cache vars to the EXACT
+    // desktop const values (ROUTE_SAG / UNDA_* / W_CYC*) and pathX0 stays
+    // -TAIL_OVER — identical doubles feeding identical expression trees, so
+    // the desktop render is bit-for-bit unchanged (capture-parity gate). The
+    // gate is re-evaluated on EVERY cache pass (resize / ResizeObserver /
+    // rotation), so an orientation flip or a desktop<->mobile resize re-fits
+    // correctly. Pure f(u)/f(H) constants — the scroll-pure determinism
+    // contract is untouched.
+    const mob = MOBILE_MQ ? MOBILE_MQ.matches : false;
+    // head-mapping + taper swaps (see the isMobile / taperEnd decls and the
+    // extent computation in draw()/drawGL()): mobile pins the head to the
+    // window's right edge with a short taper; desktop keeps the arc-length
+    // head + full taper. Both are pure f(orientation) — determinism intact.
+    isMobile = mob;
+    taperEnd = mob ? MOB_TAPER_END : TAPER_END;
     // path x span (content coords): the tail ORIGIN sits off-screen left
     // (content x = -TAIL_OVER; the mesh runs past the viewport edge and is
     // clipped by the screen — organic-round item 1, now universal) and the
-    // finish holds PATH_X1_MARGIN from the content right edge.
-    pathX0 = -TAIL_OVER;
+    // finish holds PATH_X1_MARGIN from the content right edge. MOBILE:
+    // MOB_TAIL_OVER=0 re-anchors the origin at content x=0 so the woven tip
+    // is on-screen from the first scroll (derivation + rationale at the
+    // MOB_TAIL_OVER const above).
+    pathX0 = mob ? -MOB_TAIL_OVER : -TAIL_OVER;
     spanX = Math.max(1, scrollW - PATH_X1_MARGIN - pathX0);
     WID = Math.max(WID_MIN, Math.min(WID_MAX, H * WID_F));
+    if (mob) {
+      routeSag = H * MOB_SAG_F;
+      undaF1 = MOB_UNDA_F1; undaA1 = H * MOB_UNDA_A1_F;
+      undaF2 = MOB_UNDA_F2; undaA2 = H * MOB_UNDA_A2_F;
+      wCyc1 = MOB_W_CYC1;  wCyc2 = MOB_W_CYC2;
+    } else {
+      routeSag = ROUTE_SAG;
+      undaF1 = UNDA_F1; undaA1 = UNDA_A1;
+      undaF2 = UNDA_F2; undaA2 = UNDA_A2;
+      wCyc1 = W_CYC1; wCyc2 = W_CYC2;
+    }
     // ---- NATURAL route cache (NATURAL ROUND): ONE flowing BL->TR curve,
     // no DOM measurement — the ribbon rides BEHIND the content (owner: "It
     // can go behind the text fields as it did in the initial run"), so the
@@ -780,8 +885,16 @@
     // anchors: bottom-left / top-right. The END-tapered extent reserves the
     // corner clearance, so the fabric STARTS at the bottom-left and STOPS at
     // the top-right (hard endpoints, owner) while the full-amplitude flow
-    // stays on-screen mid-path.
+    // stays on-screen mid-path. MOBILE: the corridor anchors hold the band
+    // mid-canvas (the desktop corner anchors pinned it at ~86% of H at
+    // scroll start — off-screen behind the bottom cluster on phones).
     const setAnchors = () => {
+      if (mob) {
+        routeY0 = H * MOB_Y0_F;   // bottom-left anchor (mid-canvas corridor)
+        routeY1 = H * MOB_Y1_F;   // top-right anchor
+        if (routeY0 - routeY1 < 40) { const c = (routeY0 + routeY1) / 2; routeY0 = c + 20; routeY1 = c - 20; }
+        return;
+      }
       const extEnd = (routeAmpBase * END_TAPER * SW_MAX +
                       routeMeaAmp * END_TAPER + WID) * WEAVE_PER;
       routeY0 = H - BOT_MARGIN - extEnd;   // bottom-left anchor
@@ -952,14 +1065,31 @@
     // (bit-identical doubles). drawGL() carries the identical change
     // (shared-math contract: both renderers, one start behavior).
     const FLOOR = 0.05;
-    const extent = track.scrollLeft > 0
-      ? sToU(Math.max(p, FLOOR) * arcTotal)
-      : 0; // drawn fabric spans u in [0, extent]
-
     // visible u window from the viewport (x_content(u) = pathX0 + u*spanX is
     // monotonic in u; canvas x = content x - scrollLeft)
     const uVisMin = (track.scrollLeft - MARGIN - pathX0) / spanX;
     const uVisMax = (track.scrollLeft + W + MARGIN - pathX0) / spanX;
+    // MOBILE-VARIANT head mapping (owner mobile-ribbon directive 2026-12-30
+    // ~17:00 ET): desktop weaves the head in via arc length — sToU(max(p,
+    // FLOOR)) — so the tip sweeps the screen and the band GROWS from the
+    // left. On a ~390px phone that sweep is only W-60px wide, so through
+    // most of the sequence the visible band is a narrow sliver sitting in
+    // the leading-edge taper (env->0 near the tip, bright tail off-screen
+    // left) — the ribbon reads ABSENT (owner video: "off screen ... mainly
+    // at the start"; confirmed by capture: no band at 10%/25% scroll).
+    // Mobile instead pins the head to the window's RIGHT edge (extent=
+    // uVisMax, capped at the route terminus u=1): the band spans the FULL
+    // visible window at every scrollLeft>0 — no off-screen gap, ever — the
+    // leading edge + chase bloom ride the right edge, and the weave reads
+    // as the window travelling the route (y flows) through the raised
+    // harmonics. scrollLeft=0 still FULLY STOWS (extent=0 -> u1<=u0
+    // early-out; START-SEQUENCE FIX preserved: the band appears instantly
+    // at its full window-spanning size on the first scroll). extent stays
+    // pure f(scrollLeft); desktop (isMobile=false) keeps the identical sToU
+    // expression — bit-for-bit unchanged.
+    const extent = track.scrollLeft > 0
+      ? (isMobile ? Math.min(uVisMax, 1) : sToU(Math.max(p, FLOOR) * arcTotal))
+      : 0; // drawn fabric spans u in [0, extent]
     const u0 = Math.max(0, uVisMin);
     const u1 = Math.min(extent, uVisMax);
     if (u1 <= u0) return; // nothing woven in view
@@ -1880,11 +2010,15 @@ void main() {
     // stub/bloom/mesh pixels anywhere; any scrollLeft>0 -> the start stub
     // is instantly present at its full former size. Pure f(scrollLeft);
     // bit-identical mapping for every scrollLeft>0.
-    const extent = track.scrollLeft > 0
-      ? sToU(Math.max(p, FLOOR) * arcTotal)
-      : 0;
     const uVisMin = (track.scrollLeft - MARGIN - pathX0) / spanX;
     const uVisMax = (track.scrollLeft + W + MARGIN - pathX0) / spanX;
+    // MOBILE-VARIANT head mapping — IDENTICAL to draw()'s (shared-math
+    // contract): mobile pins the head to the window's right edge (extent=
+    // uVisMax capped at u=1) so the band spans the FULL window at every
+    // scrollLeft>0; desktop keeps the arc-length head sToU(max(p,FLOOR)).
+    const extent = track.scrollLeft > 0
+      ? (isMobile ? Math.min(uVisMax, 1) : sToU(Math.max(p, FLOOR) * arcTotal))
+      : 0;
     const u0 = Math.max(0, uVisMin);
     const u1 = Math.min(extent, uVisMax);
     const clearDefault = () => {

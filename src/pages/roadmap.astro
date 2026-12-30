@@ -1942,4 +1942,35 @@ Page background = plain --bg at rest. ALL WIDTHS (owner mobile-parity
      ================================================================== */
   body{background-image:none}
   #fade-dither{display:none!important}
+
+  /* ==================================================================
+     LANDSCAPE HEADER AUTO-HIDE (owner mobile-ribbon directive
+     2026-12-30 ~17:00 ET, verbatim): "I think if the header bar auto
+     hides itself in landscape orientation this will help give us some
+     extra room. Header should remain visible in portrait orientation so
+     users can navigate the site and dont get soft locked on this webpage."
+     At <=1000px wide AND landscape (phone-class landscape: 844x390,
+     926x428) the sticky navbar is display:none — it reclaims its ~64-65px
+     of vertical room for the timeline. fitNav() then measures the hidden
+     bar as 0 -> --rm-nav-h:0px -> .rm grows to 100dvh, and the ribbon's
+     ResizeObserver re-fit on .rm-tl picks up the new canvas height (the
+     mobile-variant route re-caches at the taller H). PORTRAIT is UNTOUCHED
+     (the orientation:landscape predicate never matches in portrait) — the
+     header stays visible so users can navigate and never get soft-locked.
+     Escape hatches while hidden: the '← site' back link (.rm-back, intro
+     panel — scroll left to it) and rotating back to portrait. The
+     roadmap's OWN progress bar (.rm-progress-fill) is independent of the
+     navbar's ::after line, so progress feedback survives the hide.
+     ROADMAP-SCOPED: this is:global block is emitted only on /roadmap/, so
+     the site-wide navbar is unaffected on every other page. SITE-WIDE
+     OPTION (flagged for the owner, NOT decided unilaterally): the same
+     rule in global.css / Navbar.astro would hide the header in landscape
+     on every route.
+     Cascade-safe: global.css's .navbar root rule (line ~549) sets
+     position/top/z-index/background/border but NEVER display, so this
+     display:none is the only declaration for that property — no
+     specificity/order battle. ================================================================== */
+  @media (max-width: 1000px) and (orientation: landscape) {
+    .navbar { display: none; }
+  }
 </style>
