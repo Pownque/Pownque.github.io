@@ -1404,10 +1404,12 @@ python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</
      15% alpha mid-page) and (2) the #fade-dither canvas Layout's script
      paints on every page (mirrors the same fade, opaque, S-scaled on
      short pages). Page background = plain --bg (#080808) at rest.
-     Desktop tier only (min-width:1001px = the snap engine's MOBILE_MQ
-     gate) — the 390px render stays byte-identical per the standing
-     mobile-freeze rule; if the owner lifts the freeze, drop the
-     wrapper. "FOR NOW" = tombstone: restoring the atmosphere on these
+ALL WIDTHS — the owner lifted the freeze 2026-12-30 ~15:37 ET
+      (mobile-parity directive: "I want the mobile site to have full parity
+      to the website on the desktop version"); the desktop-tier wrapper
+      (min-width:1001px) left the fade wash + dither visible below 1001px
+      on phones — the mobile gradient-sliver defect class. "FOR NOW" =
+      tombstone: restoring the atmosphere on these
      pages = delete this block. The dither script still runs (draws into
      the hidden canvas — invisible, cheap); gating it inside
      Layout.astro is the follow-up only if this is ever revisited.
@@ -1417,10 +1419,8 @@ python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</
      any plain stylesheet rule, so the served display:none never applied (computed
      display stayed 'block' at 1920 while the rule was served). !important is the
      only stylesheet lever over an inline style. */
-  @media (min-width:1001px){
-    body{background-image:none}
-    #fade-dither{display:none!important}
-  }
+  body{background-image:none}
+  #fade-dither{display:none!important}
 </style>
 
 <script is:inline>

@@ -1923,11 +1923,13 @@ for (const p of placed) {
      diff: (1) kill the body CSS fade gradient (global.css ~445,
      rgba(26,123,231) wash peaking ~15% alpha mid-page) and (2) hide
      the #fade-dither canvas Layout's script paints on every page.
-     Page background = plain --bg at rest. Desktop tier
-     (min-width:1001px) per the standing mobile-freeze — below 1001px
-     the atmosphere stays (390px render byte-identical). "For now" =
-     delete this block to restore. Mirrors [slug].astro — keep both
-     blocks in sync if either changes. The ~21:42 era-band fill
+Page background = plain --bg at rest. ALL WIDTHS (owner mobile-parity
+     directive 2026-12-30 ~15:37 ET: "I want the mobile site to have full
+     parity to the website on the desktop version") — the old desktop-tier
+     scoping left the atmosphere visible below 1001px on phones (the mobile
+     gradient-glow defect class the owner reported on the timeline).
+     "For now" = delete this block to restore. Mirrors [slug].astro — keep
+     both blocks in sync if either changes. The ~21:42 era-band fill
      removal above stays (different surface: section tints vs the
      page-wide atmosphere wash).
      !important REQUIRED (probe-verified ~22:30 ET): Layout's dither
@@ -1938,8 +1940,6 @@ for (const p of placed) {
      an inline style. The ~21:33 [slug].astro block carried the same
      dead rule — both fixed together.
      ================================================================== */
-  @media (min-width:1001px){
-    body{background-image:none}
-    #fade-dither{display:none!important}
-  }
+  body{background-image:none}
+  #fade-dither{display:none!important}
 </style>

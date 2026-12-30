@@ -1,0 +1,565 @@
+---
+// ShootingStars.astro — owner directive 2026-12-30 ~15:22 ET (homepage) +
+// ~16:10 ET (map-hub application, verbatim): "I would like the shooting
+// stars dynamic effect we're working on to be applied to this page as well"
+// (the /map/ gateway page). Original homepage directive verbatim: "in the
+// background there is small shooting stars That will cross the screen in a
+// subtle but interesting way... relatively infrequent so that it's not
+// super intrusive to the visitors... something they will notice every now
+// and then and see as interesting. They should be able to cross at any
+// point from top to bottom as long as they don't cross in the actual Earth
+// picture at the bottom because that wouldn't make sense. So we're not
+// spawning them in off the view space that the user is currently scrolled
+// on. If you're going to spawn one in, just have it be in the actual
+// viewable space. So we're not wasting resources off screen. This will fit
+// the space theme."
+//
+// GPU PIPELINE ADDENDUM (owner ~15:30 ET, verbatim): "We can use the new
+// web GPU pipeline that we use for our other dynamic graphics to make sure
+// that the performance is good" — built on the RibbonWeave-proven WebGL2
+// pattern: instanced CPU-geometry upload + capsule-SDF shaders (the line
+// program is RibbonWeave's, verbatim), ONE additive instanced draw per
+// frame while a streak is live. SILENT CANVAS2D FALLBACK via the same
+// throwaway-canvas WebGL2 probe (a canvas holds only one context type, so
+// the probe runs BEFORE the real canvas is committed; any failure -> the
+// 2D path renders, the site never breaks). GPU principle is the STANDING
+// site architecture: no NEW Canvas2D dynamic elements — the 2D path is a
+// fallback safety net only.
+//
+// MECHANICS (owner's three named constraints, grounded):
+// (1) SPAWN INSIDE THE CURRENT VIEWPORT — scroll-aware: the canvas is
+//     position:fixed inset:0, so spawn/travel coordinates are viewport
+//     coordinates at the user's CURRENT scroll; nothing is ever drawn
+//     outside the visible rect (the whole streak footprint is sampled
+//     against the viewport inset before a spawn is accepted).
+// (2) AVOIDANCE ZONE — per-page mount option `avoid` (comma-separated
+//     selectors). Homepage mounts avoid=".earth" (the Earth-limb img in
+//     Descent.astro — the "actual Earth picture at the bottom"); the map
+//     hub mounts avoid=".mg-text" (the two gateway link text rects — stars
+//     stay behind content and never cross the link text). Rects are
+//     measured LIVE at each spawn (getBoundingClientRect, viewport coords)
+//     + a 26px margin; the full streak footprint segment (tail end -> head
+//     end) is point-sampled against the inflated rects; any intersection
+//     rejects the candidate (rejection sampling, up to 48 tries, then the
+//     cycle is skipped — a missed spawn is invisible, a crossed Earth is
+//     not).
+// (3) CADENCE — one streak at a time; interval randomized ~2-8s (avg ~5s);
+//     first spawn ~1-3s after load. TEST-PHASE setting (OWNER-DIRECTED
+//     2026-12-30; was ~20-60s / ~5-15s) — restore those values to revert.
+//
+// COORDINATOR DEFAULTS (flagged for owner review at landing): streak
+// lifetime ~0.8-1.6s; thin bright head + fading tail (12 tapered capsule
+// sub-segments, alpha ~ (1-s)^1.7 along the tail, low peak alpha 0.55,
+// head-segment boost); slight angle variance (travel direction ~90 deg
+// +/-26 deg — "cross at any point from top to bottom"); travel length
+// scales with the viewport (~0.28-0.5 of min(vw,vh), clamped 140-640px);
+// palette from the site's warm-white/gilded direction — head warm white
+// rgb(255,247,226) drifting to soft gold rgb(255,238,198) at the tail
+// (HeroLoop/RibbonWeave WC-family constants; --gold token RENDERS the
+// site blue, so the gold direction uses the warm-white constants, not the
+// misnomer token). Whole-streak envelope fades in over the first ~12% of
+// life and out over the last ~25% (no hard cut anywhere).
+//
+// MOTION GATES (site language, all standing rules carried):
+// - <script is:inline> (ad-blocker rule — zero network requests, never an
+//   external chunk).
+// - Canvas behind content: z-index -1 family (ribbon/dither precedent —
+//   body's background propagates to the canvas because html has none, so
+//   negative-z content still paints above the page black and behind ALL
+//   in-flow content). pointer-events:none, aria-hidden.
+// - NO idle rAF: the scheduler is a setTimeout chain; rAF runs ONLY while
+//   a streak is live (~1s), then stops. Hidden tab -> the in-flight streak
+//   is aborted + cleared and scheduling pauses (resumes on visible).
+//   IntersectionObserver on the slot keeps the pause pattern (a fixed
+//   canvas always intersects; the wiring is kept for convention).
+// - prefers-reduced-motion = FULLY OFF: the scheduler never starts (and a
+//   live toggle stops it). This is an a11y gate at ALL widths — not a
+//   mobile-parity exception.
+// - MOBILE: the subtle effect is kept at every width (owner mobile-parity
+//   directive 2026-12-30 ~15:37 ET). Effect-not-layout: the canvas is
+//   fixed + pointer-events:none, so overflow stays 0 and layout is
+//   unchanged at 390/768/1080 (gates verify).
+//
+// TEST HATCHES (query param ?stars=): default = production behavior;
+//   off    -> component fully disabled (A/B baseline);
+//   fast   -> cadence compressed to ~1.2-2.8s (verification only);
+//   test   -> fast + exposes window.__ss debug hook {force, state,
+//            count, gl} for headless motion/avoidance verification.
+//   Unknown values -> production behavior.
+//
+// DETERMINISM: unlike RibbonWeave (scroll-pure contract), stars are an
+// AMBIENT time-based effect by owner design ("relatively infrequent ...
+// every now and then") — Math.random cadence/geometry is inherent; no
+// scroll coupling, no accumulated render state (each frame is pure
+// f(streak params, elapsed)).
+//
+// REVERT: delete the mount line from the page (index.astro / map.astro)
+// or delete this component. Per-page backups: *.bak-shootingstars-*.
+const { avoid = '' } = Astro.props; // per-page avoidance selectors (comma-separated)
+---
+
+<div class="ss-slot" aria-hidden="true" data-avoid={avoid}>
+  <canvas class="ss-canvas"></canvas>
+</div>
+
+<style>
+  .ss-slot {
+    position: fixed;
+    inset: 0;
+    z-index: -1; /* behind ALL content, in front of the page background —
+                    ribbon/dither precedent (see header). */
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .ss-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+</style>
+
+<script is:inline>
+(() => {
+  let tries = 0;
+  const start = () => {
+    const slot = document.querySelector('.ss-slot');
+    const cv = slot ? slot.querySelector('.ss-canvas') : null;
+    if (!slot || !cv) {
+      if (tries++ < 30) { setTimeout(start, 100); }
+      else { console.warn('ShootingStars: .ss-slot/.ss-canvas not found; stars idle.'); }
+      return;
+    }
+
+    // ---- test hatches (?stars=off|fast|test) ----
+    const qs = new URLSearchParams(location.search);
+    const hatch = (qs.get('stars') || '').toLowerCase();
+    if (hatch === 'off') return;
+    // '2d' = verification hatch: force the Canvas2D fallback path (skip the
+    // WebGL2 probe) + fast cadence + test hook, so the fallback renderer can
+    // be proven headlessly. Production never uses it.
+    const FORCE2D = hatch === '2d';
+    const FAST = (hatch === 'fast' || hatch === 'test' || FORCE2D);
+    const TESTHOOK = hatch === 'test' || FORCE2D;
+
+    // ---- reduced motion: FULLY OFF (a11y gate, all widths) ----
+    const rmq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (rmq.matches) return; // scheduler never starts
+
+    // ---- tunables (ALL iteration hooks live here; coordinator defaults
+    // flagged for owner review in the header) ----
+    const INT_MIN = FAST ? 1200 : 2000;    // inter-streak interval ms
+    const INT_MAX = FAST ? 2800 : 8000;    // random avg ~5s (TEST PHASE, owner 12-30)
+    const FIRST_MIN = FAST ? 800 : 1000;   // first-spawn delay after load
+    const FIRST_MAX = FAST ? 2000 : 3000;  // TEST PHASE: first streak lands ~1-3s
+    const LIFE_MIN = 800, LIFE_MAX = 1600; // streak lifetime ms
+    const NSEG = 12;                        // tapered tail sub-segments
+    const PEAK_A = 0.55;                    // low peak alpha (subtle)
+    const AM = 26;                          // avoidance margin px
+    const VM = 10;                          // viewport inset margin px
+    const HEAD_RGB = [255, 247, 226];       // warm white (WC family)
+    const TAIL_RGB = [255, 238, 198];       // soft gold direction
+    const rand = (a, b) => a + Math.random() * (b - a);
+
+    // ---- avoidance selectors (per-page mount option) ----
+    const avoidSel = (slot.dataset.avoid || '')
+      .split(',').map((s) => s.trim()).filter(Boolean);
+    const getAvoidRects = () => {
+      const out = [];
+      for (const sel of avoidSel) {
+        let els;
+        try { els = document.querySelectorAll(sel); } catch (e) { continue; }
+        els.forEach((el) => {
+          const r = el.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0) {
+            out.push([r.left - AM, r.top - AM, r.right + AM, r.bottom + AM]);
+          }
+        });
+      }
+      return out;
+    };
+
+    // ---- trajectory sampling: whole footprint inside the viewport
+    // (convex: both segment endpoints inside the inset rect => the whole
+    // segment is) AND clear of every inflated avoidance rect.
+    // SCALE LADDER (2026-12-30 verification finding): at constrained
+    // viewports (measured: map hub @1080x800 — the gateway text rects +
+    // margins block every free band against the minimum full-size footprint
+    // ~370-570px) ALL candidates would be rejected and the page would never
+    // get a star. The ladder retries with progressively smaller footprints
+    // (full-size FIRST — the production look is preserved wherever there is
+    // room; the ladder only degrades gracefully on cramped viewports). ----
+    const SCALES = [1, 0.72, 0.52, 0.38];
+    const sampleTraj = (vw, vh) => {
+      const rects = getAvoidRects();
+      const minDim = Math.min(vw, vh);
+      for (const sc of SCALES) {
+        for (let t = 0; t < 48; t++) {
+          const ang = (90 + rand(-26, 26)) * Math.PI / 180; // top->bottom +/- variance
+          const dx = Math.cos(ang), dy = Math.sin(ang);
+          const L = Math.max(140 * sc, Math.min(640, rand(0.28, 0.5) * minDim * sc));
+          const tailLen = Math.min(170 * sc, L * 0.65);
+          const sx = rand(VM, vw - VM), sy = rand(VM, vh - VM);
+          const x0 = sx - dx * tailLen, y0 = sy - dy * tailLen; // tail end at t=0
+          const x1 = sx + dx * L, y1 = sy + dy * L;             // head end at t=1
+          if (Math.min(x0, x1) < VM || Math.max(x0, x1) > vw - VM) continue;
+          if (Math.min(y0, y1) < VM || Math.max(y0, y1) > vh - VM) continue;
+          let hit = false;
+          for (let s = 0; s <= 28 && !hit; s++) {
+            const px = x0 + (x1 - x0) * s / 28;
+            const py = y0 + (y1 - y0) * s / 28;
+            for (const r of rects) {
+              if (px >= r[0] && px <= r[2] && py >= r[1] && py <= r[3]) { hit = true; break; }
+            }
+          }
+          if (!hit) return { sx, sy, dx, dy, L, tailLen };
+        }
+      }
+      return null; // every candidate rejected at every scale — cycle skipped
+    };
+
+    // ---- sizing ----
+    let W = 0, H = 0, dpr = 1;
+    const resize = () => {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = cv.clientWidth; H = cv.clientHeight;
+      if (!W || !H) return false;
+      cv.width = Math.round(W * dpr);
+      cv.height = Math.round(H * dpr);
+      return true;
+    };
+
+    // ---- WebGL2 renderer (RibbonWeave-proven pattern: instanced
+    // CPU-geometry upload + capsule-SDF line program VERBATIM) ----
+    // GLSL (RibbonWeave.astro GL_VS_LINE / GL_FS_LINE, unmodified)
+    const GL_VS_LINE = `#version 300 es
+precision highp float;
+layout(location = 0) in vec2 aCorner;
+layout(location = 1) in vec2 aP0;
+layout(location = 2) in vec2 aP1;
+layout(location = 3) in float aHW;
+layout(location = 4) in vec3 aRGB;
+layout(location = 5) in float aA;
+uniform vec2 uRes;
+out vec2 vPos;
+out vec2 vP0;
+out vec2 vP1;
+out float vHW;
+out vec4 vCol;
+void main() {
+  vec2 d = aP1 - aP0;
+  float len = length(d);
+  vec2 dn = len > 1e-6 ? d / len : vec2(1.0, 0.0);
+  vec2 pn = vec2(-dn.y, dn.x);
+  float pad = 1.5;
+  vec2 c = (aP0 + aP1) * 0.5;
+  vec2 pos = c + dn * (aCorner.x * (len * 0.5 + aHW + pad))
+              + pn * (aCorner.y * (aHW + pad));
+  vPos = pos; vP0 = aP0; vP1 = aP1; vHW = aHW;
+  vCol = vec4(aRGB, aA);
+  gl_Position = vec4(pos.x / uRes.x * 2.0 - 1.0,
+                     1.0 - pos.y / uRes.y * 2.0, 0.0, 1.0);
+}`;
+    const GL_FS_LINE = `#version 300 es
+precision highp float;
+in vec2 vPos;
+in vec2 vP0;
+in vec2 vP1;
+in float vHW;
+in vec4 vCol;
+out vec4 outColor;
+float segDist(vec2 p, vec2 a, vec2 b) {
+  vec2 ab = b - a;
+  float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-9), 0.0, 1.0);
+  return length(p - (a + ab * t));
+}
+void main() {
+  float d = segDist(vPos, vP0, vP1);
+  float aa = 1.0;
+  float cov = 1.0 - smoothstep(vHW - aa * 0.5, vHW + aa * 0.5, d);
+  float a = vCol.a * cov;
+  outColor = vec4(vCol.rgb * a, a);
+}`;
+    const GL_STRIDE = 36; // p0(2) p1(2) hw(1) rgb(3) a(1) — RibbonWeave's
+    let GL_ACTIVE = false, gl = null, prog = null, uRes = null;
+    let cornerBuf = null, segBuf = null, vao = null;
+    let segData = null;
+    const glInit = (ctx2) => {
+      gl = ctx2;
+      const compile = (type, src) => {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, src);
+        gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+          throw new Error('ShootingStars GL shader: ' + gl.getShaderInfoLog(s));
+        }
+        return s;
+      };
+      prog = gl.createProgram();
+      gl.attachShader(prog, compile(gl.VERTEX_SHADER, GL_VS_LINE));
+      gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, GL_FS_LINE));
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+        throw new Error('ShootingStars GL link: ' + gl.getProgramInfoLog(prog));
+      }
+      uRes = gl.getUniformLocation(prog, 'uRes');
+      cornerBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, cornerBuf);
+      gl.bufferData(gl.ARRAY_BUFFER,
+        new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+      segBuf = gl.createBuffer();
+      vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, cornerBuf);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, segBuf);
+      gl.enableVertexAttribArray(1);
+      gl.vertexAttribPointer(1, 2, gl.FLOAT, false, GL_STRIDE, 0);
+      gl.vertexAttribDivisor(1, 1);
+      gl.enableVertexAttribArray(2);
+      gl.vertexAttribPointer(2, 2, gl.FLOAT, false, GL_STRIDE, 8);
+      gl.vertexAttribDivisor(2, 1);
+      gl.enableVertexAttribArray(3);
+      gl.vertexAttribPointer(3, 1, gl.FLOAT, false, GL_STRIDE, 16);
+      gl.vertexAttribDivisor(3, 1);
+      gl.enableVertexAttribArray(4);
+      gl.vertexAttribPointer(4, 3, gl.FLOAT, false, GL_STRIDE, 20);
+      gl.vertexAttribDivisor(4, 1);
+      gl.enableVertexAttribArray(5);
+      gl.vertexAttribPointer(5, 1, gl.FLOAT, false, GL_STRIDE, 32);
+      gl.vertexAttribDivisor(5, 1);
+      gl.bindVertexArray(null);
+      cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); }, false);
+      return true;
+    };
+    // Throwaway-canvas probe FIRST (one context type per canvas — the real
+    // canvas is only committed after the probe fully passes). RibbonWeave's
+    // probe discipline, trimmed to what this renderer needs (program
+    // compile + instanced attribute setup prove the pipeline).
+    {
+      try {
+        const probeCv = document.createElement('canvas');
+        const pgl = FORCE2D ? null : probeCv.getContext('webgl2', {
+          alpha: true, premultipliedAlpha: true,
+          antialias: false, depth: false, stencil: false,
+        });
+        if (pgl) {
+          const save = gl;
+          try { glInit(pgl); GL_ACTIVE = true; } catch (e) { GL_ACTIVE = false; }
+          // The probe context proved the pipeline; the REAL canvas gets its
+          // own committed context below (re-init on it).
+          gl = save;
+        }
+      } catch (e) { GL_ACTIVE = false; }
+    }
+    if (GL_ACTIVE) {
+      // Re-init on the real, committed context (the probe only validated).
+      try {
+        const ctx2 = cv.getContext('webgl2', {
+          alpha: true, premultipliedAlpha: true,
+          antialias: false, depth: false, stencil: false,
+          powerPreference: 'high-performance',
+        });
+        if (ctx2) { glInit(ctx2); } else { GL_ACTIVE = false; }
+      } catch (e) { GL_ACTIVE = false; }
+    }
+    const ctx = GL_ACTIVE ? null : cv.getContext('2d');
+    if (!ctx && !GL_ACTIVE) {
+      if (tries++ < 30) { setTimeout(start, 100); }
+      else { console.warn('ShootingStars: no 2d/webgl2 context; stars idle.'); }
+      return;
+    }
+
+    // ---- streak state + draw ----
+    let streak = null, rafId = 0, spawned = 0, hookLast = null;
+    let draws = 0, drawLastMs = 0, drawMaxMs = 0; // test-hook instrumentation
+    const clearCanvas = () => {
+      if (GL_ACTIVE) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, cv.width, cv.height);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+      } else {
+        ctx.clearRect(0, 0, cv.width, cv.height);
+      }
+    };
+    // Build the tapered sub-segment chain for the streak at time t (0..1).
+    // Pure f(streak, t) — no accumulated state.
+    const buildChain = (st, t) => {
+      const env = Math.min(1, t / 0.12) * Math.min(1, (1 - t) / 0.25);
+      if (env <= 0) return [];
+      const hx = st.sx + st.dx * st.L * t;
+      const hy = st.sy + st.dy * st.L * t;
+      const out = [];
+      for (let k = 0; k < NSEG; k++) {
+        const s0 = k / NSEG, s1 = (k + 1) / NSEG;
+        const sm = (s0 + s1) / 2;
+        let a = PEAK_A * Math.pow(1 - sm, 1.7) * env;
+        let hw = 1.15 - 0.75 * sm; // thin head -> finer tail
+        if (k === 0) { a *= 1.3; hw = 1.25; } // bright head boost
+        if (a <= 0.004) continue;
+        out.push([
+          hx - st.dx * st.tailLen * s0, hy - st.dy * st.tailLen * s0,
+          hx - st.dx * st.tailLen * s1, hy - st.dy * st.tailLen * s1,
+          hw,
+          (HEAD_RGB[0] + (TAIL_RGB[0] - HEAD_RGB[0]) * sm) / 255,
+          (HEAD_RGB[1] + (TAIL_RGB[1] - HEAD_RGB[1]) * sm) / 255,
+          (HEAD_RGB[2] + (TAIL_RGB[2] - HEAD_RGB[2]) * sm) / 255,
+          a,
+        ]);
+      }
+      return out;
+    };
+    const drawFrame = (now) => {
+      if (!W || !H) return;
+      const t0 = performance.now();
+      const t = (now - streak.t0) / streak.life;
+      if (t >= 1) { endStreak(); return; }
+      const chain = buildChain(streak, Math.max(0, t));
+      if (GL_ACTIVE) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, cv.width, cv.height);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        if (chain.length) {
+          const n = chain.length * 9;
+          if (!segData || segData.length < n) segData = new Float32Array(n);
+          let si = 0;
+          for (const c of chain) for (const v of c) segData[si++] = v;
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.ONE, gl.ONE); // additive premultiplied ('lighter')
+          gl.disable(gl.CULL_FACE);
+          gl.useProgram(prog);
+          gl.uniform2f(uRes, W, H);
+          gl.bindVertexArray(vao);
+          gl.bindBuffer(gl.ARRAY_BUFFER, segBuf);
+          gl.bufferData(gl.ARRAY_BUFFER, segData.subarray(0, si), gl.DYNAMIC_DRAW);
+          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, chain.length);
+          gl.disable(gl.BLEND);
+        }
+      } else {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, W, H);
+        if (chain.length) {
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.lineCap = 'round';
+          for (const c of chain) {
+            const a = c[8];
+            ctx.strokeStyle = `rgba(${Math.round(c[5] * 255)},${Math.round(c[6] * 255)},${Math.round(c[7] * 255)},${a})`;
+            ctx.lineWidth = c[4] * 2;
+            ctx.beginPath();
+            ctx.moveTo(c[0], c[1]);
+            ctx.lineTo(c[2], c[3]);
+            ctx.stroke();
+          }
+          ctx.globalCompositeOperation = 'source-over';
+        }
+      }
+      const dt = performance.now() - t0;
+      draws++; drawLastMs = dt; if (dt > drawMaxMs) drawMaxMs = dt;
+    };
+    const frame = (now) => {
+      rafId = 0;
+      if (!streak) return;
+      drawFrame(now);
+      if (streak) rafId = requestAnimationFrame(frame);
+    };
+
+    // ---- scheduler (setTimeout chain — NO idle rAF) ----
+    let timer = 0;
+    const schedule = (delay) => {
+      clearTimeout(timer);
+      timer = setTimeout(fire, delay);
+    };
+    const endStreak = () => {
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      streak = null;
+      clearCanvas();
+      if (!rmq.matches && !document.hidden) schedule(rand(INT_MIN, INT_MAX));
+    };
+    const fire = () => {
+      timer = 0;
+      if (rmq.matches) return; // live toggle -> stop for good
+      if (document.hidden) { schedule(rand(INT_MIN, INT_MAX)); return; }
+      if (!visible) { schedule(rand(INT_MIN, INT_MAX)); return; } // off-screen pause
+      const traj = sampleTraj(window.innerWidth, window.innerHeight);
+      if (!traj) { schedule(rand(INT_MIN, INT_MAX)); return; } // skipped cycle
+      streak = Object.assign({ t0: performance.now(), life: rand(LIFE_MIN, LIFE_MAX) }, traj);
+      spawned++;
+      hookLast = traj;
+      rafId = requestAnimationFrame(frame);
+    };
+
+    // ---- pause / resume / resize / reduced-motion wiring ----
+    let visible = true;
+    if (typeof IntersectionObserver !== 'undefined') {
+      new IntersectionObserver((entries) => {
+        for (const e of entries) visible = e.isIntersecting;
+      }, { threshold: 0.01 }).observe(slot);
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        if (streak) { streak = null; clearCanvas(); }
+        clearTimeout(timer); timer = 0;
+      } else if (!timer && !streak && visible && !rmq.matches) {
+        schedule(rand(INT_MIN, INT_MAX));
+      }
+    });
+    rmq.addEventListener('change', () => {
+      if (rmq.matches) {
+        clearTimeout(timer); timer = 0;
+        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        streak = null;
+        clearCanvas();
+      }
+    });
+    window.addEventListener('resize', () => {
+      if (!resize()) return;
+      // A live streak's coordinates were sampled against the old viewport —
+      // abort it and reschedule rather than draw off-screen.
+      if (streak) {
+        streak = null;
+        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        clearCanvas();
+      }
+      if (!timer && !document.hidden && visible && !rmq.matches) {
+        schedule(rand(INT_MIN, INT_MAX));
+      }
+    }, { passive: true });
+
+    // ---- test hook (?stars=test only — production stays clean) ----
+    if (TESTHOOK) {
+      window.__ss = {
+        force: () => {
+          clearTimeout(timer); timer = 0;
+          if (streak) { cancelAnimationFrame(rafId); rafId = 0; }
+          fire();
+          return !!streak;
+        },
+        state: () => ({
+          active: !!streak, traj: hookLast, avoid: getAvoidRects(),
+          vw: window.innerWidth, vh: window.innerHeight,
+        }),
+        count: () => spawned,
+        gl: () => GL_ACTIVE,
+        timing: () => ({ draws, lastMs: drawLastMs, maxMs: drawMaxMs }),
+      };
+    }
+
+    // ---- boot ----
+    if (!resize()) {
+      requestAnimationFrame(() => { if (resize()) schedule(rand(FIRST_MIN, FIRST_MAX)); });
+    } else {
+      schedule(rand(FIRST_MIN, FIRST_MAX));
+    }
+  };
+
+  // DOM-ready guard (inline scripts run at parse time) — RibbonWeave pattern.
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start, { once: true });
+  } else {
+    start();
+  }
+})();
+</script>

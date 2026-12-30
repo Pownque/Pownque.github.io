@@ -89,13 +89,16 @@
 // text (in-flow) also paints above. Entry text is therefore never
 // overpainted; the ribbon crosses the rail visibly in the gaps between
 // cards. The Layout fade-dither canvas (also z-index -1, body-appended,
-// later in tree order) is display:none!important on this route's desktop
-// tier and irrelevant on mobile (slot hidden there) — no conflict.
+// later in tree order) is display:none!important on this route at ALL
+// widths (plain-black kill block unsCoped in the 2026-12-30 mobile-parity
+// round) — no conflict.
 //
-// MOTION GATES (site language): <1000px -> FULLY HIDDEN (display:none +
-// zero drawing): the mobile roadmap keeps its compressed stack budget and
-// the owner holds mobile changes — 390px rendering stays byte-identical
-// (stated call; the spec allows hidden-or-static). Off-screen ->
+// MOTION GATES (site language): the <1000px FULLY-HIDDEN convention is
+// LIFTED — owner mobile-parity directive 2026-12-30 ~15:37 ET ("I want the
+// mobile site to have full parity to the website on the desktop version"):
+// the ribbon renders + draws at EVERY width, on the same horizontal track
+// the mobile roadmap already keeps ("mobile (390px): keep the horizontal
+// experience"). Off-screen ->
 // IntersectionObserver pauses all redraw work. Scroll-driven redraw only,
 // rAF-coalesced — NO idle rAF: when the scroll settles, drawing stops (no
 // time loop exists anywhere). prefers-reduced-motion -> there is NO
@@ -327,15 +330,10 @@
     width: 100%;
     height: 100%;
   }
-  /* MOBILE GATE (site convention): fully hidden at or below the 1000px
-     desktop gate — the mobile roadmap keeps its compressed stack budget and
-     the owner holds mobile changes; 390px rendering stays byte-identical.
-     The script also skips ALL drawing below the gate. */
-  @media (max-width: 1000px) {
-    .rw-slot {
-      display: none;
-    }
-  }
+  /* MOBILE GATE REMOVED — owner mobile-parity directive 2026-12-30 ~15:37
+     ET: the old "<=1000px fully hidden" convention is lifted; the slot
+     renders at every width. (The script's matchMedia width gate came out
+     with it — gateOK() is now width-independent.) */
 </style>
 
 <script is:inline>
@@ -2273,8 +2271,11 @@ void main() {
   const renderFrame = () => { if (GL_ACTIVE) drawGL(); else draw(); };
   // ---- wiring: scroll-driven redraw ONLY (rAF-coalesced). No time loop
   // exists — when the scroll settles, drawing stops. ----
-  const gateMQ = window.matchMedia('(min-width: 1001px)');
-  const gateOK = () => gateMQ.matches;
+  // R-parity 2026-12-30 (owner mobile-parity directive): the width gate is
+  // REMOVED — the ribbon draws at every width. gateOK() stays as the single
+  // choke point so the remaining safety checks (wired + IntersectionObserver
+  // visibility) keep their exact call sites.
+  const gateOK = () => true;
   let wired = false, visible = true, ticking = false, sized = false;
 
   const schedule = () => {
@@ -2303,7 +2304,15 @@ void main() {
       'resize',
       () => {
         if (!gateOK()) return;
-        if (trySize()) schedule();
+        // R-parity 2026-12-30 (mobile-parity round): re-fit on EVERY resize —
+        // trySize() short-circuits after the first successful size, so a
+        // viewport change after parse (phone rotation, window drag, DPR
+        // change) left a stale backing store stretched over the new CSS box
+        // (measured at 390: 764x364 backing over a 390x779 box = smeared
+        // render). resize() re-derives dpr+W+H from the live canvas box and
+        // re-caches geometry; schedule() redraws. Fixed-width renders are
+        // unaffected (no resize event) — desktop regression untouched.
+        if (resize()) schedule();
       },
       { passive: true },
     );
@@ -2344,9 +2353,9 @@ void main() {
 
   wire();
   if (!trySize()) {
-    // zero-size at parse (the mobile gate hides the slot, or layout is still
-    // settling): retry next frame; the resize listener covers later gate
-    // changes (e.g. window dragged from <1000px to desktop width).
+    // zero-size at parse (layout still settling — the old mobile gate that
+    // hid the slot is lifted, 2026-12-30): retry next frame; the resize
+    // listener covers later geometry changes (window drag, nav re-wrap).
     requestAnimationFrame(() => {
       if (trySize()) schedule();
     });

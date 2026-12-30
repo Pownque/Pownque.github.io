@@ -24,13 +24,22 @@
 //   - The field sits GPAD=260px outside the host on every side (absolute, out
 //     of flow) so the glow fades out freely — no clip, zero layout shift.
 //     At the owner's 2560/1920 widths the 260px overhang fits the viewport
-//     margins (measured: scrollWidth-clientWidth = 0 at both).
+//     margins (measured: scrollWidth-clientWidth = 0 at both). ADAPTIVE
+//     OVERHANG (mobile-parity round 2026-12-30): below ~1840px the 7fr
+//     column's right edge sits closer than 260px to the viewport edge (at
+//     1080: 32px — the R9 finding, scrollWidth 1293 vs clientWidth 1065),
+//     so GPAD_L/GPAD_R clamp to the available margin per side and a
+//     truncated side gets a smoothstep taper that forces the field to 0 AT
+//     the field edge — no hard cutoff (the ~34%-alpha clamp artifact stays
+//     erased), no document overflow. Fitting widths paint the verbatim
+//     recipe byte-identically (the taper branch never runs).
 //   - MOBILE GATE (<=1000px): no field is painted at or below the site's
 //     established desktop gate (same convention as the scroll-snap engine) —
-//     390px is the owner's NO-CHANGE regression target and the 260px overhang
-//     cannot fit a ~335px mobile host without widening scrollWidth (+240
-//     measured) or clamping the fade into a hard edge (~34% alpha). Mobile
-//     stays pixel-identical to pre-glow; crossing the gate re-pumps.
+//     hover is a pointer interaction and the 260px overhang cannot fit a
+//     ~335px mobile host without widening scrollWidth (+240 measured) or
+//     clamping the fade into a hard edge (~34% alpha). Mobile stays
+//     pixel-identical to pre-glow; crossing the gate re-pumps. (The >1000px
+//     truncation case above is now handled by the adaptive overhang.)
 //   - CRITICAL blend-isolation reality (verified empirically on this site):
 //     the moment sections carry `.reveal`, a scroll-driven
 //     animation-timeline:view() animation. With animation-fill-mode:both the
@@ -210,7 +219,7 @@ const { mg } = Astro.props;
   (window as any).__momentGlowInit = true;
 
   // ---- winner recipe constants (glow-demo/index.html, verbatim) ----
-  const GPAD = 260;                        // painted-field overhang beyond the host, every side
+  const GPAD = 260;                        // painted-field overhang beyond the host, every side (horizontal clamped adaptively — see paintField)
   const LAYERS: [number, number][] = [[12, 0.18], [70, 0.60]]; // T3l: wide soft wash + hot core
   const CHUNK = 300;                       // rows per rAF frame (was 1200 — the shade
                                            // chunk itself blocked ~30-60ms; 300 rows
@@ -331,7 +340,13 @@ const { mg } = Astro.props;
   // the former alpha-encoding workaround that sidestepped isolation is REMOVED
   // (it changed the blend math and did not reproduce the demo).
   function shadePass(ctx: CanvasRenderingContext2D, img: ImageData, fb: Float32Array,
-    FW: number, FH: number, GRGB: number[], GLUMA: number, scale: number, onDone: () => void) {
+    FW: number, FH: number, GRGB: number[], GLUMA: number, scale: number,
+    tL: number, tR: number, onDone: () => void) {
+    // tL/tR (mobile-parity round 2026-12-30): taper bands in px on the
+    // truncated sides. 0 = verbatim recipe (byte-identical path — the branch
+    // never runs at fitting widths). >0 = smoothstep ramp forcing the field
+    // to 0 at the field edge, so a clamped overhang never leaves a hard
+    // cutoff line.
     const d = img.data;
     let y = 0;
     const chunk = () => {
@@ -340,7 +355,13 @@ const { mg } = Astro.props;
         const row = y * FW;
         for (let x = 0; x < FW; x++) {
           const i = row + x, p = i * 4;
-          const f = fb[i] * scale; // field scaled by intensity (glow-only; plus-lighter adds page bg)
+          let f = fb[i] * scale; // field scaled by intensity (glow-only; plus-lighter adds page bg)
+          if (tL || tR) {
+            let tw = 1;
+            if (tL && x < tL) { const u = x / tL; tw = u * u * (3 - 2 * u); }
+            if (tR && x >= FW - tR) { const u = (FW - 1 - x) / tR; tw *= u * u * (3 - 2 * u); }
+            f *= tw;
+          }
           // gate the dither to the glow region (off below +0.4 luma of field
           // strength, full by +0.8) so the flat page background stays grain-free.
           let g = (GLUMA * f - 0.4) / 0.4; if (g < 0) g = 0; else if (g > 1) g = 1;
@@ -406,11 +427,23 @@ const { mg } = Astro.props;
       return false;
     }
 
-    const FW = W + 2 * GPAD, FH = H + 2 * GPAD, N = FW * FH;
-    // composite the mask into the padded field at (GPAD, GPAD), gain 1
+    // ADAPTIVE OVERHANG (mobile-parity round 2026-12-30): the 260px field
+    // overhang only fits when the host's viewport margins allow it. Clamp
+    // each side's overhang to the available margin (minus a 2px guard); a
+    // clamped side gets a taper band = its overhang (smoothstep to 0 at the
+    // field edge — no hard cutoff). Vertical keeps the full GPAD (the page
+    // scrolls vertically; the top/bottom bleed is the approved look).
+    const hostRect = host.getBoundingClientRect();
+    const vw = document.documentElement.clientWidth || window.innerWidth;
+    const availL = Math.round(hostRect.left);
+    const availR = Math.max(0, vw - Math.round(hostRect.right));
+    const GPAD_L = Math.min(GPAD, Math.max(0, availL - 2));
+    const GPAD_R = Math.min(GPAD, Math.max(0, availR - 2));
+    const FW = W + GPAD_L + GPAD_R, FH = H + 2 * GPAD, N = FW * FH;
+    // composite the mask into the padded field at (GPAD_L, GPAD), gain 1
     const comp = new Float32Array(N);
     for (let y = 0; y < H; y++) {
-      const dr = (y + GPAD) * FW + GPAD, sr = y * W;
+      const dr = (y + GPAD) * FW + GPAD_L, sr = y * W;
       for (let x = 0; x < W; x++) comp[dr + x] = mask[sr + x];
     }
     // sum the treatment's blur layers (T3l) into the field (time-sliced)
@@ -453,7 +486,7 @@ const { mg } = Astro.props;
     el.classList.remove('mg-ready');
     canR.width = FW; canR.height = FH;
     canR.style.cssText =
-      `position:absolute;left:${-GPAD}px;top:${-GPAD}px;width:${FW}px;height:${FH}px;` +
+      `position:absolute;left:${-GPAD_L}px;top:${-GPAD}px;width:${FW}px;height:${FH}px;` +
       `mix-blend-mode:plus-lighter;display:block;pointer-events:none`;
     const ctxR = canR.getContext('2d');
     if (!ctxR) return false;
@@ -461,8 +494,11 @@ const { mg } = Astro.props;
     // One shade pass over the blurred field: the owner-approved recipe at
     // `inten` (flat 1.3), verbatim. This is what hover fades in.
     const imgR = ctxR.createImageData(FW, FH);
-    await new Promise<void>(res => shadePass(ctxR, imgR, fb, FW, FH, GRGB, GLUMA, inten, res));
+    const tL = GPAD_L < GPAD ? GPAD_L : 0;
+    const tR = GPAD_R < GPAD ? GPAD_R : 0;
+    await new Promise<void>(res => shadePass(ctxR, imgR, fb, FW, FH, GRGB, GLUMA, inten, tL, tR, res));
     el.dataset.mgPainted = `${W}x${H}`;
+    el.dataset.mgGpad = `${GPAD_L}x${GPAD_R}`; // resize check: overhang state
     // Fix A atomic-reveal lifecycle, part 2 (complete): .mg-ready is toggled
     // at the SAME completion point as mgPainted — the canvas is fully
     // painted, so the reveal gate lifts and rim+wash fade in together as
@@ -483,13 +519,16 @@ const { mg } = Astro.props;
 
   // MOBILE GATE (<=1000px): the field is NOT painted at or below the site's
   // established desktop gate (same convention as the homepage scroll-snap
-  // engine). Owner standing rule: the layout rework scopes to PC and 390px is
-  // a NO-CHANGE regression target — and the 260px overhang cannot fit a
-  // ~335px-wide mobile host without either widening scrollWidth (breaking the
-  // zero-overflow invariant; measured +240 at 390) or clamping the fade into
-  // a hard cutoff edge (~34% alpha at the clamp — the exact artifact this
-  // recipe erases). At <=1000px any canvas is removed and none is painted, so
-  // mobile stays pixel-identical to pre-glow. Crossing the gate re-pumps.
+  // engine). The gate SURVIVES the 2026-12-30 mobile-parity lift (which
+  // freed motion + gradient parity at mobile widths) for its own documented
+  // reasons, unchanged: hover is a pointer interaction, and the 260px
+  // overhang cannot fit a ~335px-wide mobile host without either widening
+  // scrollWidth (breaking the zero-overflow invariant; measured +240 at 390)
+  // or clamping the fade into a hard cutoff edge (~34% alpha at the clamp —
+  // the exact artifact this recipe erases). At <=1000px any canvas is
+  // removed and none is painted, so mobile stays pixel-identical to
+  // pre-glow. Crossing the gate re-pumps. (>1000px truncation — the 1080
+  // case — is handled by the adaptive overhang + taper in paintField.)
   const DESKTOP_MQ = window.matchMedia('(min-width:1001px)');
 
   function pump() {
@@ -548,24 +587,40 @@ const { mg } = Astro.props;
   // (viewport's) height = the intended 1.5-viewport band.
 
   let resizeT = 0;
+  // R-parity repaint check (mobile-parity round 2026-12-30): repaint when the
+  // host size changed OR the adaptive overhang changed. A viewport resize
+  // moves the host's margins without moving its size in the capped-wrap
+  // regime (wrap pinned at 1240px) — a stale GPAD_R computed at a wider
+  // viewport can overflow at a narrower one, so the window-resize listener
+  // runs the same check (the host RO alone would never fire there).
+  const checkRepaint = () => {
+    for (const el of fields) {
+      const can = el.querySelector('canvas');
+      if (!can || !el.dataset.mgPainted) continue; // only repaint painted fields
+      const host = el.parentElement as HTMLElement | null;
+      if (!host) continue;
+      const hr = host.getBoundingClientRect();
+      const W = Math.round(hr.width);
+      const H = Math.round(hr.height);
+      const vw = document.documentElement.clientWidth || window.innerWidth;
+      const gL = Math.min(GPAD, Math.max(0, Math.round(hr.left) - 2));
+      const gR = Math.min(GPAD, Math.max(0, vw - Math.round(hr.right) - 2));
+      if ((`${W}x${H}` !== el.dataset.mgPainted || el.dataset.mgGpad !== `${gL}x${gR}`)
+        && !el.dataset.mgPainting) {
+        el.dataset.mgPainting = '1';
+        paintField(el).finally(() => { delete el.dataset.mgPainting; pump(); });
+      }
+    }
+    pump();
+  };
   const ro = new ResizeObserver(() => {
     clearTimeout(resizeT);
-    resizeT = window.setTimeout(() => {
-      for (const el of fields) {
-        const can = el.querySelector('canvas');
-        if (!can || !el.dataset.mgPainted) continue; // only repaint painted fields
-        const host = el.parentElement as HTMLElement | null;
-        if (!host) continue;
-        const W = Math.round(host.getBoundingClientRect().width);
-        const H = Math.round(host.getBoundingClientRect().height);
-        if (`${W}x${H}` !== el.dataset.mgPainted && !el.dataset.mgPainting) {
-          el.dataset.mgPainting = '1';
-          paintField(el).finally(() => { delete el.dataset.mgPainting; pump(); });
-        }
-      }
-      pump();
-    }, 250);
+    resizeT = window.setTimeout(checkRepaint, 250);
   });
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeT);
+    resizeT = window.setTimeout(checkRepaint, 250);
+  }, { passive: true });
 
   for (const el of fields) {
     io.observe(el);

@@ -27,7 +27,8 @@
 //      hydration). The rest of the site stays zero-JS.
 //   4. zoom-to-fit default + SVG/PNG export buttons + ?static=1 print view.
 //   5. chart fills the viewport, page does NOT scroll on desktop, discipline =
-//      cross-cutting band, zoom clamp 0.35-8x, fit on load.
+//      cross-cutting band, zoom bounds [fit-scale, 5x] (owner 2026-12-30
+//      ~16:12/~16:19 ET), fit on load.
 //
 // ARCHITECTURE (per harness-zoom-research-2026-12-27.md): the chart body is
 // STATIC HTML — Astro renders one inline SVG from the hand-placed data arrays
@@ -156,6 +157,57 @@ const lod = [
   { kind: 'chip', x: 1701.78, y: 838, w: 223.74, h: 30, name: 'state handoff file' },
 ];
 
+// ---- node detail layers (owner ~16:40 ET 2026-12-30, verbatim): "Add detail
+// layers for the three boxes above the main Core box. The phone box, the
+// voice STT box, and the ops loop box. The detail should be contextual for
+// that box so that the viewer has more to see if they're curious and zoom in
+// there. Do this for the subboxes in the core as well, the Hermes Agent box,
+// the basalt box, and the Quinn 435A3B box." (owner's "Quinn 435A3B" = the
+// Qwen4-35B-A3B box; "main Core box" = Hermes Agent 1.0.7.) Contextual chips
+// per box on the SAME lod morph the clusters use; the six boxes' summary subs
+// crossfade out as the chips land (the name persists via .hf-ndhead).
+// CONTENT PROVENANCE: reconciled against the chart's existing labels/edges/
+// subs (ground truth) + the front door's owner-knowledge seeds; no invented
+// numbers, no local paths, alert policy phrased user-facing. Complements
+// (does not duplicate verbatim) the queue-handler / delegation / Coordinator
+// cluster internals. Chip texts stay <= ~37 chars (12px semibold fits the
+// narrowest chip, Basalt at 220.6px, with margin); heights derive from the
+// nodes array (h>=125 core row: 24px chips gap 6; top row h=110: 20px gap 5)
+// so HMR edits to node bounds re-fit automatically.
+const nodeLods = [
+  { name: 'Phone', chips: [
+    'same agent via the tailnet gateway',
+    'push alerts: severe pressure only',
+    'Hermes Mobile app · desk or phone',
+  ]},
+  { name: 'Voice / STT', chips: [
+    'local STT · Parakeet-class (~0.6B)',
+    'CPU-only — no GPU contention',
+    'push-to-talk · transcript → agent',
+  ]},
+  { name: 'Ops loop', chips: [
+    'pauses & resumes on the idle gate',
+    'bounded depth drains on slot release',
+    'STATE.md carries context across swaps',
+  ]},
+  { name: 'Hermes Agent 1.0.7', chips: [
+    'gateway RPC · session management',
+    'skills library · persistent memory',
+    'spawns, steers & grades subagents',
+  ]},
+  { name: 'Basalt 0.11.0', chips: [
+    'serves Qwen4 on this workstation',
+    'GPU-backed inference for the agent',
+    'previous version kept for rollback',
+  ]},
+  { name: 'Qwen4-35B-A3B · 262K', chips: [
+    '262K context live · int8 KV',
+    '3 serving slots · via local engine',
+    'MoE — 35B total · ~3B active',
+  ]},
+];
+const detailNodes = new Set(nodeLods.map((d) => d.name));
+
 // ---- edges (view 01 labels verbatim; subsystem ties are structural) ----
 const edges = [
   // spine
@@ -250,16 +302,24 @@ const chainLinks = [
 
         {/* 3 · nodes — each node's text is ONE centered summary group (.hf-nsum)
                that the island fill-scales to fill the box when zoomed out and
-               settles to base size when zoomed in (no separate internals). */}
+               settles to base size when zoomed in. The six boxes with detail
+               layers (owner ~16:40 ET 2026-12-30) additionally carry a top-left
+               detail header (.hf-ndhead, the name persists) — their summary
+               subs crossfade out (.hf-nsum-fade) as the node chips land. */}
         <g class="hf-nodes">
           {nodeSums.map(({ n, lines }) => (
             <g class={`hf-node${n.tint ? ' hf-node-in' : ''}`}>
               <rect x={n.x} y={n.y} width={n.w} height={n.h} rx={12} />
-              <g class="hf-nsum" data-bw={n.w} data-bh={n.h} data-cap="1.35" data-pad="14">
+              <g class={`hf-nsum${detailNodes.has(n.name) ? ' hf-nsum-fade' : ''}`} data-bw={n.w} data-bh={n.h} data-cap="1.35" data-pad="14">
                 {lines.map((l) => (
                   <text class={l.cls} x={l.x} y={l.y} text-anchor="middle">{l.text}</text>
                 ))}
               </g>
+              {detailNodes.has(n.name) ? (
+                <g class="hf-ndhead">
+                  <text class="hf-node-name" x={n.x + 14} y={n.y + 27} text-anchor="start">{n.name}</text>
+                </g>
+              ) : null}
             </g>
           ))}
           {/* discipline band (view 01 band + view 02 card 06, cross-cutting) */}
@@ -323,6 +383,28 @@ const chainLinks = [
           <text class="hf-annot" x={1046.38} y={866}>never-silent — every transition failure notifies the owner — and the guard</text>
           <text class="hf-annot" x={1046.38} y={882}>never starts or restarts anything on its own; it only swaps the session and hands off state</text>
         </g>
+
+        {/* 6 · node detail layers (owner ~16:40 ET 2026-12-30) — contextual
+               chips inside the six boxes, on the SAME .hf-lod ramp as the
+               cluster internals; geometry derives from the nodes array. */}
+        <g class="hf-lod hf-ndlods">
+          {nodeLods.map((d) => {
+            const n = nodes.find((nn) => nn.name === d.name);
+            const chipH = n.h >= 125 ? 24 : 20;
+            const gap = n.h >= 125 ? 6 : 5;
+            const cw = n.w - 28;
+            return d.chips.map((text, i) => {
+              const cx = n.x + 14;
+              const cy = n.y + 36 + i * (chipH + gap);
+              return (
+                <g class="hf-chip">
+                  <rect x={cx} y={cy} width={cw} height={chipH} rx={8} />
+                  <text class="hf-chip-name" x={cx + cw / 2} y={cy + chipH / 2 + 4} text-anchor="middle">{text}</text>
+                </g>
+              );
+            });
+          })}
+        </g>
       </g>
     </svg>
 
@@ -378,7 +460,23 @@ const chainLinks = [
       if (document.fonts?.ready) document.fonts.ready.then(setNavH).catch(() => {});
     }
 
-    const K_MIN = 0.35, K_MAX = 8, LOD_K = 1.4;
+    // ZOOM BOUNDS (owner ~16:12 ET 2026-12-30, verbatim): "Also, let's set a
+    // maximum zoom out range so that the max range is when the entire
+    // flowchart hits the scale of the screen. Also set the maximum zoom in to
+    // 2.5x" — CORRECTED ~16:19 ET (verbatim): "Change the maximum zoom in to
+    // 5x actually because I conceptualize deeper zooms". FINAL: max zoom-out
+    // = the fit-to-viewport scale (entire chart at screen scale), COMPUTED
+    // from the fit geometry below — never a hardcoded constant (the old 0.35
+    // floor let users zoom out far past full-chart-visible); max zoom-in = 5x
+    // on the displayed x scale (zoomval semantics; the old 8x ceiling goes).
+    // Every input path clamps through zoomAt/fit; reset + '0' land on the fit
+    // scale (identity 1.00x can sit BELOW the floor — the whole chart must
+    // stay at screen scale or larger). LOD detail band [1.1, 1.9] + LOD_K
+    // 1.4 sit fully inside [fit ~1.03, 5].
+    const K_MAX = 5, LOD_K = 1.4;
+    let K_MIN = 0.35; // provisional floor — replaced by the computed fit
+                      // scale at the first fit() (init) and re-grounded
+                      // whenever the world bbox shifts (fonts/LOD fills)
     // LOD refinement round: the two-state morph is CONTINUOUS across a zoom
     // band (owner ~00:45 ET: "dynamically go to the detailed view as you zoom
     // in") — --lod 0 = zoomed-out summary presentation, 1 = detailed view.
@@ -488,10 +586,23 @@ const chainLinks = [
       const vb = svg.viewBox.baseVal;
       const pad = 12;
       const kf = Math.min((vb.width - pad * 2) / b.width, (vb.height - pad * 2) / b.height);
+      // owner ~16:12 ET 2026-12-30: the zoom-out floor IS this fit scale —
+      // recomputed on every fit() so the floor re-grounds at "entire chart at
+      // screen scale" for the current geometry. fit/reset land EXACTLY here.
+      K_MIN = Math.min(kf, K_MAX);
       k = Math.min(K_MAX, Math.max(K_MIN, kf));
       tx = (vb.width - b.width * k) / 2 - b.x * k;
       ty = (vb.height - b.height * k) / 2 - b.y * k;
       apply();
+    };
+    // re-ground the floor WITHOUT touching the view (fonts.ready / fill
+    // re-measure shift the world bbox slightly; a refit would yank a view
+    // the user may have already panned)
+    const refreshFloor = () => {
+      const b = world.getBBox();
+      const vb = svg.viewBox.baseVal;
+      const pad = 12;
+      K_MIN = Math.min(Math.min((vb.width - pad * 2) / b.width, (vb.height - pad * 2) / b.height), K_MAX);
     };
 
     const center = () => {
@@ -549,8 +660,8 @@ const chainLinks = [
       // headers + internals visible (the file should carry the whole chart;
       // same intent as the pre-refinement "LOD forced visible" behavior).
       clone.style.setProperty('--lod', '1');
-      clone.querySelectorAll('.hf-csum').forEach((el) => el.style.setProperty('opacity', '0'));
-      clone.querySelectorAll('.hf-chead').forEach((el) => el.style.setProperty('opacity', '1'));
+      clone.querySelectorAll('.hf-csum, .hf-nsum-fade').forEach((el) => el.style.setProperty('opacity', '0'));
+      clone.querySelectorAll('.hf-chead, .hf-ndhead').forEach((el) => el.style.setProperty('opacity', '1'));
       clone.querySelectorAll('.hf-lod').forEach((el) => el.style.setProperty('opacity', '1'));
       // fill/drift transforms are SVG attributes now (island); at the forced
       // lod=1 detail state every summary group settles to scale 1 — drop the
@@ -613,6 +724,7 @@ const chainLinks = [
       document.documentElement.classList.add('hf-static');
       fit();
       computeFills();
+      refreshFloor();
       return;
     }
 
@@ -684,22 +796,25 @@ const chainLinks = [
     // ---- HUD buttons (also the a11y / screenshot path: "fit" = whole-chart view)
     document.getElementById('hf-zin')?.addEventListener('click', () => { const c = center(); zoomAt(c.x, c.y, 1.35); });
     document.getElementById('hf-zout')?.addEventListener('click', () => { const c = center(); zoomAt(c.x, c.y, 1 / 1.35); });
-    document.getElementById('hf-reset')?.addEventListener('click', () => { k = 1; tx = 0; ty = 0; apply(); });
+    // reset lands on the fit scale (owner ~16:12 ET floor: identity 1.00x can
+    // sit below it — the whole chart stays at screen scale or larger)
+    document.getElementById('hf-reset')?.addEventListener('click', fit);
     document.getElementById('hf-fit')?.addEventListener('click', fit);
 
     // ---- keyboard
     window.addEventListener('keydown', (e) => {
       if (e.key === '+' || e.key === '=') { const c = center(); zoomAt(c.x, c.y, 1.35); }
       else if (e.key === '-') { const c = center(); zoomAt(c.x, c.y, 1 / 1.35); }
-      else if (e.key === '0') { k = 1; tx = 0; ty = 0; apply(); }
+      else if (e.key === '0') fit();
     });
 
     // ---- fit on load (owner pick 5: the default view IS the screenshot view)
     fit();
     computeFills();
+    refreshFloor();
     // the Geist webfont swap changes glyph metrics -> re-measure the fill
     // scales once fonts settle (same hook pattern as the navbar height)
-    if (document.fonts?.ready) document.fonts.ready.then(() => { computeFills(); }).catch(() => {});
+    if (document.fonts?.ready) document.fonts.ready.then(() => { computeFills(); refreshFloor(); }).catch(() => {});
   })();
 </script>
 
@@ -899,6 +1014,21 @@ const chainLinks = [
      handoff never leaves a card without legible text (fix round
      2026-12-28) */
   .hf-chead {
+    opacity: clamp(0, calc((var(--lod) - 0.3) / 0.25), 1);
+    transform: translateY(calc(-8px * (1 - var(--lod))));
+  }
+
+  /* node detail layers (owner ~16:40 ET 2026-12-30): the six boxes with
+     chips crossfade on the CLUSTER ramps verbatim — summary subs clear on
+     the csum ramp (hold to 0.5, clear by 0.8), the name persists via a
+     top-left detail header on the chead ramp (in from 0.3), chips land on
+     the .hf-lod ramp (from 0.55). Same ramps = the same handoff floor
+     (max summary/header coverage never drops below ~0.9 mid-morph) and the
+     reduced-motion binary snap applies for free (the island snaps --lod). */
+  .hf-nsum-fade {
+    opacity: clamp(0, calc((0.8 - var(--lod)) / 0.3), 1);
+  }
+  .hf-ndhead {
     opacity: clamp(0, calc((var(--lod) - 0.3) / 0.25), 1);
     transform: translateY(calc(-8px * (1 - var(--lod))));
   }

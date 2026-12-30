@@ -20,8 +20,11 @@
 //     probe; fallbacks only if a token is missing), depth-cued alpha, 2-pass
 //     fake glow (wide dim + thin bright) — NO shadowBlur (cost discipline).
 //   - MOTION GATES (site language): prefers-reduced-motion -> single static
-//     frame; <1000px -> static frame (mobile-freeze convention); off-screen
-//     -> rAF paused (IntersectionObserver). Entrance rides the retired
+//     frame; off-screen -> rAF paused (IntersectionObserver). The <1000px
+//     static-frame convention is LIFTED — owner mobile-parity directive
+//     2026-12-30 ~15:37 ET ("I want the mobile site to have full parity to
+//     the website on the desktop version"): mobile ANIMATES now (REVISION 10).
+//     Entrance rides the retired
 //     proof strip's 275ms stagger slot (local keyframes, scoped).
 // REVISION 2026-12-29 ~18:05 (owner on the first pass: "I don't mind the blue
 // glowing effect in the background. However, I notice that it is static and it
@@ -68,7 +71,9 @@
 // unchanged) — the halo extends ~85px past the old rectangle at full strength
 // before the edge-fade bands dissolve it. :global(.hero){overflow-x:clip}
 // keeps the bleed from creating a horizontal scrollbar at narrow widths;
-// mobile keeps the 100% canvas (static frame, no rotation, no cutoff).
+// mobile keeps the 100% canvas (static frame, no rotation, no cutoff) —
+// SUPERSEDED by REVISION 10 (2026-12-30 mobile-parity): mobile bleeds +
+// animates like desktop now.
 // REVISION 5 2026-12-29 ~23:54 ET (owner: "I would also like to see what the
 // symbol looks like with much denser points points that hide the straight
 // lines in the curves. At certain curves its easy to tell that the 'Curves'
@@ -126,9 +131,80 @@
 //     prismatic spill at the chase (offset along the dispersion axis) and a
 //     crossing-point flare at the lemniscate knot (the covers' hottest
 //     spot), both additive and chase/rotation-reactive.
-//   - GATES: prefers-reduced-motion / <1000px -> the existing static-frame
-//     path draws once at STATIC_T with CA evaluated at that fixed pose
-//     (static variant, no animated fringing); CA=off path untouched.
+//   - GATES: prefers-reduced-motion -> the existing static-frame path draws
+//     once at STATIC_T with CA evaluated at that fixed pose (static variant,
+//     no animated fringing); CA=off path untouched. (REVISION 10: the
+//     "<1000px -> static" term is lifted — mobile-parity directive.)
+// REVISION 9 2026-12-30 ~15:50 ET (owner on the VERTICAL monitor, where the
+// grid stacks <=1100px and the slot spans the full content width while its
+// height stays capped at 430px — verbatim: "as you can see at the bottom and
+// the top there is the bloom effect getting cut off by the outside borders of
+// the transparent background not being large enough. Let's just heavily
+// expand the borders all around on all sides so that depending on the dynamic
+// window size the bloom effects never get cut off. This shouldn't be a big
+// deal since It's a transparent effect anyways. If this means that the bloom
+// effect will bleed into the title text areas and the about text areas, that's
+// okay. Let's just make sure that the bloom effect is behind those text
+// fields."):
+//   - bleed expanded heavily on all sides, desktop tier: canvas 156% ->
+//     200% wide x 360% tall. The bleed is VERTICAL-HEAVY on purpose: in the
+//     stacked regime the slot is ~1000x430 (height capped), so a uniform %
+//     can never buy vertical clearance — the haze/halo reach (which scale
+//     with the canvas) would always out-run the short axis.
+//   - glow-radius reference max(w,h) -> min(w,h) for the lobe haze and the
+//     chase halo: the radii now key off the canvas's SHORT axis, so they stay
+//     bounded by the clearance direction instead of exploding with the
+//     stacked slot's width. At the owner's vertical window min(w,h) ~= the
+//     old max(w,h) (~1550px), so the approved glow size is preserved there;
+//     mobile stays byte-identical: the reference is regime-split at 1001px —
+//     the mobile/static tier keeps the original max(w,h) reference (the mobile
+//     slot is 3:2, so max != min there) and keeps the 100% canvas.
+//   - .hl-slot z-index:-1 (desktop tier only): the bleed now overlaps the
+//     title column and the about section — the whole slot paints in the root
+//     negative layer, ABOVE the opaque body background but BELOW every text
+//     field (all ancestors transparent down to #about; the opaque project
+//     sections sit further down, outside the bleed reach). Bloom behind
+//     text, per the owner's explicit allowance.
+//   - edge-fade bands unchanged (12% of min side): they now dissolve the
+//     glow OUTSIDE the old rectangle with the halo tail already at ~0 alpha
+//     by the band's inner edge — the measured cutoff (2-8% residual alpha
+//     crossing the band at the owner's width) is gone by construction.
+// REVISION 10 2026-12-30 ~15:37 ET (owner mobile-parity directive, verbatim:
+// "I want the mobile site to have full parity to the website on the desktop
+// version."): THE WIDTH FREEZE IS LIFTED — mobile animates exactly like
+// desktop. Changes:
+//   - isStatic() = prefers-reduced-motion ONLY (the a11y gate survives at
+//     every width; off-screen IO pause + hidden-tab rAF stop unchanged).
+//   - the R9 bleed + z-index:-1 rules are UNSCOPED (all widths): the 390px
+//     slot (350x240) gets the same 200%x360% centered bleed + negative layer
+//     as desktop — the bloom dissolves via the edge bands instead of cutting
+//     at a 100% canvas rectangle, and stays BEHIND the stacked hero text +
+//     about section (owner's R9 allowance, now at mobile geometry too).
+//     :global(.hero){overflow-x:clip} already guards the horizontal bleed.
+//   - glowRef regime-split COLLAPSED to the clearance-bounded min(w,h) at
+//     every width: the mobile/static tier's max(w,h) existed only to keep
+//     the frozen 390px render byte-identical (R9 note) — superseded. At 390
+//     the reference is min(700, 864) = 700 (bleed dims); haze/halo radii
+//     stay bounded by the canvas short axis.
+// Frame cost at 390 measured in the mobile-parity round (REPORT.md gate 7);
+// no new dynamic surfaces — the existing Canvas2D element just gains mobile
+// reach (GPU principle: parity extends existing effects, nothing new stacks).
+// REVISION 11 2026-12-30 ~16:45 ET (owner, verbatim: "I think the overall
+// The violet bloom effect on the infinity symbol on the home page is a bit
+// too big right now Have an agent do a pass on it reducing the size of the
+// bloom effect a bit"): SIZE-ONLY reduction of the cool/wide bloom reach —
+// the hot warm-white core is untouched (the owner flagged the bloom, not
+// the symbol). Primary regime = desktop (where R9 preserved the approved
+// size); the reduction is proportional at every width (glowRef stays
+// min(w,h) per R10), so mobile/stacked parity holds.
+//   - CHASE BLOOM cool layers ~15% off: wide faint 1.5 -> 1.27 x haloR,
+//     cool mid 0.8 -> 0.68 x haloR; hot core stays 0.38 x haloR.
+//   - LOBE HAZE reach ~8% off: (0.24 + 0.08 df) x 0.92 x glowRef.
+//   - MESH BLOOM stroke widths unchanged (fabric bleed, not halo reach).
+//   - Alphas, z-order (bloom behind text), edge-fade bands, reduced-motion
+//     binary snap, and the off-screen rAF pause are all unchanged; smaller
+//     gradient fills keep the frame-cost budget. The R9 clip fix only
+//     improves — less reach = less band-edge residual.
 // Structure + motion only — every color resolves from CSS tokens at runtime.
 ---
 
@@ -147,14 +223,22 @@
   .hl-canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:100%;height:100%;display:block}
   /* REVISION 4 (owner: "expand the boarder in which the bloom effects can
      reach. at certain rotations the effects get cut off by the rectangular
-     border."): on desktop the canvas BLEEDS beyond the slot (156%, centered)
-     so the halo has room outside the old rectangle — the loop's on-screen
-     scale stays tied to the SLOT (JS), so the figure size is unchanged and
-     only the bloom's reach expands. The :global overflow-x:clip on .hero
-     keeps the bleed from creating a horizontal scrollbar at narrow widths;
-     vertical bleed dissolves via the edge-fade bands into the hero padding.
-     Mobile (<=1000px) keeps 100% — static frame, no rotation, no cutoff. */
-  @media (min-width:1001px){ .hl-canvas{width:156%;height:156%} }
+     border."): on desktop the canvas BLEEDS beyond the slot (centered) so the
+     halo has room outside the old rectangle — the loop's on-screen scale
+     stays tied to the SLOT (JS), so the figure size is unchanged and only the
+     bloom's reach expands. REVISION 9 (owner, vertical monitor): expanded
+     heavily on all sides — 200% wide x 360% tall, vertical-heavy because the
+     stacked slot (~1000x430, height capped) can never buy vertical clearance
+     with a uniform %; and .hl-slot z-index:-1 puts the bleed (which now
+     overlaps the title column + about section) BEHIND every text field. The
+     :global overflow-x:clip on .hero keeps the horizontal bleed from creating
+     a scrollbar at narrow widths; vertical bleed dissolves via the edge-fade
+     bands. REVISION 10 (owner mobile-parity 2026-12-30): the bleed + negative
+     layer are UNSCOPED — every width bleeds 200%x360% centered and paints
+     behind text; the old "<=1000px keeps 100% + z-auto static frame"
+     convention is lifted (header R10). */
+  .hl-canvas{width:200%;height:360%}
+  .hl-slot{z-index:-1}
   :global(.hero){overflow-x:clip}
   /* Entrance: same motion language + delay slot as the retired proof strip's
      ps-rise (the global.css M2a stagger ends at 275ms) — local keyframes so
@@ -363,6 +447,12 @@
     //     faint wide), depth-scaled + triple-pulsed;
     //  4) mesh bloom: extra wide additive strokes near the chase (below).
     const t3 = timeSec;
+    // R10 glow-radius reference: clearance-bounded min(w,h) at EVERY width.
+    // The R9 regime-split (mobile/static tier kept max(w,h) to hold the
+    // frozen 390px render byte-identical) is superseded by the owner
+    // mobile-parity lift 2026-12-30 — mobile animates with desktop's
+    // guarantees (header R10).
+    const glowRef = Math.min(w, h);
     const swayX = w * 0.035 * Math.sin(phi * 0.5 + 0.7);
     const swayY = h * 0.030 * Math.cos(phi * 0.5);
     const wx = cx + swayX, wy = cy + swayY;
@@ -391,7 +481,7 @@
       const df = Math.max(0, Math.min(1, (lz + 1.2) / 2.4));
       const pulse = 0.88 + 0.12 * Math.sin(t3 * 0.8 + ph);
       const a = 0.042 * (0.35 + 0.65 * df) * pulse;
-      const r = Math.max(w, h) * (0.24 + 0.08 * df);
+      const r = glowRef * (0.24 + 0.08 * df) * 0.92; // R10 clearance-bounded ref; R11: reach -8% (owner: bloom too big)
       const g = ctx.createRadialGradient(lx, ly, 0, lx, ly, r);
       g.addColorStop(0, `rgba(${GOLD[0]},${GOLD[1]},${GOLD[2]},${a})`);
       g.addColorStop(0.6, `rgba(${GOLD[0]},${GOLD[1]},${GOLD[2]},${a * 0.4})`);
@@ -406,22 +496,22 @@
     const bp = project(cp, phi, scale, cx, cy);
     const bx = bp[0], by = bp[1];
     const dfc = Math.max(0, Math.min(1, (bp[2] + 1.2) / 2.4));
-    const haloR = Math.max(w, h) * 0.16 * (0.70 + 0.55 * dfc);
+    const haloR = glowRef * 0.16 * (0.70 + 0.55 * dfc); // R10: clearance-bounded reference (all widths)
     const haloA = 0.55 + 0.45 * dfc;
     const p1 = 0.92 + 0.08 * Math.sin(t3 * 1.7);
     const p2 = 0.90 + 0.10 * Math.sin(t3 * 2.3 + 1.9);
     const p3 = 0.94 + 0.06 * Math.sin(t3 * 1.1 + 3.7);
     ctx.globalCompositeOperation = 'lighter';
-    let g2 = ctx.createRadialGradient(bx, by, 0, bx, by, haloR * 1.5 * p3);
+    let g2 = ctx.createRadialGradient(bx, by, 0, bx, by, haloR * 1.27 * p3); // R11: wide faint cool -15% (owner: bloom too big)
     g2.addColorStop(0, `rgba(${COOL[0]},${COOL[1]},${COOL[2]},${0.030 * haloA})`);
     g2.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g2; ctx.fillRect(0, 0, w, h);
-    g2 = ctx.createRadialGradient(bx, by, 0, bx, by, haloR * 0.8 * p2);
+    g2 = ctx.createRadialGradient(bx, by, 0, bx, by, haloR * 0.68 * p2); // R11: cool mid -15% (owner: bloom too big)
     g2.addColorStop(0, `rgba(${COOL[0]},${COOL[1]},${COOL[2]},${0.050 * haloA})`);
     g2.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g2; ctx.fillRect(0, 0, w, h);
     const WC = [255, 244, 214]; // warm white — the "white bright part"
-    g2 = ctx.createRadialGradient(bx, by, 0, bx, by, haloR * 0.38 * p1);
+    g2 = ctx.createRadialGradient(bx, by, 0, bx, by, haloR * 0.38 * p1); // R11: hot core UNCHANGED (owner flagged the bloom, not the symbol)
     g2.addColorStop(0, `rgba(${WC[0]},${WC[1]},${WC[2]},${0.11 * haloA})`);
     g2.addColorStop(0.55, `rgba(${GOLD[0]},${GOLD[1]},${GOLD[2]},${0.05 * haloA})`);
     g2.addColorStop(1, 'rgba(0,0,0,0)');
@@ -679,9 +769,12 @@
     ctx.globalCompositeOperation = 'source-over';
   };
 
-  // ---- motion gates: static frame under reduced-motion / <1000px / offscreen ----
+  // ---- motion gates: static frame under reduced-motion / offscreen ----
+  // R10 (owner mobile-parity 2026-12-30): the <1000px width-freeze term is
+  // REMOVED — mobile animates. Reduced-motion stays a static gate at every
+  // width (a11y — not a parity exception).
   const isStatic = () =>
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches || window.innerWidth < 1000;
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let raf = 0, running = false;
   const frame = (now) => {
     if (!running) return;

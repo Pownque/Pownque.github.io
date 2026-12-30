@@ -95,4 +95,30 @@ import HarnessFlow from '../components/HarnessFlow.astro';
     overflow: hidden;
     padding: 0;
   }
+
+</style>
+
+<style is:global>
+  /* ==================================================================
+     PLAIN-BLACK PAGE BACKGROUND — owner order ~16:05 ET 2026-12-30
+     (mobile-parity round, verbatim): "Currently the Archimedes flowchart
+     has a different colored background than the rest of the site. Make
+     the background match our black color that we use everywhere else."
+     Root cause: this page has ZERO background handling, so the body
+     default paint shows — global.css's two-fade gradient image + Layout's
+     #fade-dither canvas — while the sibling pages (index/roadmap/[slug])
+     opt out to plain --bg. Fourth sibling kill block: same two rules,
+     ALL widths (the mobile-parity round unscoped the siblings' desktop-
+     tier wrappers ~15:37 ET; the flowchart never had the wrapper — it
+     showed the atmosphere at every width, which is what the owner saw).
+     MUST live in an is:global block: this page's scoped <style> compiles
+     ID selectors with a [data-astro-cid] suffix that never matches
+     Layout's dither element (measured 2026-12-30: the scoped rule was
+     dead and the dither stayed display:block; type selectors like body
+     survive scoping, ID selectors do not). Chart-internal tokens (node
+     --surface fills, HUD panels, --bg glyph halos) are chart content —
+     UNTOUCHED. Mirrors index/roadmap/[slug] — keep all four in sync.
+     ================================================================== */
+  body{background-image:none}
+  #fade-dither{display:none!important}
 </style>

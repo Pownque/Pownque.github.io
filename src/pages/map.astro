@@ -42,6 +42,17 @@
 // /harness/ and /roadmap/ unchanged (Navbar's link is the only edit).
 import Layout from '../layouts/Layout.astro';
 import Navbar from '../components/Navbar.astro';
+// Shooting stars round (owner directive ~16:10 ET, verbatim): "I would like
+// the shooting stars dynamic effect we're working on to be applied to this
+// page as well" — the SAME shared component as the homepage, per-page mount
+// options. Avoidance adapts to THIS page's content: the two gateway link
+// text rects (.mg-text) — stars stay behind the content (z-index -1) and
+// never cross the link text, so readability is never compromised. The
+// homepage's Earth-limb avoidance is homepage-specific and does not apply
+// here (the map page paints no Earth image; the fitNav script + sr-only h1
+// are the only other furniture — the navbar is above the canvas in paint
+// order and the links are the readability-critical rects).
+import ShootingStars from '../components/ShootingStars.astro';
 ---
 
 <Layout
@@ -49,6 +60,8 @@ import Navbar from '../components/Navbar.astro';
   description="Two ways in: the Archimedes infrastructure flowchart, and the timeline roadmap."
   url="https://pownque.github.io/map/"
 >
+
+  <ShootingStars avoid=".mg-text" />
   <Navbar />
 
   <main class="mg-gateway">

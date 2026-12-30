@@ -15,9 +15,15 @@ import Projects from '../components/Projects.astro';
 // Footer stay unmounted; their content lives in Descent.astro's .finale-info
 // overlay. Links.astro / Footer.astro stay on disk, unmounted.
 import Descent from '../components/Descent.astro';
+// Shooting stars round (owner directive 2026-12-30 ~15:22 ET + GPU addendum
+// ~15:30): ambient sparse shooting stars behind the page content. Avoidance
+// zone = the Earth-limb img rect (Descent.astro) + margin — the owner's
+// "as long as they don't cross in the actual Earth picture at the bottom".
+import ShootingStars from '../components/ShootingStars.astro';
 ---
 <Layout>
   <a class="skip" href="#main">skip to content</a>
+  <ShootingStars avoid=".earth" />
   <Navbar />
   <Hero />
   <main id="main"><div class="wrap">
@@ -224,16 +230,17 @@ import Descent from '../components/Descent.astro';
      body CSS fade gradient (global.css ~445, rgba(26,123,231) wash
      peaking ~15% alpha mid-page) and (2) hide the #fade-dither canvas
      Layout's script paints on every page. Page background = plain --bg
-     at rest. Desktop tier (min-width:1001px) per the standing
-     mobile-freeze — below 1001px the atmosphere stays (390px render
-     byte-identical). "For now" = delete this block to restore.
+at rest. ALL WIDTHS (owner mobile-parity directive 2026-12-30 ~15:37
+     ET: "I want the mobile site to have full parity to the website on the
+     desktop version") — the old desktop-tier scoping (min-width:1001px)
+     left the fade wash + dither visible below 1001px on phones: the mobile
+     gradient-sliver/glow defect class the owner reported. "For now" =
+     delete this block to restore.
      !important REQUIRED: Layout's dither script sets INLINE
      display:block on the canvas (Layout.astro:110 cssText) — inline
      beats any plain stylesheet rule, so !important is the only lever.
      Mirrors roadmap/[slug] — keep all three blocks in sync.
      ================================================================== */
-  @media (min-width:1001px){
-    body{background-image:none}
-    #fade-dither{display:none!important}
-  }
+  body{background-image:none}
+  #fade-dither{display:none!important}
 </style>
