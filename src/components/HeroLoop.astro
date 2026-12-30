@@ -509,19 +509,81 @@
     const haloR = glowRef * 0.16 * (0.70 + 0.55 * dfc); // R10: clearance-bounded reference (all widths)
     const haloA = 0.55 + 0.45 * dfc;
     const p1 = 0.92 + 0.08 * Math.sin(t3 * 1.7);
-    const p2 = 0.90 + 0.10 * Math.sin(t3 * 2.3 + 1.9);
-    const p3 = 0.94 + 0.06 * Math.sin(t3 * 1.1 + 3.7);
     ctx.globalCompositeOperation = 'lighter';
-    let g2 = ctx.createRadialGradient(bx, by, 0, bx, by, haloR * 0.80 * p3); // R12: wide faint cool 1.27 -> 0.80 (-37%) — owner: violet bloom STILL far too large
-    g2.addColorStop(0, `rgba(${COOL[0]},${COOL[1]},${COOL[2]},${0.030 * haloA})`);
-    g2.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = g2; ctx.fillRect(0, 0, w, h);
-    g2 = ctx.createRadialGradient(bx, by, 0, bx, by, haloR * 0.44 * p2); // R12: cool mid 0.68 -> 0.44 (-35%) — owner: violet bloom STILL far too large
-    g2.addColorStop(0, `rgba(${COOL[0]},${COOL[1]},${COOL[2]},${0.050 * haloA})`);
-    g2.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = g2; ctx.fillRect(0, 0, w, h);
+    // --- REVISION 13: per-lobe reshaping cool/purple spheroid bloom (owner
+    // 12-30, verbatim: "the background purple bloom effect to not be a sphere
+    // necessarily all the time. It should definitely have sphere and
+    // circular-esque properties. However, it needs to reshape dynamically
+    // based on the rotation of the infinity symbol. For example, in the first
+    // image, you would expect to see two dynamically reshaping spheroids
+    // because there are two visible bands at this rotation. And in the second
+    // image, you would expect it to be more spheroid-esque as it is currently
+    // because the infinity symbol is concentrated into one kind of point.")
+    // GEOMETRY (grounded by sweeping the real projection, TILT=-0.42 FOV=4.0):
+    // the lemniscate spins about the vertical axis, so the two loop-half
+    // centroids separate as |cos(phi)| (~216px apart face-on) and coincide at
+    // the knot when edge-on (phi=+-pi/2, separation 0, spread2->0). cFace =
+    // |cos phi| is that concentration: 1 = two bands visible, 0 = concentrated
+    // to a point. Each half gets an elliptical cool glow at its projected
+    // centroid, oriented along the half's projected principal axis (covariance
+    // eigenvector of its 9 sampled points — theta rotates ~3deg->66deg across
+    // the spin). FACE-ON (cFace~1): two ELONGATED spheroids, one per visible
+    // band. EDGE-ON (cFace~0): centroids coincide AND the aspect blends to
+    // 1:1 -> ONE compact sphere-ish blob at the knot. Pure projection geometry,
+    // no new state; per-frame cost = 2 covariance solves + 2 elliptical fills
+    // (replaces the 2 chase-anchored cool circles — same fill count). R12 size
+    // discipline honored: the reshape is not a re-inflate. The hot warm-white
+    // chase core below is UNTOUCHED — the traveling light keeps its own halo.
+    const cFace = Math.abs(Math.cos(phi)); // concentration: 1 face-on, 0 edge-on
+    const lobeBloom = (t0, t1, ph) => {
+      const N = 9;
+      let lx = 0, ly = 0;
+      const PP = [];
+      for (let i = 0; i < N; i++) {
+        const p = project(pathP(t0 + ((t1 - t0) * i) / (N - 1)), phi, scale, cx, cy);
+        PP.push(p); lx += p[0]; ly += p[1];
+      }
+      lx /= N; ly /= N;
+      let sxx = 0, syy = 0, sxy = 0;
+      let rad = 0;
+      for (const p of PP) {
+        const dx = p[0] - lx, dy = p[1] - ly;
+        sxx += dx * dx; syy += dy * dy; sxy += dx * dy;
+        const d2 = dx * dx + dy * dy; if (d2 > rad) rad = d2;
+      }
+      sxx /= N; syy /= N; sxy /= N;
+      const theta = 0.5 * Math.atan2(2 * sxy, sxx - syy); // principal axis angle
+      const tr = sxx + syy, det = sxx * syy - sxy * sxy;
+      const disc = Math.sqrt(Math.max(0, tr * tr / 4 - det));
+      const spread1 = Math.sqrt(tr / 2 + disc);             // along principal axis
+      const spread2 = Math.sqrt(Math.max(0, tr / 2 - disc)); // perpendicular
+      const lobeRatio = spread1 > 0 ? Math.min(1, spread2 / spread1) : 1;
+      const ratio = 1 - cFace * (1 - lobeRatio); // edge-on -> 1 (circle), face-on -> band ratio
+      // Base is cFace-dependent: TIGHT face-on so the two spheroids hug their
+      // lobes and stay distinct (centroids are only ~215px apart — a big fixed
+      // base would merge them into one band); LARGER edge-on so the merged
+      // blob reads as a visible sphere. Stretch term shrinks with cFace too.
+      const base = glowRef * (0.028 + 0.047 * (1 - cFace));
+      const semiA = base + Math.sqrt(rad) * 0.55 * cFace; // semi-major along theta
+      const semiB = semiA * ratio;                                    // semi-minor
+      const pulse = 0.88 + 0.12 * Math.sin(t3 * 0.8 + ph);
+      const a = 0.038 * pulse;
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.rotate(theta);
+      ctx.scale(1, ratio); // squash perpendicular -> ellipse, semi-major semiA along theta
+      const g2 = ctx.createRadialGradient(0, 0, 0, 0, 0, semiA);
+      g2.addColorStop(0, `rgba(${COOL[0]},${COOL[1]},${COOL[2]},${a})`);
+      g2.addColorStop(0.55, `rgba(${COOL[0]},${COOL[1]},${COOL[2]},${a * 0.45})`);
+      g2.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g2;
+      ctx.fillRect(-semiA, -semiA, semiA * 2, semiA * 2);
+      ctx.restore();
+    };
+    lobeBloom(-Math.PI / 2, Math.PI / 2, 0);     // right half
+    lobeBloom(Math.PI / 2, Math.PI * 1.5, 2.1);  // left half
     const WC = [255, 244, 214]; // warm white — the "white bright part"
-    g2 = ctx.createRadialGradient(bx, by, 0, bx, by, haloR * 0.38 * p1); // R11: hot core UNCHANGED (owner flagged the bloom, not the symbol)
+    const g2 = ctx.createRadialGradient(bx, by, 0, bx, by, haloR * 0.38 * p1); // R11: hot core UNCHANGED (owner flagged the bloom, not the symbol)
     g2.addColorStop(0, `rgba(${WC[0]},${WC[1]},${WC[2]},${0.11 * haloA})`);
     g2.addColorStop(0.55, `rgba(${GOLD[0]},${GOLD[1]},${GOLD[2]},${0.05 * haloA})`);
     g2.addColorStop(1, 'rgba(0,0,0,0)');
