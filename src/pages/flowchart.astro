@@ -1,7 +1,9 @@
 ---
-// harness.astro — harness-flow workshop round, 2026-12-26; SECOND PASS 2026-12-27;
-// ZOOM BUILD 2026-12-28; FULL-BLEED PASS 2026-12-28.
-// Standalone route /harness: a system-map view of the Archimedes harness
+// flowchart.astro — harness-flow workshop round, 2026-12-26; SECOND PASS 2026-12-27;
+// ZOOM BUILD 2026-12-28; FULL-BLEED PASS 2026-12-28; ROUTE RENAME 2026-12-29
+// (owner: URL "harness" -> "flowchart"; file moved harness.astro -> flowchart.astro;
+// page title/description/content UNCHANGED — the chart is still the harness map).
+// Standalone route /flowchart: a system-map view of the Archimedes harness
 // (the ai-harness project), rendered by src/components/HarnessFlow.astro.
 //
 // FULL-BLEED PASS (owner, verbatim 2026-12-28 ~00:25 ET: "The flow chart
@@ -44,9 +46,11 @@
 //   - The page does NOT scroll: main is a calc(100dvh - navbar) flex column,
 //     the stage takes the remainder, overflow:hidden guarantees no scroll.
 //
-// Route-name decision (first pass, unchanged): /harness over /architecture —
-// it matches the project's deep-dive anchor (#harness) and the public copy
-// already says "personal AI harness".
+// Route-name decision (first pass): /harness over /architecture — it matches
+// the project's deep-dive anchor (#harness) and the public copy already says
+// "personal AI harness". SUPERSEDED 2026-12-29 (owner verbatim: "Change the
+// page name in the URL to more accurately match what this page is now. Change
+// it from harness to Flowchart.") — route is now /flowchart.
 //
 // Footprint rules honored: this page + HarnessFlow.astro only — zero writes
 // to global.css or any shared file; scoped .hf-page styles below use
@@ -60,8 +64,8 @@ import HarnessFlow from '../components/HarnessFlow.astro';
 
 <Layout
   title="The harness, mapped — Seth Luksik"
-  description="A system-map view of the Archimedes AI harness: one continuous, zoomable flow chart — the workstation core, the named subsystems (agent queue handler, delegation handlers, restart protocol), the coordinator front door, and the operating loop."
-  url="https://pownque.github.io/harness/"
+  description="A system-map view of the Archimedes AI harness: one continuous, zoomable flow chart — the workstation core, the named subsystems (agent queue handler, agent delegation handler, restart protocol), the coordinator front door, and the operating loop."
+  url="https://pownque.github.io/flowchart/"
 >
   <Navbar />
 

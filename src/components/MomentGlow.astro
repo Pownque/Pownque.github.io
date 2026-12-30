@@ -98,6 +98,25 @@
 //     the earlier 2026-12-26 glow rework round — Projects.astro /
 //     [slug].astro / global.css; see that report.
 //
+// ATOMIC REVEAL — Fix A (2026-12-30 glow-interior round; spec:
+// D:/AI/experience/glow-interior-fix-spec.md, phase-1 gate report in
+// D:/AI/experience/glow-interior-phase1-2026-12-30/):
+//   The residual interior delay was REVEAL-ORDER + FADE-SKIP on the ONE
+//   mg-rest canvas: a hover landing while the field is unpainted (or
+//   mid-repaint) used to BORN the canvas at opacity 1 — the approved .16s
+//   fade skipped (a pop) — while the top-to-bottom shadePass rows landed
+//   exterior-first (gate: upper wash 257ms vs lower rim 352ms = the
+//   owner's ~95ms interior lag). Fix: the reveal is gated on paint
+//   completion via .mg-ready on the field — cleared the instant the canvas
+//   content is invalidated (the width reset in paintField) and re-added
+//   atomically with el.dataset.mgPainted after shadePass resolves; under
+//   prefers-reduced-motion: no-preference the CSS holds .mg-rest at
+//   opacity 0 until .mg-ready is present, so the glow appears as ONE
+//   complete unit with the fade intact. Reduced motion keeps the approved
+//   instant swap (the hold rule lives inside the no-preference block).
+//   Mobile <=1000px is untouched: no canvas exists there and no CSS keys
+//   on .mg-ready outside the >1000px blocks.
+//
 // Per-moment mask: the silhouette rides in the mask's ALPHA channel (RGB flat
 // white). ai-harness uses the DEDICATED union-snapped mask asset
 // (archimedes-glow-union-mask.png — transferred from the owner-approved glow
@@ -165,6 +184,23 @@ const { mg } = Astro.props;
   }
   @media (min-width:1001px) and (prefers-reduced-motion: no-preference){
     .mg-field .mg-rest{transition:opacity .16s var(--ease-out)}
+    /* ATOMIC REVEAL (Fix A, 2026-12-30): hold the canvas hidden until the
+       field reports paint completion (.mg-ready — toggled in paintField at
+       the same point as el.dataset.mgPainted, after shadePass resolves).
+       Without this, a hover landing mid-paint was BORN at opacity 1 and
+       the top-to-bottom shadePass rows revealed exterior-first (the
+       ~95ms rim-behind-wash interior lag). Specificity: the :not(.mg-ready)
+       selector (0-4-0) beats the hover rule above (0-3-0), so the hold wins
+       whenever the field is NOT ready. The rule lives INSIDE the
+       no-preference block: under reduced motion the ungated hover rule
+       applies -> the approved instant swap is preserved. NOT inline
+       opacity — inline would beat this rule (see the paintField comment).
+       transition:none makes the hold INSTANT: on a repaint of a hovered
+       field the glow snaps to 0 at invalidation (before any row is
+       repainted), so partial shadePass content is never visible at
+       op>0; the fade-IN still fires when .mg-ready returns, because the
+       after-change style (base .16s rule) governs the transition. */
+    .mg-field.mg-hover:not(.mg-ready) .mg-rest{opacity:0;transition:none}
   }
 </style>
 
@@ -176,7 +212,9 @@ const { mg } = Astro.props;
   // ---- winner recipe constants (glow-demo/index.html, verbatim) ----
   const GPAD = 260;                        // painted-field overhang beyond the host, every side
   const LAYERS: [number, number][] = [[12, 0.18], [70, 0.60]]; // T3l: wide soft wash + hot core
-  const CHUNK = 1200;                      // rows per rAF frame (Layout.astro fade-dither convention)
+  const CHUNK = 300;                       // rows per rAF frame (was 1200 — the shade
+                                           // chunk itself blocked ~30-60ms; 300 rows
+                                           // keeps each slice in the ~9ms discipline)
 
   const imgFromURL = (u: string) => new Promise<HTMLImageElement>((res, rej) => {
     const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = u;
@@ -218,9 +256,23 @@ const { mg } = Astro.props;
     return a;
   }
 
-  // O(N) running-sum box blur; zero outside the array (demo boxPass, verbatim)
-  function boxPass(src: Float32Array, dst: Float32Array, w: number, W: number, H: number, horiz: boolean) {
+  // O(N) running-sum box blur; zero outside the array (demo boxPass arithmetic
+  // VERBATIM per row/column). TIME-SLICED (2026-12-29 glow-delay round): the
+  // per-row (horiz) / per-column (vert) running sums are self-contained, so
+  // banding the loops changes nothing arithmetically — it only yields to rAF
+  // every ~9ms instead of blocking one ~15-30ms pass at a time. The old
+  // synchronous stack was the residual glow delay: ~500ms of blocking paint
+  // (measured 2026-12-29) landed AFTER the instant .mg-hover swap, so the
+  // .16s opacity fade ran invisibly and the canvas popped in late (owner
+  // video 17:19: wide wash early, bright rim near the card edges late).
+  // HIDDEN-TAB NOTE: rAF yields stall on hidden tabs — same convention as the
+  // shade chunks (capture recipes activate the tab before measuring).
+  const nextSlice = () => new Promise<void>(res => requestAnimationFrame(() => res()));
+  const SLICE_BUDGET_MS = 9;
+
+  async function boxPass(src: Float32Array, dst: Float32Array, w: number, W: number, H: number, horiz: boolean) {
     const r = (w - 1) >> 1;
+    let t0 = performance.now();
     if (horiz) {
       for (let y = 0; y < H; y++) {
         const row = y * W; let s = 0;
@@ -229,6 +281,9 @@ const { mg } = Astro.props;
           dst[row + x] = s / w;
           const ax = x + r + 1; if (ax < W) s += src[row + ax];
           const rx = x - r; if (rx >= 0) s -= src[row + rx];
+        }
+        if ((y & 255) === 255 && y < H - 1 && performance.now() - t0 > SLICE_BUDGET_MS) {
+          await nextSlice(); t0 = performance.now();
         }
       }
     } else {
@@ -240,16 +295,22 @@ const { mg } = Astro.props;
           const ay = y + r + 1; if (ay < H) s += src[ay * W + x];
           const ry = y - r; if (ry >= 0) s -= src[ry * W + x];
         }
+        if ((x & 255) === 255 && x < W - 1 && performance.now() - t0 > SLICE_BUDGET_MS) {
+          await nextSlice(); t0 = performance.now();
+        }
       }
     }
   }
 
-  // 3 box passes ~= Gaussian (box-blur^3, <0.5 luma); w forced odd, σ 1:1
-  function blurField(comp: Float32Array, sigma: number, W: number, H: number): Float32Array {
+  // 3 box passes ~= Gaussian (box-blur^3, <0.5 luma); w forced odd, sigma 1:1
+  async function blurField(comp: Float32Array, sigma: number, W: number, H: number): Promise<Float32Array> {
     let w = Math.round(Math.sqrt(4 * sigma * sigma + 1)); if (w % 2 === 0) w++;
     const N = W * H;
     const a = Float32Array.from(comp), b = new Float32Array(N);
-    for (let p = 0; p < 3; p++) { boxPass(a, b, w, W, H, true); boxPass(b, a, w, W, H, false); }
+    for (let p = 0; p < 3; p++) {
+      await boxPass(a, b, w, W, H, true);
+      await boxPass(b, a, w, W, H, false);
+    }
     return a;
   }
 
@@ -352,10 +413,10 @@ const { mg } = Astro.props;
       const dr = (y + GPAD) * FW + GPAD, sr = y * W;
       for (let x = 0; x < W; x++) comp[dr + x] = mask[sr + x];
     }
-    // sum the treatment's blur layers (T3l) into the field
+    // sum the treatment's blur layers (T3l) into the field (time-sliced)
     const fb = new Float32Array(N);
     for (const [sigma, g] of LAYERS) {
-      const bl = blurField(comp, sigma, FW, FH);
+      const bl = await blurField(comp, sigma, FW, FH);
       for (let i = 0; i < N; i++) fb[i] += g * bl[i];
     }
 
@@ -370,7 +431,8 @@ const { mg } = Astro.props;
     // intensity); the x1.35 boost alpha-clipped 23.64% of the hot layer's
     // pixels vs the demo's zero-clip (site glow != demo glow). Fading this
     // rest canvas in on hover renders the recipe verbatim, single paint
-    // pass. opacity is owned by the CSS rules (rest:0 / hover:1), NOT
+    // pass. opacity is owned by the CSS rules (rest:0 / hover:1, plus the
+    // Fix A hold rule hover+!mg-ready -> 0 under no-preference), NOT
     // inline — an inline opacity would beat the hover rule.
     let canR = el.querySelector('canvas.mg-rest') as HTMLCanvasElement | null;
     if (!canR) {
@@ -380,6 +442,15 @@ const { mg } = Astro.props;
       canR.setAttribute('aria-hidden', 'true');
       el.appendChild(canR);
     }
+    // Fix A atomic-reveal lifecycle, part 1 (invalidate): the width/height
+    // assignment CLEARS existing canvas content — from this instant the
+    // field is NOT painted. Drop .mg-ready HERE, not at function entry: an
+    // early bail (host not laid out, bad config, missing ctx) must never
+    // hide a still-valid glow. Re-added atomically with mgPainted below
+    // once shadePass resolves; the CSS hold rule keeps .mg-rest at opacity
+    // 0 meanwhile, so a hover landing mid-(re)paint reveals ONE complete
+    // unit with the .16s fade instead of the top-to-bottom rows.
+    el.classList.remove('mg-ready');
     canR.width = FW; canR.height = FH;
     canR.style.cssText =
       `position:absolute;left:${-GPAD}px;top:${-GPAD}px;width:${FW}px;height:${FH}px;` +
@@ -392,12 +463,19 @@ const { mg } = Astro.props;
     const imgR = ctxR.createImageData(FW, FH);
     await new Promise<void>(res => shadePass(ctxR, imgR, fb, FW, FH, GRGB, GLUMA, inten, res));
     el.dataset.mgPainted = `${W}x${H}`;
+    // Fix A atomic-reveal lifecycle, part 2 (complete): .mg-ready is toggled
+    // at the SAME completion point as mgPainted — the canvas is fully
+    // painted, so the reveal gate lifts and rim+wash fade in together as
+    // one unit. (The caller's .finally() would fire on paintField's
+    // false-return paths too — that would prematurely reveal an unpainted
+    // canvas, so the class rides the success path here instead.)
+    el.classList.add('mg-ready');
     return true;
   }
 
-  // ---- orchestration: lazy paint-on-visible (IntersectionObserver, 200px
-  //      ahead) + debounced resize repaint. Event-driven pump (IO / passive
-  //      scroll / ResizeObserver / post-paint), rAF-coalesced — never a
+  // ---- orchestration: lazy paint-on-visible (IntersectionObserver, pre-staged
+  //      150% band ahead) + debounced resize repaint. Event-driven pump (IO /
+  //      passive scroll / ResizeObserver / post-paint), rAF-coalesced — never a
   //      continuous per-frame render loop. ----
   const fields = Array.from(document.querySelectorAll<HTMLElement>('.mg-field'));
   if (!fields.length) return;
@@ -426,6 +504,10 @@ const { mg } = Astro.props;
           // exists at all, so 390px renders byte-identical to pre-round.
           const cans = el.querySelectorAll('canvas');
           if (cans.length) { cans.forEach(c => c.remove()); delete el.dataset.mgPainted; }
+          // Fix A lifecycle: no canvas -> not ready. Inert at <=1000px (no
+          // CSS keys on .mg-ready outside the >1000px blocks), but the
+          // class must not outlive the paint state it describes.
+          el.classList.remove('mg-ready');
           continue;
         }
         // Paint ONCE when the field has been seen (IntersectionObserver) and the
@@ -451,7 +533,19 @@ const { mg } = Astro.props;
       io.unobserve(e.target);
     }
     pump();
-  }, { rootMargin: '200px 0px' }); // register slightly ahead of scroll-in
+  }, { rootMargin: '150% 0px' }); // PRE-STAGE (2026-12-29 glow-delay round): the
+  // snap engine glides ONE moment per gesture, so the adjacent moment sits
+  // within ~1 viewport at all times. Painting its field DURING the current
+  // moment's dwell (idle time) means a pre-placed cursor + glide landing is a
+  // pure compositor .16s opacity fade — the ~500ms paint latency can no longer
+  // land after the hover swap. The old 200px margin fired mid-glide, the paint
+  // blocked the main thread, and the bright rim popped in late (owner video
+  // 2026-12-29 17:19). Paint work is time-sliced (boxPass), so pre-staging
+  // never blocks a glide the owner starts early. UNITS: percent, NOT vh —
+  // IntersectionObserver rootMargin accepts only absolute lengths or percent
+  // (a '150vh' value throws in the constructor and kills the whole IIFE —
+  // caught live 2026-12-29); top/bottom percents resolve against the root's
+  // (viewport's) height = the intended 1.5-viewport band.
 
   let resizeT = 0;
   const ro = new ResizeObserver(() => {

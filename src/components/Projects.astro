@@ -45,8 +45,16 @@ const MOMENT_VISUALS: Record<string, { src: string; alt: string; w: number; h: n
     glowMask: '/assets/archimedes-glow-union-mask.png',
     alt: 'Archimedes harness console ringed by the Hermes, Basalt, Qwen, and Tailscale marks, with the caduceus emblem inside the terminal',
   },
+  'hermes-tui-patch-pack': {
+    // Live terminal capture (owner 2026-12-30): the patched AgentTrackerPane
+    // (R02) fully expanded on the gilded skin, live footer/status bar (R04
+    // family) beneath. Wide strip (1026x209) — framed like the other
+    // rectangular moments; row content staged as disclosed on the detail page.
+    src: '/assets/hermes-tui-patch-pack-expanded.png', w: 1026, h: 209,
+    alt: 'Patched Hermes TUI agent tracker, fully expanded on the gilded skin: active and completed rows above the live footer status bar',
+  },
   'cmg-auto-accept': {
-    src: '/assets/cmg-popup.webp', w: 1200, h: 914,
+    src: '/assets/cmg-popup.webp', w: 1200, h: 956,
     alt: 'CMG Arena Auto-Accept toolbar popup with the auto-accept toggle',
   },
   'subscription-manager': {
@@ -85,7 +93,7 @@ const momentGlowMask = (id: string, glowMask?: string) =>
   <header class="projects-head reveal">
     <p class="kicker">02</p>
     <h2>projects</h2>
-    <p class="projects-lede">Six tools, one standard. Click any project for the full story — evals, demos, and quickstarts live on its page.</p>
+    <p class="projects-lede">Seven tools, one standard. Click any project for the full story — evals, demos, and quickstarts live on its page.</p>
   </header>
 
   {projects.map(p => {
@@ -254,8 +262,16 @@ const momentGlowMask = (id: string, glowMask?: string) =>
      preview (1200x914 ~= 1.31:1) and, framed at full column width, dominated
      its moment — "feels bigger than the others". Smallest scoped fix: render
      ONLY this moment's visual at 86% of the shared 7fr column, centered.
-     Artwork untouched; the 5fr/7fr grid and every other preview unchanged. */
+     Artwork untouched; the 5fr/7fr grid and every other preview unchanged.
+     2026-12-30 owner: "make the scale of the card on the homepage just
+     smaller in general. It's a little bit too big for my liking" — DESKTOP
+     tier only, 86% -> 75% (renders ~745x594 at 2560 = mid sibling band
+     560-630px; asset re-captured 1200x956 with the crisp vector header
+     icon). Base 86% stays for <=1000px — mobile freeze, 390px unchanged. */
   .moment-visual.compact{width:86%;margin-inline:auto}
+  @media (min-width:1001px){
+    .moment-visual.compact{width:75%}
+  }
   /* HOVER SWAP (owner ruling 2026-12-26 ~20:50 ET: "shadow removes and glow
      effect applied when hovered over"). The old WHITE box-shadow ladder —
      4 --text-bright color-mix slots at 18/26/42/66px — is REMOVED ENTIRELY:

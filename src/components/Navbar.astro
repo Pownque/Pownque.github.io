@@ -72,10 +72,12 @@ const sectionLinks = [
   // highlight mis-fired on the short page; /map/ + /roadmap/ early-returned
   // with no highlight at all. Homepage path: untouched — the early return
   // only matches those three pathnames.)
+  // ROUTE RENAME 2026-12-29 (owner): /harness -> /flowchart — family match
+  // updated below; the historical notes above keep the old pathnames.
   (function(){
     var p=location.pathname;
     function inFamily(pre){return p===pre||p.indexOf(pre+'/')===0;}
-    if(inFamily('/map')||inFamily('/harness')||inFamily('/roadmap')){
+    if(inFamily('/map')||inFamily('/flowchart')||inFamily('/roadmap')){
       var mapLink=document.querySelector('.navbar nav a[href="/map/"]');
       if(mapLink)mapLink.classList.add('active');
       return;

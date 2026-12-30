@@ -27,6 +27,11 @@ const {
 <title>{title}</title>
 <meta name="description" content={description}>
 <meta name="theme-color" content="#080808">
+<!-- Dark-site declaration: tells the browser AND dark-mode extensions (Dark Reader etc.)
+     this site is natively dark so auto-darkening is skipped — without it Dark Reader's
+     dynamic mode buried the roadmap ribbon (z-index:-1 slot) on 2026-12-30 (owner report).
+     Also renders native scrollbars/form controls dark to match the site. -->
+<meta name="color-scheme" content="dark">
 <!-- ?v=2 cache-bust (2026-12-13): versioned icon URLs force a fresh fetch after
      re-tints — owner reported a stale cached gilded favicon in a long-open tab;
      wire assets verified Earth Sky (3/3 byte-match + pixel-sampled #1a7be7).
@@ -111,6 +116,16 @@ const {
         document.body.appendChild(cv);
       }
       cancelAnimationFrame(raf);
+      // PERF (2026-12-30 A-round — pixel-identical): pages HIDE this canvas
+      // (#fade-dither{display:none!important} >=1001px on home/roadmap/slug;
+      // unscoped on map). A display:none canvas is never composited, so
+      // painting it is pure waste — ~28ms/chunk on home load, a large slice
+      // of the 60.7ms load spike (scoping REPORT.md E1). Skipping is
+      // pixel-identical: zero visible pixels either way. Every resize /
+      // ResizeObserver / load event re-runs draw() and re-checks, so the
+      // canvas paints the moment the hide rule stops applying (crossing the
+      // 1001px breakpoint fires resize -> draw -> visible -> full paint).
+      if (getComputedStyle(cv).display === 'none') return;
       const docH = document.documentElement.scrollHeight;
       // Canvas width = CLIENT width (layout viewport, excludes scrollbars) -- NOT
       // innerWidth/scrollWidth: those include/absorb the vertical scrollbar's 15px,

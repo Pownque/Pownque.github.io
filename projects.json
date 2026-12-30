@@ -1,32 +1,5 @@
 [
   {
-    "id": "stream-deck-utilities",
-    "name": "Stream Deck Utilities",
-    "tagline": "Three sideloaded Stream Deck plugins for this workstation — state-aware toggles and live hardware-sensor tiles, verified on the physical deck",
-    "status": "live — 3 sideloaded plugins",
-    "stack": [
-      "@elgato/streamdeck SDK",
-      "Node.js",
-      "SVG tile rendering",
-      "Windows automation"
-    ],
-    "repo": "",
-    "deepdive": "",
-    "highlights": [
-      "State-aware tiles — color per on/off, an explicit OFFLINE state when the data source is down, transient busy feedback",
-      "Live HWiNFO sensor tiles — 2 s registry poll with per-tile image dedupe, clean-room SVG renderer under test coverage",
-      "Dynamic vendor-aware colors — CPU/GPU vendor detection drives tile palettes; property inspector with live sensor dropdown and preview"
-    ],
-    "topics": [
-      "stream-deck",
-      "elgato",
-      "automation",
-      "windows"
-    ],
-    "featured": false,
-    "order": 1
-  },
-  {
     "id": "ai-harness",
     "name": "Archimedes",
     "tagline": "A local-first personal AI agent on one dedicated workstation — local inference engine, idle-gated scheduler, voice input, and evals, operated as one system",
@@ -53,7 +26,63 @@
       "windows"
     ],
     "featured": false,
+    "order": 1
+  },
+  {
+    "id": "hermes-tui-patch-pack",
+    "name": "Hermes TUI Patch Pack",
+    "tagline": "An idempotent patch pack that turns a stock hermes-agent v1.0.7 install into the gilded/patched TUI experience",
+    "status": "public — v1.0.7 pin · tag pack-v1.0.7-r1",
+    "stack": [
+      "TypeScript",
+      "Ink / React (ui-tui)",
+      "Python 3 (applier + gateway)"
+    ],
+    "repo": "https://github.com/Pownque/hermes-tui-patch-pack",
+    "deepdive": "",
+    "highlights": [
+      "66 file-level operations — 58 new files, 109 modified tracked files, 1 deletion — over 7 ordered rounds",
+      "Idempotent applier — dry-run by default, fail-loud at drift, revert-safe per round",
+      "Gilded theme, agent-tracker delegation pane, footer telemetry, queued-ETA",
+      "Pinned to hermes-agent v1.0.7 · Windows-verified acceptance battery"
+    ],
+    "topics": [
+      "hermes-agent",
+      "tui",
+      "patch-pack",
+      "typescript",
+      "ink",
+      "gilded-theme"
+    ],
+    "featured": false,
     "order": 2
+  },
+  {
+    "id": "stream-deck-utilities",
+    "name": "Stream Deck Utilities",
+    "tagline": "Three sideloaded Stream Deck plugins for this workstation — state-aware toggles and live hardware-sensor tiles, verified on the physical deck",
+    "status": "live — 3 sideloaded plugins",
+    "stack": [
+      "@elgato/streamdeck SDK",
+      "Node.js",
+      "SVG tile rendering",
+      "Windows automation"
+    ],
+    "repo": "",
+    "deepdive": "",
+    "highlights": [
+      "State-aware tiles — color per on/off, an explicit OFFLINE state when the data source is down, transient busy feedback",
+      "Live HWiNFO sensor tiles — 2 s registry poll with per-tile image dedupe, clean-room SVG renderer under test coverage",
+      "Dynamic vendor-aware colors — CPU/GPU vendor detection drives tile palettes; property inspector with live sensor dropdown and preview"
+    ],
+    "topics": [
+      "stream-deck",
+      "elgato",
+      "automation",
+      "windows"
+    ],
+    "featured": false,
+    "order": 3
   },
   {
     "id": "cmg-auto-accept",
@@ -79,7 +108,7 @@
       "automation"
     ],
     "featured": false,
-    "order": 3
+    "order": 4
   },
   {
     "id": "ticket-triage",
@@ -104,7 +133,7 @@
       "eval"
     ],
     "featured": true,
-    "order": 4
+    "order": 5
   },
   {
     "id": "subscription-manager",
@@ -129,7 +158,7 @@
       "subscriptions"
     ],
     "featured": false,
-    "order": 5
+    "order": 6
   },
   {
     "id": "Comfy-Sunset",
@@ -156,6 +185,6 @@
       "spotify"
     ],
     "featured": false,
-    "order": 6
+    "order": 7
   }
 ]

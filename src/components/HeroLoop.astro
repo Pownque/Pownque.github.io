@@ -1,0 +1,716 @@
+---
+// HeroLoop.astro — owner-directed 2026-12-29 (~18:00 ET): the hero's right
+// column slot (vacated by the retired PROOF strip) gets an "interesting
+// dynamic visual." Owner verbatim: "I really like the infinity grid fabric
+// design in the Frank Ocean[ ENDLESS album cover] ... we can't rip this one
+// ... because that would be a copyright issue, but we should use this as the
+// inspiration for what we put here. In my mind, this would be a glowing
+// design. That is rotating through the infinity symbol." (References: two
+// ENDLESS-cover treatments — INSPIRATION ONLY, original design.)
+// Gilded translation (per cover analysis — structure + luminance, not hue):
+//   - MÖBIUS-twisted ribbon following a lemniscate (infinity) path: ~26
+//     rungs x ~10 longitudinal hairlines (the cover's wireframe-fabric
+//     density), pure wireframe, no fills, semi-transparent strokes that
+//     accumulate brighter where they overlap (crossing + silhouette).
+//   - Slow FULL rotation about the vertical (~30 s period) + fixed X tilt;
+//     a light chase travels the loop (~14 s/lap) — the cover's "glow
+//     bleeding through the mesh"; faint cool bloom on the right lobe (the
+//     covers' cyan-against-gold tension), warm gold wash behind.
+//   - Palette: token-driven GOLD on the dark hero (runtime getComputedStyle
+//     probe; fallbacks only if a token is missing), depth-cued alpha, 2-pass
+//     fake glow (wide dim + thin bright) — NO shadowBlur (cost discipline).
+//   - MOTION GATES (site language): prefers-reduced-motion -> single static
+//     frame; <1000px -> static frame (mobile-freeze convention); off-screen
+//     -> rAF paused (IntersectionObserver). Entrance rides the retired
+//     proof strip's 275ms stagger slot (local keyframes, scoped).
+// REVISION 2026-12-29 ~18:05 (owner on the first pass: "I don't mind the blue
+// glowing effect in the background. However, I notice that it is static and it
+// should be dynamic with the rotation of the symbol. Also there is a hard
+// cutoff rectangle where the glow effect becomes obvious. Let's remove the
+// bounded edges so that the glow softly fades into the black of the
+// background."):
+//   - the frozen cached wash is GONE: the warm wash now sways at half the
+//     rotation phase and the cool bloom rides the traveling light chase —
+//     the background glow moves in sync with the symbol. (Color direction:
+//     owner keeps the token look — "I don't mind the blue".)
+//   - hard canvas-rectangle cutoffs eliminated: destination-out edge bands
+//     (outer ~12%) dissolve every stroke/wash cutoff into the hero's black;
+//     wash gradient radii keep their alpha-0 stop well inside the canvas.
+// REVISION 2 2026-12-29 ~18:10 (owner, DICTATED via the voice stack at
+// 18:04:56 ET — picked up from transcripts.txt: "The next thing I want to add
+// to the infinity symbol is the movement within the grid itself. Think of it
+// like a running tape so that the grid sections are moving continuously." +
+// "within the symbol itself."): rung positions now slide along the path
+// (TAPE_PERIOD ~12s/lap, same direction as the chase) so the grid cells
+// translate like a conveyor woven through the loop — motion lives INSIDE the
+// symbol, on top of its rotation.
+// REVISION 3 2026-12-29 ~23:58 ET (owner on the glow: "I'd like to improve
+// the bloom effect that comes off of the white bright part of the infinity
+// symbol. Currently its easy to tell that its a static effect and I'd like it
+// to appear more dynamic and true feeling. Same with the background blue
+// haze. If it was able to change dynamically in away that looked like it fit
+// the rotation of the symbol moving it would sell the piece better."):
+//   - CHASE BLOOM is now a three-layer ADDITIVE halo at the chase's projected
+//     position — hot warm-white core, cool mid, faint wide — radius/alpha
+//     scaled by the chase point's DEPTH (nearer = bigger + brighter, so the
+//     bloom responds as the symbol rotates), on three incommensurate slow
+//     pulses (organic shimmer, not a flat decal).
+//   - LOBE HAZE: two soft glows anchored to each loop half's projected
+//     centroid; intensity swells when the lobe faces the viewer and relaxes
+//     as it turns away — the background haze moves WITH the rotation.
+//   - MESH BLOOM: segments near the chase get an extra wide additive stroke
+//     — light bleeds through the fabric instead of just brightening lines.
+//   - base wash keeps its half-phase sway and now breathes once per rotation.
+// REVISION 4 2026-12-29 ~23:55 ET (owner: "expand the boarder in which the
+// bloom effects can reach. at certain rotations the effects get cut off by
+// the rectangular border."): the canvas now bleeds beyond the slot on desktop
+// (156%, centered; loop scale stays slot-tied so the figure size is
+// unchanged) — the halo extends ~85px past the old rectangle at full strength
+// before the edge-fade bands dissolve it. :global(.hero){overflow-x:clip}
+// keeps the bleed from creating a horizontal scrollbar at narrow widths;
+// mobile keeps the 100% canvas (static frame, no rotation, no cutoff).
+// REVISION 5 2026-12-29 ~23:54 ET (owner: "I would also like to see what the
+// symbol looks like with much denser points points that hide the straight
+// lines in the curves. At certain curves its easy to tell that the 'Curves'
+// in the sybol are actually just made up of straight lines."): the longitudinal
+// curves are polylines — at NT=80 segments around the whole lemniscate, the
+// chords near the tightest curvature (lobe tips, center crossing) cut visibly
+// across the true curve, worst at rotation phases that bring those regions
+// edge-on. NT 80 -> 240 (3x points; chord deviation falls ~9x): the curves
+// read as curves at every angle. Rungs stay exact straight segments by design
+// (perspective preserves lines) — that straightness is not faceting.
+// REVISION 6 2026-12-30 ~00:00 ET (owner: "Also, can we move the entire
+// infinity symbol down just a hair"): the whole figure rides a small downward
+// drop — DROP (scale units, applied to the projection center cy) — so the
+// symbol sits lower in the slot at every rotation phase. Mesh, chase bloom,
+// lobe haze, and the base-wash anchors all derive from cy, so the ENTIRE
+// stack moves together; figure size and the R4 bleed/clearance are unchanged.
+// REVISION 7 2026-12-30 ~00:50 ET (owner: "Also, let's move the infinity
+// symbol down another hair."): DROP 0.05 -> 0.10 — a second ~10px hair at the
+// desktop slot, same mechanism as R6 (the projection center rides it, the
+// whole stack moves together at every rotation phase).
+// REVISION 8 2026-12-30 ~00:55 ET (owner, EXPERIMENTAL round — verbatim:
+// "Can we experiment with adding the chromatic aberration type effects that
+// can be seen in the example images I gave you for the infinity symbol on the
+// home page? I would like to see what we can possibly achieve by adding these
+// effects in terms of visual flare. To sell this effect they would have to be
+// fairly dynamic and react in a way that is believable to the movement and
+// rotation of the infinity symbol."): CHROMATIC-ABERRATION / SPECTRAL-FLARE
+// EXPERIMENT, gated behind ?ca=off|subtle|strong (LANDED 2026-12-30 ~02:15 ET,
+// owner directive: DEFAULT subtle; ?ca=off restores the R1-R7 look,
+// byte-identical draw path). Reference vocabulary (two ENDLESS proof sheets,
+// INSPIRATION ONLY): (a) thin warm(magenta/rose) vs cool(cyan/blue) edge
+// fringing on the strokes, (b) soft prismatic halos around bright areas,
+// (c) additive 'lighter' compositing, (d) broad soft spectral bands. The
+// wireframe cores stay near-neutral; the color lives in the fringes/halos —
+// NOT a rainbow repaint, and the fringes harmonize with the approved
+// cyan-blue + warm-white identity (rose/amber warm pole, cyan/periwinkle cool
+// pole — no green, no full-spectrum sweep).
+//   - MECHANISM (cost discipline: post-process channel split, NOT 3x
+//     re-stroke): the mesh passes (pass1 wide dim + pass2 hairlines) render
+//     ONCE to an offscreen canvas; the visible frame composites that buffer
+//     three times via drawImage — neutral core + a warm-tinted ghost offset
+//     along the dispersion axis + a cool-tinted ghost offset the opposite
+//     way ('lighter', low alpha). Tint via source-in on a scratch buffer, so
+//     the ghosts inherit the mesh's own alpha (depth cue + chase boost ride
+//     through for free: fringes are strongest near the hot core, subtle on
+//     far segments). All blits restricted to the mesh bounding box.
+//   - BELIEVABLE MOTION (pure functions of time — static-safe by
+//     construction): dispersion width scales with the GRAZING angle of the
+//     rotation (widest edge-on, tightest face-on — wider separation at
+//     grazing incidence is physically how lateral CA behaves) x chase depth;
+//     the dispersion axis oscillates slowly at half the rotation phase
+//     (same family as the wash sway); the ghost hues drift with the light
+//     chase (rose<->amber warm, cyan<->periwinkle cool). No random jitter.
+//   - STRONG preset adds the broad-band vocabulary: a wide rose-amber
+//     prismatic spill at the chase (offset along the dispersion axis) and a
+//     crossing-point flare at the lemniscate knot (the covers' hottest
+//     spot), both additive and chase/rotation-reactive.
+//   - GATES: prefers-reduced-motion / <1000px -> the existing static-frame
+//     path draws once at STATIC_T with CA evaluated at that fixed pose
+//     (static variant, no animated fringing); CA=off path untouched.
+// Structure + motion only — every color resolves from CSS tokens at runtime.
+---
+
+<div class="hl-slot" aria-hidden="true">
+  <canvas class="hl-canvas"></canvas>
+</div>
+
+<style>
+  .hl-slot{
+    position:relative;
+    width:100%;
+    aspect-ratio:3/2;
+    max-height:430px;
+    min-height:240px;
+  }
+  .hl-canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:100%;height:100%;display:block}
+  /* REVISION 4 (owner: "expand the boarder in which the bloom effects can
+     reach. at certain rotations the effects get cut off by the rectangular
+     border."): on desktop the canvas BLEEDS beyond the slot (156%, centered)
+     so the halo has room outside the old rectangle — the loop's on-screen
+     scale stays tied to the SLOT (JS), so the figure size is unchanged and
+     only the bloom's reach expands. The :global overflow-x:clip on .hero
+     keeps the bleed from creating a horizontal scrollbar at narrow widths;
+     vertical bleed dissolves via the edge-fade bands into the hero padding.
+     Mobile (<=1000px) keeps 100% — static frame, no rotation, no cutoff. */
+  @media (min-width:1001px){ .hl-canvas{width:156%;height:156%} }
+  :global(.hero){overflow-x:clip}
+  /* Entrance: same motion language + delay slot as the retired proof strip's
+     ps-rise (the global.css M2a stagger ends at 275ms) — local keyframes so
+     the scoped style stays self-contained. */
+  @media (prefers-reduced-motion: no-preference){
+    .hl-slot{animation:hl-rise 300ms var(--ease-out) 275ms both}
+    @keyframes hl-rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+  }
+</style>
+
+<script>
+(() => {
+  const slot = document.querySelector('.hl-slot');
+  if (!slot) return;
+  const cv = slot.querySelector('.hl-canvas');
+  const ctx = cv ? cv.getContext('2d') : null;
+  if (!ctx) return;
+
+  // ---- token-driven colors (gilded; fallbacks only if a token is missing) ----
+  const probe = document.createElement('span');
+  probe.style.display = 'none';
+  document.body.appendChild(probe);
+  const readToken = (name, fb) => {
+    const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    if (!v) return fb;
+    probe.style.color = v;
+    const c = getComputedStyle(probe).color;
+    const m = c.match(/[\d.]+/g);
+    return m && m.length >= 3 ? [+m[0], +m[1], +m[2]] : fb;
+  };
+  const GOLD = readToken('--gold', [201, 162, 39]);
+  const GOLD_DIM = readToken('--gold-dim', [148, 122, 62]);
+  const COOL = [110, 190, 220]; // the covers' one-cool-accent translation
+  probe.remove();
+
+  // ---- REVISION 8: chromatic-aberration experiment gate (URL ?ca=) ----
+  // Default SUBTLE since the 2026-12-30 ~02:15 ET landing (owner directive;
+  // revert = flip the || 'subtle' below back to || 'off'). ?ca=off = the R1-R7
+  // approved look, byte-identical draw path (every CA
+  // branch below is behind CA_ON / CA==='strong'; with CA off, `g === ctx` and
+  // no extra state is touched). Presets:
+  //   off    — current look, zero cost (no buffers, no blits).
+  //   subtle — thin lateral fringing only: warm/cool ghost copies of the mesh
+  //            offset ~1.3px (face-on) to ~2.6px (grazing) along the dispersion
+  //            axis (vocabulary (a)).
+  //   strong — subtle's fringing, wider + brighter, PLUS the broad-band
+  //            vocabulary: prismatic spill riding the chase and a flare at
+  //            the lemniscate crossing (vocabulary (b)+(d)).
+  //   Magnitudes tuned after a vision probe read v1's fringing as too faint
+  //   at face-on phases (dispersion floor 0.35 -> 0.50, ghost alphas raised).
+  const CA_PARAM = (new URLSearchParams(location.search).get('ca') || 'subtle').toLowerCase();
+  const CA = (CA_PARAM === 'subtle' || CA_PARAM === 'strong') ? CA_PARAM : 'off';
+  const CA_ON = CA !== 'off';
+  const CA_OFF = CA === 'strong' ? 4.2 : 2.6;  // base dispersion, CSS px
+  const CA_GA = CA === 'strong' ? 0.52 : 0.42; // warm ghost alpha
+  const CA_GB = CA === 'strong' ? 0.46 : 0.38; // cool ghost alpha
+  // offscreen channel-split buffers (allocated only when CA is on; sized in
+  // resize(); never re-allocated per frame — hot-loop allocation discipline)
+  let meshCv = null, meshCtx = null, scrCv = null, scrCtx = null;
+  const ensureBuffers = () => {
+    if (!CA_ON) return;
+    if (!meshCv) {
+      meshCv = document.createElement('canvas');
+      scrCv = document.createElement('canvas');
+      meshCtx = meshCv.getContext('2d');
+      scrCtx = scrCv.getContext('2d');
+    }
+    if (meshCv.width !== cv.width || meshCv.height !== cv.height) {
+      meshCv.width = cv.width; meshCv.height = cv.height; // resize resets ctx state; draw() re-sets transform each frame
+      scrCv.width = cv.width; scrCv.height = cv.height;
+    }
+  };
+
+  // ---- geometry constants (loop half-width = 1 unit) ----
+  const NU = 26;           // rungs across the loop length
+  const NV = 10;           // longitudinal lines across the ribbon width
+  const NT = 240;          // polyline segments per longitudinal line (REVISION 5: 80 -> 240 —
+                           // owner-directed density; hides the polyline chords in the curves)
+  const WID = 0.17;        // ribbon half-width
+  const TILT = -0.42;      // fixed X tilt (rad)
+  const FOV = 4.0;
+  const DROP = 0.10;       // figure drop below canvas center, in scale units (REVISION 6: owner —
+                           // "down just a hair" 0 -> 0.05; REVISION 7: "down another hair" 0.05 ->
+                           // 0.10 — ~10px per hair at the desktop slot; the whole stack rides it)
+  const ROT_PERIOD = 30;   // seconds per full vertical rotation
+  const CHASE_PERIOD = 14; // seconds per light-chase lap
+  const TAPE_PERIOD = 12;  // seconds per lap of the running-tape slide (revision 2)
+  const PHI0 = -0.55;
+  const STATIC_T = 0.56;   // static-frame pose: chase near the right lobe
+  const TAU = Math.PI * 2;
+
+  // lemniscate of Bernoulli (the infinity path), in the XY plane
+  const pathP = (t) => {
+    const s = Math.sin(t), c = Math.cos(t), d = 1 + s * s;
+    return [c / d, (s * c) / d, 0];
+  };
+  // ribbon width direction: in-plane normal rotated by the Möbius half-twist
+  // (angle = t/2 + slow drift; the seam flip at t=0/2pi is invisible because
+  // the width sampling is symmetric about 0)
+  const frameW = (t, phase) => {
+    const e = 1e-3;
+    const a = pathP(t - e), b = pathP(t + e);
+    let tx = b[0] - a[0], ty = b[1] - a[1];
+    const L = Math.hypot(tx, ty) || 1; tx /= L; ty /= L;
+    const nx = -ty, ny = tx;
+    const ang = t / 2 + phase;
+    const ca = Math.cos(ang), sa = Math.sin(ang);
+    return [ca * nx, ca * ny, sa];
+  };
+  // pose + project: X tilt, then vertical-axis rotation, then perspective
+  const project = (p, phi, scale, cx, cy) => {
+    const x0 = p[0], y0 = p[1], z0 = p[2];
+    const ca = Math.cos(TILT), sa = Math.sin(TILT);
+    const y1 = y0 * ca - z0 * sa, z1 = y0 * sa + z0 * ca;
+    const cb = Math.cos(phi), sb = Math.sin(phi);
+    const x2 = x0 * cb + z1 * sb, z2 = -x0 * sb + z1 * cb;
+    const per = FOV / (FOV - z2);
+    return [cx + x2 * per * scale, cy - y1 * per * scale, z2];
+  };
+
+  // ---- A-STACK (2026-12-30 perf round — PIXEL-IDENTICAL; scoping REPORT.md
+  // A1-A3, evidence: homepage-hero-perf-scoping-2026-12-30 phase5/phase6) ----
+  // A1 hoisted-trig projection: bit-identical to project() — CT/ST are
+  // constants and cb/sb are per-frame constants (phi is fixed within a frame),
+  // so the same doubles in the same operation order, just computed once
+  // instead of per point.
+  const CT = Math.cos(TILT), ST = Math.sin(TILT);
+  const projectH = (x0, y0, z0, cb, sb, scale, cx, cy) => {
+    const y1 = y0 * CT - z0 * ST, z1 = y0 * ST + z0 * CT;
+    const x2 = x0 * cb + z1 * sb, z2 = -x0 * sb + z1 * cb;
+    const per = FOV / (FOV - z2);
+    return [cx + x2 * per * scale, cy - y1 * per * scale, z2];
+  };
+  // A1 static geometry cache: the mesh's longitudinal parameter t=(j/NT)*TAU
+  // is STATIC, so pathP(t) and its normalized tangent are computed once here
+  // instead of NV+1 times per frame. Bit-identical by construction: same
+  // doubles, same operation order (frameW's tx/L, ty/L divisions reproduced
+  // exactly). The Moebius twist cos/sin(t/2+phase) is computed DIRECTLY per
+  // point at the use site — angle-addition from cached cos/sin halves is NOT
+  // bit-identical (verified in the scoping microbench). Microbench phase6:
+  // full vs full_cache = 0% diff / maxD 0 at 4 timestamps x 2 buffer sizes.
+  const GEO_P = [], GEO_TX = [], GEO_TY = [];
+  {
+    const e = 1e-3;
+    for (let j = 0; j <= NT; j++) {
+      const t = (j / NT) * TAU;
+      GEO_P.push(pathP(t));
+      const pa = pathP(t - e), pb = pathP(t + e);
+      let tx = pb[0] - pa[0], ty = pb[1] - pa[1];
+      const L = Math.hypot(tx, ty) || 1;
+      GEO_TX.push(tx / L);
+      GEO_TY.push(ty / L);
+    }
+  }
+  // A2 per-frame pools (allocated once here, refilled each frame): B_J[j] =
+  // boost at the segment midpoint (depends only on j and tc), PRE_J[j] = the
+  // exact rgba() prefix of the segment color, BL_J[j] = full bloom style
+  // string (null = skip, b <= 0.03). Use sites: PASS 2 + MESH BLOOM in draw().
+  const B_J = new Float64Array(NT);
+  const PRE_J = new Array(NT);
+  const BL_J = new Array(NT);
+
+  let w = 0, h = 0, dpr = 1, scale = 1;
+
+  const resize = () => {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const slotW = slot.clientWidth, slotH = slot.clientHeight;
+    if (!slotW || !slotH) return;
+    // Revision 4: the canvas bleeds beyond the slot (CSS 156% desktop) so the
+    // bloom reaches outside the old rectangle; the LOOP scale stays tied to
+    // the SLOT so the on-screen figure size is unchanged.
+    w = cv.clientWidth || slotW; h = cv.clientHeight || slotH;
+    if (!w || !h) return;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    scale = Math.min(slotW / 2.7, slotH / 1.75);
+    ensureBuffers(); // REVISION 8: keep the CA offscreen buffers in lockstep
+  };
+
+  const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+  const chaseLerp = (b) => b > 0.02
+    ? [Math.round(GOLD[0] + (255 - GOLD[0]) * b * 0.8),
+       Math.round(GOLD[1] + (244 - GOLD[1]) * b * 0.8),
+       Math.round(GOLD[2] + (214 - GOLD[2]) * b * 0.8)]
+    : GOLD;
+  // chase brightness at loop parameter t (gaussian on angular distance)
+  const boost = (t, tc) => {
+    const d = Math.abs(((t - tc + Math.PI) % TAU + TAU) % TAU - Math.PI);
+    return Math.exp(-(d * d) / 0.5);
+  };
+
+  const draw = (timeSec) => {
+    if (!w || !h) return;
+    const phi = PHI0 + (timeSec / ROT_PERIOD) * TAU;
+    const phase = timeSec * 0.04; // slow twist drift — the fabric flows
+    const tc = ((timeSec / CHASE_PERIOD) % 1) * TAU;
+    const cx = w / 2, cy = h / 2 + scale * DROP; // REVISION 6: whole-figure drop (mesh + bloom + haze + wash)
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    // DYNAMIC GLOW STACK (revision 3 — owner: the bloom read as a static
+    // effect; the haze must fit the rotation):
+    //  1) base ambience: warm wash sways at half the rotation phase and
+    //     breathes once per rotation;
+    //  2) lobe haze: per-loop-half glows anchored to each half's projected
+    //     centroid, swelling as the lobe faces the viewer;
+    //  3) chase bloom: three-layer additive halo (hot core / cool mid /
+    //     faint wide), depth-scaled + triple-pulsed;
+    //  4) mesh bloom: extra wide additive strokes near the chase (below).
+    const t3 = timeSec;
+    const swayX = w * 0.035 * Math.sin(phi * 0.5 + 0.7);
+    const swayY = h * 0.030 * Math.cos(phi * 0.5);
+    const wx = cx + swayX, wy = cy + swayY;
+    const breath = 0.90 + 0.10 * Math.sin(phi);
+    // A3 (bbox-clipped glow fills) was attempted in the 2026-12-30 A round and
+    // REVERTED before ship: pixel-identical on Firefox CPU raster, but NOT on
+    // Chrome GPU raster — micro full-vs-full_bbox showed pctDiff 10.7-34.8%,
+    // meanDeltaWhenDiff up to ~60, maxDelta 255 (evidence:
+    // homepage-hero-perf-A-2026-12-30/chrome-noise-micro-probe.json). The
+    // full-canvas fills below stay until a clip variant is verified per engine.
+    const g1 = ctx.createRadialGradient(wx, wy, 0, wx, wy, Math.min(wx, w - wx, wy, h - wy) * 0.98);
+    g1.addColorStop(0, `rgba(${GOLD[0]},${GOLD[1]},${GOLD[2]},${0.10 * breath})`);
+    g1.addColorStop(0.5, `rgba(${GOLD[0]},${GOLD[1]},${GOLD[2]},${0.038 * breath})`);
+    g1.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g1; ctx.fillRect(0, 0, w, h);
+
+    // 2) lobe haze — one glow per loop half at its projected centroid
+    const lobe = (t0, t1, ph) => {
+      let sx = 0, sy = 0, sz = 0;
+      const N = 9;
+      for (let i = 0; i < N; i++) {
+        const p = project(pathP(t0 + ((t1 - t0) * i) / (N - 1)), phi, scale, cx, cy);
+        sx += p[0]; sy += p[1]; sz += p[2];
+      }
+      const lx = sx / N, ly = sy / N, lz = sz / N;
+      const df = Math.max(0, Math.min(1, (lz + 1.2) / 2.4));
+      const pulse = 0.88 + 0.12 * Math.sin(t3 * 0.8 + ph);
+      const a = 0.042 * (0.35 + 0.65 * df) * pulse;
+      const r = Math.max(w, h) * (0.24 + 0.08 * df);
+      const g = ctx.createRadialGradient(lx, ly, 0, lx, ly, r);
+      g.addColorStop(0, `rgba(${GOLD[0]},${GOLD[1]},${GOLD[2]},${a})`);
+      g.addColorStop(0.6, `rgba(${GOLD[0]},${GOLD[1]},${GOLD[2]},${a * 0.4})`);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    };
+    lobe(-Math.PI / 2, Math.PI / 2, 0);     // right half
+    lobe(Math.PI / 2, Math.PI * 1.5, 2.1);  // left half
+
+    // 3) chase bloom — depth-scaled multi-layer additive halo
+    const cp = pathP(tc);
+    const bp = project(cp, phi, scale, cx, cy);
+    const bx = bp[0], by = bp[1];
+    const dfc = Math.max(0, Math.min(1, (bp[2] + 1.2) / 2.4));
+    const haloR = Math.max(w, h) * 0.16 * (0.70 + 0.55 * dfc);
+    const haloA = 0.55 + 0.45 * dfc;
+    const p1 = 0.92 + 0.08 * Math.sin(t3 * 1.7);
+    const p2 = 0.90 + 0.10 * Math.sin(t3 * 2.3 + 1.9);
+    const p3 = 0.94 + 0.06 * Math.sin(t3 * 1.1 + 3.7);
+    ctx.globalCompositeOperation = 'lighter';
+    let g2 = ctx.createRadialGradient(bx, by, 0, bx, by, haloR * 1.5 * p3);
+    g2.addColorStop(0, `rgba(${COOL[0]},${COOL[1]},${COOL[2]},${0.030 * haloA})`);
+    g2.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g2; ctx.fillRect(0, 0, w, h);
+    g2 = ctx.createRadialGradient(bx, by, 0, bx, by, haloR * 0.8 * p2);
+    g2.addColorStop(0, `rgba(${COOL[0]},${COOL[1]},${COOL[2]},${0.050 * haloA})`);
+    g2.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g2; ctx.fillRect(0, 0, w, h);
+    const WC = [255, 244, 214]; // warm white — the "white bright part"
+    g2 = ctx.createRadialGradient(bx, by, 0, bx, by, haloR * 0.38 * p1);
+    g2.addColorStop(0, `rgba(${WC[0]},${WC[1]},${WC[2]},${0.11 * haloA})`);
+    g2.addColorStop(0.55, `rgba(${GOLD[0]},${GOLD[1]},${GOLD[2]},${0.05 * haloA})`);
+    g2.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g2; ctx.fillRect(0, 0, w, h);
+    ctx.globalCompositeOperation = 'source-over';
+
+    // ---- REVISION 8: CA state — pure functions of time (static-safe) ----
+    // Dispersion WIDTH: widest at grazing incidence (edge-on, |sin phi| -> 1,
+    // where strokes sweep fastest across the view — physically how lateral CA
+    // behaves), tightest face-on; scaled by the chase point's DEPTH so the
+    // flare swells as the hot side nears the viewer. Axis: slow oscillation
+    // at HALF the rotation phase — the same family as the wash sway — so the
+    // fringe direction sweeps believably and never jitters. Hues drift with
+    // the light chase: warm pole rose<->amber, cool pole cyan<->periwinkle —
+    // harmonizing with the approved cyan-blue + warm-white identity.
+    let g = ctx; // mesh draw target: ctx when CA off (byte-identical path)
+    let caDisp = 0, caAx = 1, caAy = 0;
+    let caWC = [255, 92, 140], caCC = [96, 214, 255]; // warm/cool tints
+    if (CA_ON) {
+      meshCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      meshCtx.clearRect(0, 0, w, h);
+      g = meshCtx;
+      const graz = Math.abs(Math.sin(phi));
+      // floor 0.50 keeps the fringe visible face-on (a real lens keeps a residual
+      // fringe; a 0.35 floor went sub-pixel and read as "effect broken") while
+      // grazing still doubles the separation — the believable dynamic range.
+      caDisp = CA_OFF * (0.50 + 0.50 * graz) * (0.80 + 0.20 * dfc); // CSS px
+      const axr = Math.sin(phi * 0.5 + 0.7), ayv = Math.cos(phi * 0.5);
+      const alen = Math.hypot(axr, ayv) || 1;
+      caAx = axr / alen; caAy = ayv / alen;
+      const hw = 0.5 + 0.5 * Math.sin(tc * 0.5 + 0.9);
+      const hc = 0.5 + 0.5 * Math.sin(tc * 0.5 + 2.3);
+      caWC = [255, Math.round(92 + 84 * hw), Math.round(140 - 48 * hw)];
+      caCC = [Math.round(96 + 36 * hc), Math.round(214 - 86 * hc), 255];
+    }
+
+    // projected longitudinal grid: pts[k][j] = [x, y, z2]
+    // REVISION 8: bbox of the projected mesh is tracked for the CA blits
+    // (post-process channel split only touches the figure's rectangle).
+    let cbx0 = 1e9, cby0 = 1e9, cbx1 = -1e9, cby1 = -1e9;
+    const pts = [];
+    // A1: cb/sb hoisted per frame (phi fixed within a frame — the same doubles
+    // the per-point project() calls computed); geometry from the static cache.
+    const cb = Math.cos(phi), sb = Math.sin(phi);
+    for (let k = 0; k < NV; k++) {
+      const sw = -1 + (2 * k) / (NV - 1);
+      const row = [];
+      for (let j = 0; j <= NT; j++) {
+        const t = (j / NT) * TAU;
+        const P = GEO_P[j];
+        const ang = t / 2 + phase; // direct Moebius — bit-identical to frameW
+        const ca2 = Math.cos(ang), sa2 = Math.sin(ang);
+        const nx = -GEO_TY[j], ny = GEO_TX[j];
+        const p = projectH(P[0] + sw * WID * (ca2 * nx), P[1] + sw * WID * (ca2 * ny), sw * WID * sa2, cb, sb, scale, cx, cy);
+        row.push(p);
+        if (CA_ON) {
+          if (p[0] < cbx0) cbx0 = p[0]; if (p[0] > cbx1) cbx1 = p[0];
+          if (p[1] < cby0) cby0 = p[1]; if (p[1] > cby1) cby1 = p[1];
+        }
+      }
+      pts.push(row);
+    }
+    // rungs: exact straight segments (perspective preserves lines).
+    // RUNNING TAPE (revision 2, owner dictated 18:04:56 ET): the grid moves
+    // WITHIN the symbol — rung positions slide along the path so the cells
+    // between them translate continuously, like a conveyor tape woven through
+    // the loop (same direction as the chase; rungs brighten passing through it).
+    const tapeOff = (timeSec / TAPE_PERIOD) * TAU;
+    const rungs = [];
+    for (let j = 0; j < NU; j++) {
+      const t = ((j / NU) * TAU + tapeOff) % TAU;
+      const P = pathP(t), Wv = frameW(t, phase);
+      const a = project([P[0] - WID * Wv[0], P[1] - WID * Wv[1], -WID * Wv[2]], phi, scale, cx, cy);
+      const b = project([P[0] + WID * Wv[0], P[1] + WID * Wv[1], WID * Wv[2]], phi, scale, cx, cy);
+      rungs.push([a, b, t]);
+    }
+
+    // PASS 1 — wide dim glow, uniform (cheap polylines)
+    // REVISION 8: strokes target `g` — ctx when CA off (identical path), the
+    // offscreen mesh buffer when CA on (channel-split source).
+    g.lineCap = 'round';
+    g.strokeStyle = rgba(GOLD_DIM, 0.10);
+    g.lineWidth = 3;
+    for (let k = 0; k < NV; k++) {
+      const row = pts[k];
+      g.beginPath();
+      g.moveTo(row[0][0], row[0][1]);
+      for (let j = 1; j <= NT; j++) g.lineTo(row[j][0], row[j][1]);
+      g.stroke();
+    }
+    g.beginPath();
+    for (const rg of rungs) { g.moveTo(rg[0][0], rg[0][1]); g.lineTo(rg[1][0], rg[1][1]); }
+    g.stroke();
+
+    // PASS 2 — thin bright hairlines, depth-cued + chase-boosted (per segment)
+    // A2 (pixel-identical): b and the chase color depend only on (j, tc) — never
+    // on the row k — so boost()/chaseLerp() hoist out of the NV-row loop (240
+    // exp() + color builds per frame instead of 2400+2400), and each j's exact
+    // rgba() PREFIX is cached once per frame. The segment style
+    // PRE_J[j] + a + ')' reproduces `rgba(c0,c1,c2,a)` character-for-character:
+    // string concat runs the same ToString on the same doubles in the same
+    // order -> same characters -> same parsed strokeStyle.
+    for (let j = 0; j < NT; j++) {
+      const b = boost(((j + 0.5) / NT) * TAU, tc);
+      B_J[j] = b;
+      const c = chaseLerp(b);
+      PRE_J[j] = `rgba(${c[0]},${c[1]},${c[2]},`;
+    }
+    g.lineWidth = 1.05;
+    for (let k = 0; k < NV; k++) {
+      const row = pts[k];
+      for (let j = 0; j < NT; j++) {
+        const z2 = (row[j][2] + row[j + 1][2]) / 2;
+        const df = Math.max(0, Math.min(1, (z2 + 1.2) / 2.4));
+        const a = Math.min((0.34 + 0.46 * df) * (1 + 1.5 * B_J[j]), 0.95);
+        g.strokeStyle = PRE_J[j] + a + ')';
+        g.beginPath();
+        g.moveTo(row[j][0], row[j][1]);
+        g.lineTo(row[j + 1][0], row[j + 1][1]);
+        g.stroke();
+      }
+    }
+    for (const rg of rungs) {
+      const b = boost(rg[2], tc);
+      const z2 = (rg[0][2] + rg[1][2]) / 2;
+      const df = Math.max(0, Math.min(1, (z2 + 1.2) / 2.4));
+      const a = Math.min((0.30 + 0.40 * df) * (1 + 1.3 * b), 0.9);
+      g.strokeStyle = rgba(chaseLerp(b), a);
+      g.beginPath();
+      g.moveTo(rg[0][0], rg[0][1]);
+      g.lineTo(rg[1][0], rg[1][1]);
+      g.stroke();
+    }
+
+    // ---- REVISION 8: CA COMPOSITE — post-process channel split ----
+    // The mesh was stroked ONCE into the offscreen buffer above; the visible
+    // frame gets: warm ghost (+dispersion axis) + cool ghost (-axis) as
+    // additive tinted silhouettes (source-in tint keeps the mesh's own alpha,
+    // so fringes are strongest where the mesh is brightest — the hot core —
+    // and subtle on far segments), then the NEUTRAL core on top. All blits
+    // restricted to the figure's bounding box + dispersion padding.
+    if (CA_ON) {
+      const dispDev = caDisp * dpr; // device-px dispersion for the blits
+      const pad = dispDev + 3 * dpr;
+      let bx0 = Math.max(0, Math.floor(cbx0 * dpr - pad));
+      let by0 = Math.max(0, Math.floor(cby0 * dpr - pad));
+      let bx1 = Math.min(cv.width, Math.ceil(cbx1 * dpr + pad));
+      let by1 = Math.min(cv.height, Math.ceil(cby1 * dpr + pad));
+      const bw = bx1 - bx0, bh = by1 - by0;
+      if (bw > 0 && bh > 0) {
+        const ox = caAx * dispDev, oy = caAy * dispDev;
+        ctx.setTransform(1, 0, 0, 1, 0, 0); // blits in device pixels
+        for (let ci = 0; ci < 2; ci++) {
+          const tint = ci === 0 ? caWC : caCC;
+          const sgn = ci === 0 ? 1 : -1;
+          const ga = ci === 0 ? CA_GA : CA_GB;
+          scrCtx.setTransform(1, 0, 0, 1, 0, 0);
+          scrCtx.globalCompositeOperation = 'copy';
+          scrCtx.drawImage(meshCv, bx0, by0, bw, bh, bx0, by0, bw, bh);
+          scrCtx.globalCompositeOperation = 'source-in';
+          scrCtx.fillStyle = rgba(tint, 1);
+          scrCtx.fillRect(bx0, by0, bw, bh);
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = ga;
+          ctx.drawImage(scrCv, bx0, by0, bw, bh, bx0 + sgn * ox, by0 + sgn * oy, bw, bh);
+        }
+        // neutral core on top — the wireframe lines stay near-neutral
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 1;
+        ctx.drawImage(meshCv, bx0, by0, bw, bh, bx0, by0, bw, bh);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.lineCap = 'round'; // match the CA=off state the mesh bloom expects
+        // STRONG vocabulary (b)+(d): broad soft spectral band + knot flare —
+        // the covers' diagonal flare and their hottest spot (the crossing).
+        if (CA === 'strong') {
+          ctx.globalCompositeOperation = 'lighter';
+          const spR = haloR * 2.3 * (0.85 + 0.30 * dfc);
+          const spA = 0.065 * haloA * (0.55 + 0.45 * Math.abs(Math.sin(phi * 0.5 + 0.7)));
+          // spill rides the chase, pushed along the dispersion axis (CSS px —
+          // this block draws under the dpr transform, unlike the blits above)
+          const spx = bx + caAx * caDisp * 2, spy = by + caAy * caDisp * 2;
+          let sg = ctx.createRadialGradient(spx, spy, 0, spx, spy, spR);
+          sg.addColorStop(0, rgba(caWC, spA));
+          sg.addColorStop(0.55, rgba(caCC, spA * 0.45));
+          sg.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = sg;
+          ctx.fillRect(spx - spR, spy - spR, spR * 2, spR * 2);
+          // crossing-knot flare at the lemniscate origin — projects to
+          // (cx, cy) at every phi; swells as the chase passes the knot
+          // (t = ±PI/2) and while the figure faces the viewer.
+          const knot = Math.min(1, boost(Math.PI / 2, tc) + boost(-Math.PI / 2, tc));
+          const knA = 0.07 * haloA * (0.30 + 0.70 * knot) * (0.55 + 0.45 * Math.abs(Math.cos(phi)));
+          const knR = scale * (0.34 + 0.10 * knot);
+          sg = ctx.createRadialGradient(cx, cy, 0, cx, cy, knR);
+          sg.addColorStop(0, `rgba(255,244,214,${knA})`);
+          sg.addColorStop(0.4, rgba(caWC, knA * 0.5));
+          sg.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = sg;
+          ctx.fillRect(cx - knR, cy - knR, knR * 2, knR * 2);
+          ctx.globalCompositeOperation = 'source-over';
+        }
+      }
+    }
+
+    // 4) MESH BLOOM — extra wide additive stroke on segments near the chase:
+    // light bleeds THROUGH the fabric instead of only brightening the lines.
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineWidth = 2.8;
+    // A2: bloom alpha (b*0.09) and color depend only on j -> build each
+    // segment's exact style string once per frame (null = skip, b <= 0.03);
+    // the NV-row loop reuses the cached string (10x fewer builds). B_J was
+    // filled in the PASS 2 hoist (same boost values — same t, same tc).
+    for (let j = 0; j < NT; j++) {
+      const b = B_J[j];
+      BL_J[j] = b > 0.03 ? rgba(chaseLerp(Math.min(1, b * 1.5)), b * 0.09) : null;
+    }
+    for (let k = 0; k < NV; k++) {
+      const row = pts[k];
+      for (let j = 0; j < NT; j++) {
+        const s = BL_J[j];
+        if (s === null) continue;
+        ctx.strokeStyle = s;
+        ctx.beginPath();
+        ctx.moveTo(row[j][0], row[j][1]);
+        ctx.lineTo(row[j + 1][0], row[j + 1][1]);
+        ctx.stroke();
+      }
+    }
+    for (const rg of rungs) {
+      const b = boost(rg[2], tc);
+      if (b <= 0.03) continue;
+      ctx.strokeStyle = rgba(chaseLerp(Math.min(1, b * 1.5)), b * 0.08);
+      ctx.beginPath();
+      ctx.moveTo(rg[0][0], rg[0][1]);
+      ctx.lineTo(rg[1][0], rg[1][1]);
+      ctx.stroke();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+
+    // EDGE FADE (owner: "remove the bounded edges so that the glow softly
+    // fades into the black of the background"): destination-out bands over
+    // the outer ~12% dissolve any stroke/wash cutoff at the canvas rectangle.
+    const band = Math.min(w, h) * 0.12;
+    ctx.globalCompositeOperation = 'destination-out';
+    const mk = (x0, y0, x1, y1) => {
+      const g = ctx.createLinearGradient(x0, y0, x1, y1);
+      g.addColorStop(0, 'rgba(0,0,0,1)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      return g;
+    };
+    ctx.fillStyle = mk(0, 0, band, 0); ctx.fillRect(0, 0, band, h);
+    ctx.fillStyle = mk(w, 0, w - band, 0); ctx.fillRect(w - band, 0, band, h);
+    ctx.fillStyle = mk(0, 0, 0, band); ctx.fillRect(0, 0, w, band);
+    ctx.fillStyle = mk(0, h, 0, h - band); ctx.fillRect(0, h - band, w, band);
+    ctx.globalCompositeOperation = 'source-over';
+  };
+
+  // ---- motion gates: static frame under reduced-motion / <1000px / offscreen ----
+  const isStatic = () =>
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches || window.innerWidth < 1000;
+  let raf = 0, running = false;
+  const frame = (now) => {
+    if (!running) return;
+    draw(now / 1000);
+    raf = requestAnimationFrame(frame);
+  };
+  const start = () => {
+    if (isStatic() || running) return;
+    running = true;
+    raf = requestAnimationFrame(frame);
+  };
+  const stop = () => { running = false; cancelAnimationFrame(raf); };
+
+  resize();
+  if (isStatic()) draw(STATIC_T); else start();
+
+  new ResizeObserver(() => {
+    resize();
+    if (isStatic()) { stop(); draw(STATIC_T); } else { start(); }
+  }).observe(slot);
+
+  new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (e.isIntersecting) start(); else stop();
+    }
+  }, { threshold: 0.01 }).observe(slot);
+
+  window.addEventListener('resize', () => {
+    if (isStatic()) { stop(); draw(STATIC_T); } else { start(); }
+  });
+})();
+</script>

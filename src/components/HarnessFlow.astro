@@ -81,8 +81,8 @@ const nodes = [
 // space"). Split at the middot where the full line would overflow the box at
 // the 16px summary base size; words are UNCHANGED (same as label/aria).
 const clusters = [
-  { x: 45.2, y: 560, w: 305.1, h: 280, label: 'Q system · agent queue handler', sumTitle: ['Q system', 'agent queue handler'], role: ['bounding delegated work so a', 'runaway can’t pile up'] },
-  { x: 372.9, y: 560, w: 305.1, h: 280, label: 'Agent handlers · delegation', sumTitle: ['Agent handlers', 'delegation'], role: ['spawning, steering, and grading', 'the child agents'] },
+  { x: 45.2, y: 560, w: 305.1, h: 280, label: 'agent queue handler', sumTitle: ['agent queue handler'], role: ['bounding delegated work so a', 'runaway can’t pile up'] },
+  { x: 372.9, y: 560, w: 305.1, h: 280, label: 'agent delegation handler', sumTitle: ['agent delegation handler'], role: ['spawning, steering, and grading', 'the child agents'] },
   { x: 700.6, y: 560, w: 305.1, h: 280, label: 'Restart protocol · recovery', sumTitle: ['Restart protocol', 'recovery'], role: ['bringing the engine and gateway', 'back, safely'] },
   { x: 1028.3, y: 560, w: 632.8, h: 350, label: 'Coordinator infrastructure', sumTitle: ['Coordinator', 'infrastructure'], role: ['keeping one session in charge, around the clock'] },
   { x: 1683.7, y: 560, w: 259.9, h: 350, label: 'Tools, skills & memory', sumTitle: ['Tools, skills', '& memory'], role: ['the agent’s reach and what', 'it remembers'] },
@@ -123,12 +123,12 @@ const nodeSums = nodes.map((n) => {
 
 // ---- LOD internals: fade in past ~1.4x zoom (view 02 parts + view 03 chain) ----
 const lod = [
-  // Q system · agent queue handler (card 01 parts, verbatim)
+  // Agent queue handler (card 01 parts, verbatim)
   { kind: 'chip', x: 63.28, y: 648, w: 268.94, h: 34, name: 'delegation cap 2 (live)' },
   { kind: 'chip', x: 63.28, y: 690, w: 268.94, h: 34, name: 'queuing ON, bounded depth 4' },
   { kind: 'chip', x: 63.28, y: 732, w: 268.94, h: 34, name: 'enqueue at capacity' },
   { kind: 'chip', x: 63.28, y: 774, w: 268.94, h: 34, name: 'queue drains on every slot release' },
-  // Agent handlers · delegation (card 02 parts, verbatim)
+  // Agent delegation handler (card 02 parts, verbatim)
   { kind: 'chip', x: 390.98, y: 648, w: 268.94, h: 34, name: 'delegate_task spawn' },
   { kind: 'chip', x: 390.98, y: 690, w: 268.94, h: 34, name: 'steer/continue controls' },
   { kind: 'chip', x: 390.98, y: 732, w: 268.94, h: 34, name: 'child registry' },
@@ -195,7 +195,7 @@ const chainLinks = [
       viewBox="0 0 2034 1090"
       preserveAspectRatio="xMidYMid meet"
       role="img"
-      aria-label="One continuous flow chart of the Archimedes harness: the owner directs the agent layer on one dedicated workstation; the tied-in systems (phone, voice, ops loop) reach it over private paths; results land in the Hermes TUI and the Hermes Mobile app, with Discord as a rarely-used option; five subsystem clusters (agent queue handler, delegation handlers, restart protocol, coordinator infrastructure, tools and memory) hang below the workstation; the discipline layer is a cross-cutting band at the bottom."
+      aria-label="One continuous flow chart of the Archimedes harness: the owner directs the agent layer on one dedicated workstation; the tied-in systems (phone, voice, ops loop) reach it over private paths; results land in the Hermes TUI and the Hermes Mobile app, with Discord as a rarely-used option; five subsystem clusters (agent queue handler, agent delegation handler, restart protocol, coordinator infrastructure, tools and memory) hang below the workstation; the discipline layer is a cross-cutting band at the bottom."
     >
       <title>The harness, mapped — one continuous flow chart</title>
       <defs>

@@ -60,8 +60,14 @@
 // is the source of truth for the owner's earlier orders):
 //   - html/body vertical lock via the .rm-lock class (is:inline style below);
 //     added by an is:inline script at parse time (no flash of scroll).
-//   - .rm-track is a native overflow-x scroll container: touch swipe and
-//     scrollbar drag still work natively.
+//   - .rm-track is a native overflow-x scroll container: touch swipe still
+//     works natively. The native scrollbar itself is HIDDEN (owner order
+//     2026-12-29 ~03:45 ET, verbatim: "Remove the grey sliding horizontal
+//     scroll bar along the bottom of the timeline roadmap and keep the
+//     growing blue one only.") — scrollbar-thumb drag went with it by
+//     design; wheel/trackpad/keyboard/touch scrolling is untouched (the
+//     mechanics script never depended on the scrollbar box — see the
+//     .rm-track CSS note).
 //   - A window wheel listener ({passive:false}) converts wheel motion into
 //     track.scrollLeft. BOTH axes are converted (deltaX + deltaY summed).
 //     Only ctrl/cmd/alt wheel (zoom) passes through untouched.
@@ -71,6 +77,48 @@
 //   - Delta units: pixel mode 1:1; line mode ~32px/line; page mode = viewport
 //     height. All three deltaModes are handled.
 //   - Bonus: ArrowLeft/ArrowRight (+Home/End) step the track.
+//   - AUTO-SCROLL TOGGLE + SPEED MODIFIER + ALWAYS-DOCKED CLUSTER (owner
+//     request 2026-12-30 ~02:50 ET, verbatim): "implement a button near
+//     the start of the roadmap that very slowly scrolls through the web
+//     page automatically ... Change it to or scroll to travel and keep the
+//     blue arrow I like that." UX round ~03:00 ET (verbatim): "Remove the
+//     second box with the just scroll in it because it's not a clickable
+//     button and it gives the wrong UX ... Just make the scroll be a gray
+//     word outside of the box ... after the button is hit, move the button
+//     to the bottom left corner of the screen and have it stay there
+//     statically ... while it's autoscrolling, change the button to say
+//     pause and vice versa if it's not." SPEED round ~03:45 ET (verbatim):
+//     "Let's add a speed modifier right next to the autoscroll button so
+//     that the user can customize the autoscroll speed in which they
+//     choose. For example, two X, three X, four X and the standard one
+//     X." ALWAYS-DOCKED ruling ~03:55 ET (verbatim): "Let's just
+//     permanently keep the autoscroll button in the bottom left instead of
+//     having it start where it normally does and snapping to the bottom.
+//     Let's just always have it being the bottom left." MAPPING: (1) the
+//     auto-scroll button + the speed chip live in ONE .rm-auto-cluster
+//     that is position:fixed bottom-left FROM PAGE LOAD — there is no
+//     in-row placement and no dock transition anymore; the old
+//     .rm-auto-docked class-toggle machinery is REMOVED ('docked' is
+//     simply the only state); (2) the hint row is TEXT-ONLY now ("scroll
+//     to travel ->" — the 'or' conjunction is gone; it only made sense
+//     beside the button); (3) the speed chip CYCLES 1x -> 2x -> 3x -> 4x
+//     -> 1x (rate = BASE 60 px/s * multiplier; 60/120/180/240 px/s),
+//     applying IMMEDIATELY — the rAF tick reads the multiplier every
+//     frame, so a mid-travel switch takes effect on the next frame; the
+//     selection persists across yields/pauses and resets to 1x on reload
+//     (in-memory by design — no localStorage); (4) the label still swaps
+//     auto-scroll <-> pause (aria-label mirrors) while traveling; (5)
+//     wheel/touch/pointer/arrow yields still stop travel, but a tap on
+//     EITHER chip of the cluster is control input, not travel intent (the
+//     yield handlers skip the whole cluster). Travel remains VERY slow rAF
+//     (delta-time based -> frame-rate independent, dt clamp 0.1s) and
+//     stops AT maxScroll. Reduced-motion: no autonomous motion exists —
+//     travel only starts from an explicit click; the corner placement is
+//     a static CSS position (no animation anywhere). RibbonWeave
+//     untouched: the ribbon is scroll-deterministic and weaves as the
+//     track travels. Mobile: the cluster fits the 390px corner (measured);
+//     touch yielding is wired in the page script (native swipe
+//     untouched).
 //   - Fixed pager arrows are NOT part of this page — the owner's fixed
 //     .pager-arrows order (~20:34) lives in src/pages/projects/[slug].astro
 //     (the project-detail pager), which is out of this round's file scope and
@@ -90,6 +138,11 @@
 // MomentGlow/Projects/[slug]/Navbar (concurrent glow round owns those).
 import Layout from '../layouts/Layout.astro';
 import Navbar from '../components/Navbar.astro';
+// RibbonWeave round 2026-12-30 (spec: D:/AI/experience/roadmap-ribbon-weave-spec.md):
+// the scroll-deterministic fabric ribbon. Additive mount only — this page's
+// scroll mechanics, era/entry geometry, Today marker, and progress fill are
+// untouched; the component binds to .rm-track's scrollLeft passively.
+import RibbonWeave from '../components/RibbonWeave.astro';
 import timeline from '../data/timeline.json';
 
 const { dayOne, eras, entries, nextItems } = timeline;
@@ -174,6 +227,32 @@ const ordered = events
   .map((e, i) => ({ e, i }))
   .sort((a, b) => dayOffset(a.e.date) - dayOffset(b.e.date) || a.i - b.i);
 
+// ---- SAME-DAY FAN (owner request 2026-12-30, verbatim): "I don't love how
+// these timeline elements are vertically stacked and all aligned on the same
+// day. While many of them may actually be finished on the same day, they were
+// all worked on at different times so we can space them out a little bit or
+// at least try to." Baseline (measured, before_*.png + before.json): EVERY
+// multi-entry day collapsed to ONE x (Dec 11 x3 / Dec 18 x2 / Dec 28 x3 /
+// Dec 29 x6 — spanPx=0 at 1920 AND 2560). FIX: spread each day's entries
+// horizontally across its span in chronological order.
+// GROUNDING (spec: PRIMARY = ledger, FALLBACK = order): state.db
+// async_delegations has ZERO rows for Dec 11/Dec 18, and the Dec 28/29 matches
+// all completed overnight (00:30-03:51 ET = fraction-of-day 0.02-0.16, the
+// left ~16% of the day) — time-proportional positioning would RE-BUNCH the
+// fan into the day's left edge. Per the spec's stated bar ("a visible,
+// sensible spread; fidelity to actual times is the ideal, not a requirement
+// per entry") the fan therefore uses EVEN ORDER-BASED distribution; the
+// per-entry ledger mapping is recorded in the round report.
+// The offset is a pure VISUAL translateX: layout x stays date-true, so the
+// rail dot, column stem, era extents, and the Today collision guard (which
+// reads data-rm-x / the column's bottom) all keep working untouched.
+// Same-side entries keep their vertical tier stacking, so fanned x-ranges
+// that touch never collide (different y). FAN_STEP tuned by measurement at
+// 1920/2560 (collision-free, see report).
+const FAN_STEP = 72; // px between adjacent same-day entries in the fan
+const dayN: Record<string, number> = {};
+for (const { e } of ordered) dayN[e.date] = (dayN[e.date] ?? 0) + 1;
+const dayPos: Record<string, number> = {};
 // Tier = count of prior entries sharing (same date, same side). Same-day
 // same-side entries stack vertically; tier >= 1 renders compact (body omitted)
 // so the worst-case stack (Dec 11: full tier-0 + compact tier-1) fits the
@@ -185,7 +264,12 @@ const placed = ordered.map(({ e, i }) => {
   const key = `${e.date}|${side}`;
   const tier = tierCount[key] ?? 0;
   tierCount[key] = tier + 1;
-  return { e, i, off, side, tier, x: off * PX_PER_DAY };
+  const n = dayN[e.date];
+  const pos = dayPos[e.date] ?? 0;
+  dayPos[e.date] = pos + 1;
+  const fanned = n > 1;
+  const fanX = fanned ? (pos - (n - 1) / 2) * FAN_STEP : 0;
+  return { e, i, off, side, tier, fanX, fanned, x: off * PX_PER_DAY };
 });
 
 // Era bands: extents derived from MEMBER ENTRY DATES (robust to owner edits
@@ -277,6 +361,9 @@ for (const p of placed) {
   <Navbar />
 
   <main class="rm">
+    {/* fabric ribbon — scroll-bound canvas behind all timeline content
+        (z-index:-1 slot; hidden <=1000px per site mobile convention) */}
+    <RibbonWeave />
     <div
       class="rm-track"
       role="region"
@@ -293,10 +380,100 @@ for (const p of placed) {
           date traceable to a commit, a repo record, or a working note; the era
           before the first artifact is rendered honestly as approximation.
         </p>
-        <p class="rm-hint" aria-hidden="true">
-          <span class="rm-hint-key">scroll</span> to travel
-          <span class="rm-hint-arrow">→</span>
-        </p>
+        <!-- AUTO-SCROLL + SPEED CLUSTER (owner quotes: frontmatter header —
+             ~02:50 / ~03:00 / ~03:45 / ~03:55 ET rounds). ALWAYS-DOCKED
+             ruling ~03:55 ET (verbatim): "Let's just permanently keep the
+             autoscroll button in the bottom left instead of having it
+             start where it normally does and snapping to the bottom. Let's
+             just always have it being the bottom left." -> the button +
+             speed chip render in a .rm-auto-cluster that is
+             position:fixed bottom-left FROM PAGE LOAD (CSS below); the
+             old dock-on-first-activation toggle is REMOVED. The hint row
+             is TEXT-ONLY now ("scroll to travel ->" — the 'or' conjunction
+             is gone; it only made sense beside the button). SPEED
+             MODIFIER ~03:45 ET (verbatim): "Let's add a speed modifier
+             right next to the autoscroll button so that the user can
+             customize the autoscroll speed in which they choose. For
+             example, two X, three X, four X and the standard one X." ->
+             the [1x] chip CYCLES 1x -> 2x -> 3x -> 4x -> 1x (page
+             script). Both are REAL <button>s (focusable, labeled,
+             Tab-reachable) — neither sits inside the aria-hidden hint
+             subtree. The blue arrow (.rm-hint-arrow, --gold) is kept per
+             owner. -->
+        <div class="rm-hint-row">
+          <div class="rm-auto-cluster">
+            <button
+              type="button"
+              class="rm-auto"
+              id="rm-auto-btn"
+              aria-pressed="false"
+              aria-label="Auto-scroll timeline"
+            >
+              <svg
+                class="rm-auto-icon"
+                viewBox="0 0 10 10"
+                width="10"
+                height="10"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path
+                  class="rm-auto-play"
+                  d="M2.6 1.4 L8.6 5 L2.6 8.6 Z"
+                  fill="currentColor"
+                ></path>
+                <!-- PAUSE BARS replaced the stop square (owner-suggested
+                     pause glyph, UX round ~03:00 ET): the running state is
+                     a pause toggle, not a stop. Two rects, one class — the
+                     aria-pressed CSS below swaps both. -->
+                <rect
+                  class="rm-auto-pause"
+                  x="2.5"
+                  y="1.5"
+                  width="2"
+                  height="7"
+                  rx="0.7"
+                  fill="currentColor"
+                ></rect>
+                <rect
+                  class="rm-auto-pause"
+                  x="5.5"
+                  y="1.5"
+                  width="2"
+                  height="7"
+                  rx="0.7"
+                  fill="currentColor"
+                ></rect>
+              </svg>
+              <span class="rm-auto-label">auto-scroll</span>
+            </button>
+            <!-- SPEED MODIFIER chip (owner ~03:45 ET, verbatim): "Let's
+                 add a speed modifier right next to the autoscroll button
+                 so that the user can customize the autoscroll speed in
+                 which they choose. For example, two X, three X, four X
+                 and the standard one X." Shows the CURRENT multiplier;
+                 the page script cycles 1x -> 2x -> 3x -> 4x -> 1x and
+                 keeps aria-label in sync ('Auto-scroll speed: 2x').
+                 Real <button> — Enter/Space cycle, global focus ring
+                 works in the corner. In-memory selection: resets to 1x
+                 on reload (no localStorage, by design). -->
+            <button
+              type="button"
+              class="rm-speed"
+              id="rm-speed-btn"
+              aria-label="Auto-scroll speed: 1×"
+            >1×</button>
+          </div>
+          <p class="rm-hint" aria-hidden="true">
+            <!-- 'scroll' is PLAIN TEXT (owner ~03:00 ET: the kbd-style box
+                 "gives the wrong UX" — it looked clickable and wasn't).
+                 The 'or' conjunction is GONE (~03:55 ET always-docked
+                 ruling): the button no longer sits beside the row, so the
+                 row reads 'scroll to travel ->' on its own. -->
+            scroll to travel
+            <span class="rm-hint-arrow">→</span>
+          </p>
+        </div>
       </section>
 
       {/* 02 · THE DATE-DRIVEN TIMELINE — one wide section: era labels above
@@ -363,11 +540,12 @@ for (const p of placed) {
                 data-rm-x={g.x}
                 data-rm-side={g.side}
               >
-                {g.items.map(({ e, tier }, di) => (
+                {g.items.map(({ e, tier, fanX, fanned }, di) => (
                   <article
-                    class={`rm-el${di > 0 ? ' rm-el-stacked' : ''}`}
+                    class={`rm-el${fanned ? ' rm-el-fan' : ''}${di > 0 ? ' rm-el-stacked' : ''}`}
                     data-rm-tier={tier}
                     data-rm-date={e.date}
+                    style={fanX ? `transform: translateX(${fanX}px)` : undefined}
                   >
                     {/* OPEN TEXT (owner 2026-12-27: "the cards are a bad
                         approach in general"): the photo/diagram panel is
@@ -509,6 +687,33 @@ for (const p of placed) {
               var scaleDays = Math.max(horizon, off);
               if (tl) tl.style.setProperty('--rm-w', scaleDays * ppd + 'px');
               marker.style.left = off * ppd + pad + 'px';
+              // SAME-DAY COLLISION GUARD (roadmap-entries round, 2026-12-29):
+              // once dated entries reach the live date, their station IS the
+              // marker's x — a BELOW-side stack sits directly under the marker
+              // text (measured: text starts rail+31, a 3-tier stack runs
+              // rail+26..rail+235 — the marker would paint on top of it).
+              // Drop the text block below the MEASURED stack bottom (+10px);
+              // no same-day below column -> clear the inline margin and the
+              // stylesheet's 18px default returns. Idempotent: every update()
+              // re-measures, so the midnight timer / visibilitychange /
+              // fonts / resize paths all self-correct. X never moves —
+              // date-true preserved; the dot stays on the rail.
+              var textEl = marker.querySelector('.rm-today-text');
+              if (textEl) {
+                var sameDay = document.querySelector(
+                  '.rm-col-below[data-rm-date="' + iso + '"]',
+                );
+                if (sameDay) {
+                  var mr = marker.getBoundingClientRect();
+                  var cr = sameDay.getBoundingClientRect();
+                  // text top = container top + 13px (dot layout box) +
+                  // margin-top; solve for a 10px gap under the stack bottom.
+                  var drop = Math.round(cr.bottom - mr.top) - 13 + 10;
+                  textEl.style.marginTop = Math.max(18, drop) + 'px';
+                } else {
+                  textEl.style.marginTop = '';
+                }
+              }
               // Date line — same format the server renders ('DEC 29 2026').
               if (dateEl) {
                 var p = new Intl.DateTimeFormat('en-US', {
@@ -543,6 +748,27 @@ for (const p of placed) {
             }
 
             update();
+
+            // The collision guard measures real text boxes: re-run once
+            // webfonts settle (heights shift off the fallback metrics) and
+            // on resize (column wrapping changes with width). Both are
+            // best-effort — a failure leaves the last measurement standing.
+            if (document.fonts && document.fonts.ready) {
+              document.fonts.ready.then(function () {
+                try {
+                  update();
+                } catch (err) {
+                  /* guard is best-effort; placeholder stays correct */
+                }
+              });
+            }
+            window.addEventListener('resize', function () {
+              try {
+                update();
+              } catch (err) {
+                /* best-effort */
+              }
+            });
 
             // Midnight rollover while the page stays open (nice-to-have per
             // spec): recompute ~1.5s after each NY midnight. Wall-clock math
@@ -762,6 +988,167 @@ for (const p of placed) {
         console.error('[roadmap] fitNav failed (fallback 64px):', err);
       }
     })();
+
+    // ---- auto-scroll toggle + speed modifier (owner request 2026-12-30
+    // ~02:50 ET; UX ~03:00 ET: label swap; SPEED ~03:45 ET: 1x-4x cycle
+    // chip; ALWAYS-DOCKED ~03:55 ET: corner cluster from page load) ----
+    // VERY slow rAF travel of .rm-track (delta-time based -> frame-rate
+    // independent), toggled by the corner button; the chip beside it
+    // cycles the rate. Yield rules: ANY user wheel/touch/pointer/arrow
+    // input stops it instantly (the wheel->scrollLeft mechanics above own
+    // their own listener and keep working after a yield) — EXCEPT input
+    // landing on the cluster itself (button or chip): those are control
+    // taps, not travel intents. Stops AT maxScroll (never beyond).
+    // ALWAYS-DOCKED (owner ~03:55 ET, verbatim): "Let's just permanently
+    // keep the autoscroll button in the bottom left instead of having it
+    // start where it normally does and snapping to the bottom. Let's just
+    // always have it being the bottom left." -> .rm-auto-cluster is
+    // position:fixed bottom-left in CSS from load; the old dock()-on-first-
+    // activation machinery is REMOVED (there is no second state, nothing
+    // moves on click). start() never resets scrollLeft, so a post-yield
+    // click resumes from the CURRENT position (delta continuity, no
+    // jump); setRunning swaps the visible label 'auto-scroll' <-> 'pause'
+    // (lowercase = the chip's existing language; owner verbatim "say
+    // pause") and the aria-label 'Auto-scroll timeline' <-> 'Pause
+    // auto-scroll'. SPEED (owner ~03:45 ET, verbatim): "Let's add a speed
+    // modifier right next to the autoscroll button so that the user can
+    // customize the autoscroll speed in which they choose. For example,
+    // two X, three X, four X and the standard one X." -> the chip cycles
+    // the multiplier 1 -> 2 -> 3 -> 4 -> 1; the tick reads it EVERY frame,
+    // so a mid-travel switch applies on the next frame, and a
+    // paused/yielded selection simply persists into the next resume.
+    // Selection is in-memory (resets to 1x on reload — no localStorage,
+    // by design). End-of-track: travel stops AT max, the button stays
+    // showing 'Auto-scroll'; a click AT max starts travel that immediately
+    // end-stops — no movement, never a jump back to the start (documented
+    // owner behavior: do NOT auto-restart). Reduced-motion: no autonomous
+    // motion exists anywhere — travel only ever starts from an explicit
+    // click (user-initiated, acceptable); the corner placement is a
+    // static CSS position (no animation, nothing to gate). A failure here
+    // logs but NEVER releases the vertical lock (that is the mechanics
+    // IIFE's job).
+    (function () {
+      try {
+        var btn = document.getElementById('rm-auto-btn');
+        var track = document.querySelector('.rm-track');
+        if (!btn || !track) return;
+        var labelEl = btn.querySelector('.rm-auto-label');
+        // Speed modifier (owner ~03:45 ET): the chip beside the button
+        // cycles the rate multiplier. Base 60 px/s = the 1x standard the
+        // owner has had since ~02:50 ET ("very slowly"); 2x/3x/4x =
+        // 120/180/240 px/s. In-memory only — resets to 1x on reload.
+        var speedBtn = document.getElementById('rm-speed-btn');
+        var cluster = btn.closest('.rm-auto-cluster') || btn;
+        var BASE_SPEED = 60; // px/second at 1x — VERY slow (owner: "very slowly")
+        var SPEED_STEPS = [1, 2, 3, 4];
+        var speedIdx = 0;
+        function speedText() {
+          return SPEED_STEPS[speedIdx] + '\u00d7';
+        }
+        function paintSpeedChip() {
+          if (!speedBtn) return;
+          speedBtn.textContent = speedText();
+          speedBtn.setAttribute(
+            'aria-label',
+            'Auto-scroll speed: ' + speedText(),
+          );
+        }
+        var running = false;
+        var rafId = 0;
+        var last = 0;
+        function setRunning(on) {
+          running = on;
+          btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+          // Label swap (owner ~03:00 ET): the button SAYS what the next
+          // click does — 'pause' while traveling, 'auto-scroll' when not.
+          // aria-label mirrors the same state (accessible name).
+          if (labelEl) labelEl.textContent = on ? 'pause' : 'auto-scroll';
+          btn.setAttribute(
+            'aria-label',
+            on ? 'Pause auto-scroll' : 'Auto-scroll timeline',
+          );
+        }
+        function stop() {
+          if (!running) return;
+          setRunning(false);
+          if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+          }
+        }
+        function tick(now) {
+          if (!running) return;
+          // Delta-time integration; the clamp guards tab-switch resume jumps.
+          // The multiplier is read EVERY frame — a chip switch mid-travel
+          // applies on the very next frame (owner: rate change is immediate).
+          var dt = last ? Math.min((now - last) / 1000, 0.1) : 0;
+          last = now;
+          var max = track.scrollWidth - track.clientWidth;
+          var next = track.scrollLeft + BASE_SPEED * SPEED_STEPS[speedIdx] * dt;
+          if (next >= max) {
+            track.scrollLeft = max; // end-stop: AT max, never beyond
+            stop();
+            return;
+          }
+          track.scrollLeft = next;
+          rafId = requestAnimationFrame(tick);
+        }
+        function start() {
+          // NO repositioning: the cluster is fixed bottom-left in CSS from
+          // page load (owner ~03:55 ET — "always have it being the bottom
+          // left"), so the first click moves nothing. NO scrollLeft reset
+          // either: resume-from-current is the owner's stated flow
+          // (wheel-stop -> click the corner button -> continue from where
+          // the screen is).
+          setRunning(true);
+          last = 0;
+          rafId = requestAnimationFrame(tick);
+        }
+        btn.addEventListener('click', function () {
+          if (running) stop();
+          else start();
+        });
+        if (speedBtn) {
+          paintSpeedChip(); // sync text/aria from the script's single source
+          speedBtn.addEventListener('click', function () {
+            speedIdx = (speedIdx + 1) % SPEED_STEPS.length;
+            paintSpeedChip();
+          });
+        }
+        // Yield to the user. Wheel anywhere = scroll intent = stop (a wheel
+        // has no toggle semantics) — the cluster STAYS in the corner (it is
+        // fixed CSS, never removed), so it remains the resume point.
+        // Touch/pointer: skip the whole cluster (button OR speed chip) so
+        // tapping a control acts as a control instead of stopping and
+        // restarting on the same gesture — a chip tap mid-travel cycles the
+        // rate WITHOUT halting travel.
+        window.addEventListener('wheel', stop, { passive: true });
+        function yieldPointer(e) {
+          if (cluster.contains(e.target)) return;
+          stop();
+        }
+        window.addEventListener('touchstart', yieldPointer, { passive: true });
+        window.addEventListener('pointerdown', yieldPointer, { passive: true });
+        // Arrow/Home/End step the track (see the mechanics keydown above) —
+        // those are user travel intents too; stop before they compound.
+        window.addEventListener('keydown', function (e) {
+          if (
+            e.key === 'ArrowLeft' ||
+            e.key === 'ArrowRight' ||
+            e.key === 'Home' ||
+            e.key === 'End'
+          )
+            stop();
+        });
+        // Backgrounded tabs throttle rAF; stop cleanly on hide so a resume
+        // never fast-forwards (the dt clamp also guards it).
+        document.addEventListener('visibilitychange', function () {
+          if (document.hidden) stop();
+        });
+      } catch (err) {
+        console.error('[roadmap] auto-scroll failed:', err);
+      }
+    })();
   </script>
 </Layout>
 
@@ -800,18 +1187,28 @@ for (const p of placed) {
     padding-left: 4vw;
     overscroll-behavior-x: contain; /* touch: no back-swipe navigation */
     -webkit-overflow-scrolling: touch;
-    scrollbar-width: thin;
-    scrollbar-color: var(--border) transparent;
+    /* GRAY SCROLLBAR REMOVED — owner order 2026-12-29 ~03:45 ET (verbatim):
+       "Remove the grey sliding horizontal scroll bar along the bottom of the
+       timeline roadmap and keep the growing blue one only." MAPPING: the gray
+       sliding bar WAS this track's native scrollbar — styled thin with a
+       --border (gray-blue) thumb via scrollbar-width/scrollbar-color +
+       ::-webkit-scrollbar-{thumb,track} rules (thumb/track rules now dead,
+       removed in one pass). Hidden with scrollbar-width:none (Firefox +
+       Chromium 121+) + ::-webkit-scrollbar{display:none} (legacy WebKit);
+       the container stays FULLY scrollable — the wheel/trackpad conversion,
+       keyboard stepping, and touch-swipe handlers never read the scrollbar
+       box (page script untouched). The growing blue bar (.rm-progress-fill,
+       scrollLeft-% driven, --gold-dim) is untouched. Side effect, measured:
+       the ~10px scrollbar band no longer eats the track's content height,
+       so the rail (top:40%) sits a few px lower — inside the measured
+       clearance budget. Revert = restore the pre-round rules from
+       D:/AI/state/backup-roadmap-scrollbar-2026-12-29/roadmap.astro.pre-scrollbar-tidy
+       (scrollbar-width:thin + scrollbar-color:var(--border) transparent +
+       the three ::-webkit-scrollbar rules). */
+    scrollbar-width: none;
   }
   .rm-track::-webkit-scrollbar {
-    height: 8px;
-  }
-  .rm-track::-webkit-scrollbar-thumb {
-    background: var(--border);
-    border-radius: 4px;
-  }
-  .rm-track::-webkit-scrollbar-track {
-    background: transparent;
+    display: none;
   }
 
   /* trailing spacer so the last panel clears the right edge */
@@ -871,15 +1268,124 @@ for (const p of placed) {
     align-items: center;
     gap: 8px;
   }
-  .rm-hint-key {
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    padding: 3px 9px;
-    color: var(--gold-dim);
-  }
+  /* UX round ~03:00 ET: 'scroll' is PLAIN hint text now — the kbd-style
+     .rm-hint-key chip (border/padding/gold ink) was REMOVED per owner
+     ("it's not a clickable button and it gives the wrong UX"); the word
+     inherits .rm-hint's gray like 'to travel' does. The .rm-hint-or span
+     is GONE (~03:55 ET always-docked ruling): the button left the row for
+     the corner cluster, so the conjunction would dangle — the row reads
+     'scroll to travel ->' on its own. */
   .rm-hint-arrow {
     color: var(--gold);
     font-size: 15px;
+  }
+
+  /* ---- auto-scroll + speed cluster (owner request 2026-12-30 ~02:50;
+     UX ~03:00; SPEED ~03:45; ALWAYS-DOCKED ~03:55) ----
+     The hint row carries TEXT ONLY now ("scroll to travel ->"); the
+     controls live in .rm-auto-cluster — position:fixed bottom-left FROM
+     PAGE LOAD (owner ~03:55 ET, verbatim): "Let's just permanently keep
+     the autoscroll button in the bottom left instead of having it start
+     where it normally does and snapping to the bottom. Let's just always
+     have it being the bottom left." The old .rm-auto-docked class toggle
+     (dock-on-first-activation) is REMOVED — 'docked' is simply the only
+     state; there is no transition to miss and nothing to gate behind
+     prefers-reduced-motion. z-index 60 clears the sticky navbar's 50 and
+     all timeline content. The cluster holds the toggle button (chip
+     language: 1px --border, 6px radius, --gold-dim ink, 12.5px
+     letter-spaced sans; pressed state: aria-pressed drives the icon swap
+     play -> pause + the accent lift --gold border/ink + faint --gold
+     wash) and the SPEED chip (owner ~03:45 ET, verbatim): "Let's add a
+     speed modifier right next to the autoscroll button so that the user
+     can customize the autoscroll speed in which they choose. For
+     example, two X, three X, four X and the standard one X." .rm-speed
+     mirrors the toggle's chip language; it shows the CURRENT multiplier
+     (1x-4x, cycled by the page script) and is a REAL <button> (Enter/
+     Space cycle; the global button:focus-visible outline supplies the
+     focus ring in the corner). Neither control sits inside the
+     aria-hidden hint subtree. Mobile (<=700px): the cluster fits the
+     390px corner beside the toggle (measured); the row itself is one
+     line of hint text. Touch yielding skips the whole cluster (page
+     script); native swipe untouched. */
+  .rm-hint-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .rm-auto-cluster {
+    position: fixed;
+    left: 24px;
+    bottom: 24px;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .rm-auto {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 10px;
+    background: transparent;
+    color: var(--gold-dim);
+    font-family: var(--sans);
+    font-size: 12.5px;
+    letter-spacing: 0.06em;
+    line-height: 1.2;
+    /* WIDTH PINNED to the idle label's width so the SPEED chip beside it
+       NEVER shifts when the label swaps 'auto-scroll' -> 'pause' (owner
+       ~03:55 ET: the cluster is permanently bottom-left — nothing in the
+       corner moves in any state; measured 108.68px @ 12.5px sans, headless
+       FF 2026-12-30; content stays left-aligned so icon+label are
+       pixel-stationary across the swap, the pin only pads the right edge
+       of the 'pause' state). */
+    min-width: 108.7px;
+    cursor: pointer;
+  }
+  .rm-auto:hover {
+    border-color: var(--gold-dim);
+    color: var(--gold);
+  }
+  .rm-auto[aria-pressed='true'] {
+    border-color: var(--gold-dim);
+    color: var(--gold);
+    background: color-mix(in oklch, var(--gold) 10%, transparent);
+  }
+  .rm-auto-icon {
+    display: block;
+    flex: none;
+  }
+  .rm-auto-pause {
+    display: none;
+  }
+  .rm-auto[aria-pressed='true'] .rm-auto-play {
+    display: none;
+  }
+  .rm-auto[aria-pressed='true'] .rm-auto-pause {
+    display: block;
+  }
+  /* speed chip — same chip language as .rm-auto; no pressed state (it
+     CYCLES the multiplier, it does not toggle). */
+  .rm-speed {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 10px;
+    background: transparent;
+    color: var(--gold-dim);
+    font-family: var(--sans);
+    font-size: 12.5px;
+    letter-spacing: 0.06em;
+    line-height: 1.2;
+    cursor: pointer;
+  }
+  .rm-speed:hover {
+    border-color: var(--gold-dim);
+    color: var(--gold);
   }
 
   /* ---- the date-driven timeline section ---- */
@@ -1033,6 +1539,24 @@ for (const p of placed) {
   .rm-col-below::before {
     top: calc(-1 * var(--rm-stem));
   }
+  /* FLOW ROUND 2026-12-30 (ribbon corridor smoothing): the Dec 13 below
+     column is nudged +120px RIGHT (desktop only) so the Dec 12/13 corridor
+     widens 220 -> 340px and the ribbon's corr1 transition can ease through
+     it instead of jumping (owner pre-authorized slight card shifts: "such
+     that there is a little bit more space for the ribbon to weave through
+     cleanly"). The stem STAYS on the rail dot (date-true); the text block
+     floats right of it — same visual language as the same-day fan offsets.
+     <=1000px is untouched by construction: the ribbon slot is hidden there
+     and this rule is gated >=1001px. Window constants: RibbonWeave.astro
+     TRANS_WIN[0]. */
+  @media (min-width: 1001px) {
+    .rm-col-below[data-rm-date="2026-12-13"] {
+      transform: translateX(calc(-50% + 120px));
+    }
+    .rm-col-below[data-rm-date="2026-12-13"]::before {
+      left: calc(50% - 120px);
+    }
+  }
   /* connector bridging the gap between stacked tiers (same x, date-true) */
   .rm-el-stacked::after {
     content: '';
@@ -1048,6 +1572,31 @@ for (const p of placed) {
   }
   .rm-col-above .rm-el-stacked::after {
     bottom: calc(-1 * var(--rm-tier-gap));
+  }
+
+  /* ---- SAME-DAY FAN (owner request 2026-12-30, verbatim): "I don't love how
+     these timeline elements are vertically stacked and all aligned on the same
+     day ... they were all worked on at different times so we can space them out
+     a little bit or at least try to." Fanned entries (.rm-el-fan) carry an
+     inline translateX that spreads a day's entries horizontally across its
+     span in chronological order. DESKTOP-ONLY concept — the owner constraint is
+     mobile (<=700px) UNTOUCHED, so: (1) on mobile the fan transform is killed
+     entirely, leaving the pre-fan stacked layout pixel-identical (tier
+     connectors intact); (2) on desktop the tier connector is suppressed for
+     fanned stacked entries — fanned entries are no longer vertically aligned,
+     so a left:50% connector would float misaligned between tiers. Grounding
+     (ledger vs order-based) + FAN_STEP tuning numbers in the round report. ---- */
+  @media (min-width: 701px) {
+    .rm-el-fan.rm-el-stacked::after {
+      display: none;
+    }
+  }
+  @media (max-width: 700px) {
+    .rm-el {
+      /* !important beats the inline translateX — mobile keeps the pre-fan
+         stacked-at-one-x layout (owner: mobile UNTOUCHED) */
+      transform: none !important;
+    }
   }
 
   /* Milestone element — OPEN TEXT (owner 2026-12-27: "the cards are a bad

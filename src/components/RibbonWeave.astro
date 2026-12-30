@@ -1,0 +1,2367 @@
+---
+// RibbonWeave.astro — owner-directed 2026-12-30 (roadmap ribbon round):
+// "I have a cool dynamic element I want to add to the roadmap timeline page
+// that is inspired from the infinity fabric we have on the home page... as
+// the user scrolls down the timeline the blue infinity fabric would curve and
+// weave through the timeline from start to finish. The effect can be
+// deterministic based on how far the user is scrolled through the timeline.
+// For example, if the user scrolled backwards, the effect would unwind
+// itself... It will just be a free flowing ribbon like fabric design."
+// (Full verbatim GO + brief: D:/AI/experience/roadmap-ribbon-weave-spec.md.
+// Reference methods: HeroLoop.astro — READ-ONLY this round, untouched.)
+//
+// WHAT THIS IS: the HeroLoop fabric LANGUAGE (high-density wireframe ribbon —
+// rungs x longitudinal hairlines, Moebius-style twist on the width direction,
+// token-driven palette probed at runtime, depth-cued alpha, 2-pass fake glow
+// wide-dim + thin-bright, NO shadowBlur, additive chase bloom, destination-out
+// edge fades) translated onto an OPEN free-flowing path that spans the FULL
+// timeline width. ROUTE REDESIGN (owner, 2026-12-30 later that morning): the
+// ribbon's origin is the BOTTOM-LEFT of the screen and it finishes TOP-RIGHT
+// at the What's Next end, weaving between a bottom band and a top band and
+// crossing the entry band ONLY through the real corridors (gaps) between the
+// date cards — "never off screen" at any scroll/viewport.
+//
+// DETERMINISM CONTRACT (the heart of the round): every drawn pixel is a pure
+// function of p = track.scrollLeft / (scrollWidth - clientWidth) — the SAME
+// progress the page's blue .rm-progress-fill already reports. No time, no
+// Date, no random, no accumulated state anywhere in the draw path; samples
+// ride a GLOBAL u-grid so vertices are identical at any scroll (pixel-identical
+// redraws at the same position = exact unwind, diff-provable). Ambient
+// shimmer was NOT added for the baseline: any time-based layer would break
+// the pixel-identity the owner asked for, and the gates demand no idle-rAF
+// when settled. Shimmer is a listed iteration hook (additive-only layer,
+// path state stays scroll-pure).
+//
+// FLOW SEMANTICS: draw-in retraction (spec option 1). The fabric extends
+// along the path as p advances; the leading edge carries the HeroLoop chase
+// treatment (gaussian boost + 3-layer additive halo + mesh bloom + wash),
+// with smoothstep alpha tapers at both ends so neither terminus is a hard
+// cut. Chosen over the full-ribbon+flow-window alternative because the
+// owner's words are "weave THROUGH the timeline from START TO FINISH" +
+// "unwind itself" — extent-from-start reads as the fabric being woven by
+// the scroll, and retraction is the literal unwind.
+//
+// PATH (route redesign 2026-12-30) [SUPERSEDED by the NATURAL ROUND block
+// at the end of this header — the band/corridor description below is
+// history; the live route is ONE natural flowing BL->TR curve]:
+// u in [0,1] maps linearly to content x
+// across the FULL scroll width (x stays date-true — the ribbon crosses each
+// entry at its real date x). The y-route is a piecewise BAND curve; band
+// edges are MEASURED from the live DOM (era labels, above/below card boxes)
+// at cache time, so the route adapts to content/viewport instead of being
+// baked:
+//   seg 1 (u < c1):  BOTTOM band — below the below-side cards (and the intro
+//                    copy); origin bottom-left at p=0
+//   @ c1: smoothstep rise through the Dec 12/13 card corridor
+//   seg 2: TOP band — between the era-label row and the above-side cards
+//   @ c2: smoothstep fall through the Dec 16/17 card corridor
+//   seg 3: BOTTOM band
+//   @ c3: smoothstep rise through the Dec 23/24 card corridor
+//   seg 4: TOP band — runs to the What's Next finish, top-right
+// Corridor centers are baked as TL-LOCAL x (viewport-invariant: .rm-tl is a
+// constant 12200px wide at both 2560 and 1920). On top of the base route
+// rides a gentle in-band weave
+//   y(u) = routeBaseY(u) + amp(u)*(0.6*sin(2pi*(4.4u+.31)) + 0.4*sin(2pi*(10.2u+.07)))
+// with amp budgeted PER BAND so the full ribbon extent (weave + width +
+// perspective headroom) never leaves the band — and a hard clamp keeps every
+// band's extent inside the canvas ("never off screen"). z(u) depth is
+// unchanged: per = FOV/(FOV-z) now scales the deviation from the BAND base;
+// the Moebius twist (ang = TWIST*u*pi) rotates the width vector; every edge
+// point carries its own z (z + sw*WID*sin(ang)*ZS) through the perspective,
+// so the flip reads correctly and rung ends coincide exactly with the
+// hairline ends at the same (u, sw).
+//
+// CANVAS STRATEGY: viewport-pinned canvas (spec option b) — absolutely
+// positioned over .rm, redraws ONLY the in-view path segment with the
+// scroll-offset transform. Measured justification vs the one-huge-canvas
+// option: the timeline content is ~13.7k px wide at the live horizon; a
+// full-length canvas at dpr 2 would be ~13682*2 x ~1016*2 x 4 B ~= 223 MB
+// of backing (vs ~7.8 MB viewport-pinned at 1920/dpr1, ~31 MB at dpr2,
+// ~56 MB at 2560/dpr2) — and it would grow with the owner's timeline
+// forever. The viewport canvas is size-bounded; redraws are scroll-event-
+// driven only (no idle rAF exists).
+//
+// LAYERING: .rw-slot at z-index -1 inside main.rm — IN FRONT of the page
+// background (body's background propagates to the canvas because html has
+// none, so negative-z content still paints above it), BEHIND every timeline
+// element: the rail/dots/era labels/anchor/today (positioned) and the entry
+// columns (z-index 2) and progress bar paint above; the intro/next panel
+// text (in-flow) also paints above. Entry text is therefore never
+// overpainted; the ribbon crosses the rail visibly in the gaps between
+// cards. The Layout fade-dither canvas (also z-index -1, body-appended,
+// later in tree order) is display:none!important on this route's desktop
+// tier and irrelevant on mobile (slot hidden there) — no conflict.
+//
+// MOTION GATES (site language): <1000px -> FULLY HIDDEN (display:none +
+// zero drawing): the mobile roadmap keeps its compressed stack budget and
+// the owner holds mobile changes — 390px rendering stays byte-identical
+// (stated call; the spec allows hidden-or-static). Off-screen ->
+// IntersectionObserver pauses all redraw work. Scroll-driven redraw only,
+// rAF-coalesced — NO idle rAF: when the scroll settles, drawing stops (no
+// time loop exists anywhere). prefers-reduced-motion -> there is NO
+// autonomous animation to disable (every pixel is f(scroll)); the
+// scroll-bound redraw stays active because it is direct manipulation
+// through the user's own scroll — the same channel the page's own scroll
+// mechanics and progress bar use under reduced motion (the roadmap
+// wheel/keyboard handlers are NOT gated). A fully-frozen variant is a
+// one-line gate if the owner prefers the literal static-frame convention
+// for this component — flagged in the report.
+//
+// STRUCTURE + motion only — every color resolves from CSS tokens at runtime
+// (--gold / --gold-dim via the HeroLoop probe; the token NAMED --gold
+// RENDERS the owner's blue accent, oklch(0.59 0.1841 255.46) — legacy
+// misnomer, owner-approved look; COOL/WC accent constants match HeroLoop).
+//
+// CHROMATIC ABERRATION (owner request 2026-12-30, queued ~02:50 after the
+// flow+density and UX rounds landed): apply the home hero's CA treatment —
+// HeroLoop.astro REVISION 8 — to the ribbon's infinity-fabric mesh.
+//   - HATCH (mirror the hero): ?ca=off|subtle|strong, DEFAULT subtle,
+//     unknown value -> off. ?ca=off is the byte-identical pre-CA draw path
+//     (every CA branch is behind CA_ON / CA==='strong'; with CA off `mg === ctx`,
+//     no buffers are allocated, no extra state is touched).
+//   - MECHANISM (hero's cost discipline — post-process channel split, NOT
+//     3x re-stroke): the mesh passes (pass1 wide dim + pass2 hairlines +
+//     rungs) render ONCE to an offscreen canvas; the visible frame composites
+//     that buffer three times via drawImage — neutral core + a warm-tinted
+//     ghost offset along the dispersion axis + a cool-tinted ghost offset the
+//     opposite way ('lighter', low alpha). Tint via source-in on a scratch
+//     buffer, so the ghosts inherit the mesh's own alpha (depth cue + chase
+//     boost ride through for free). All blits restricted to the mesh bounding
+//     box + dispersion padding (the bbox is exact: per frame the edge points
+//     are monotonic in sw over [-1,1] — x is linear in sw, y is a Mobius map
+//     of sw whose pole sits outside [-1,1] — so the sw=+-1 samples bound every
+//     hairline point; the pad absorbs the sub-chord offset of the rung ends).
+//   - SCROLL-PURE DISPERSION (the determinism contract is untouched): the
+//     hero's dispersion is a pure function of TIME (grazing rotation phase x
+//     chase depth); the ribbon's is a pure function of the SCROLL STATE —
+//     width CA_OFF * (0.50 + 0.50*|sin(TWIST*extent*PI)|) * (0.80 + 0.20*chase
+//     depth): the fabric's edge-on twist at the leading edge is the ribbon's
+//     analog of the hero's grazing rotation (lateral CA is widest where the
+//     strokes sweep fastest across the view), and the chase-depth term swells
+//     the flare as the hot side nears the viewer — same physics story, ribbon
+//     geometry. The dispersion axis sweeps at half the journey phase
+//     (TAU*extent — the hero's half-phase axis oscillation family); it is
+//     FROZEN while the stub is static (extent constant below FLOOR) so the
+//     fringe never moves on a fabric that isn't moving. Ghost hues drift with
+//     the journey phase (rose<->amber warm, cyan<->periwinkle cool — the
+//     hero's chase-drift formula, harmonizing with the approved cyan-blue +
+//     warm-white identity). No random, no time, no accumulated state anywhere
+//     in the CA path: same scroll -> same pixels, hash-identical redraws
+//     WITH ca on (gate-verified at both viewports).
+//   - STRONG preset: subtle's fringing wider + brighter, PLUS the broad-band
+//     vocabulary — a wide rose-amber prismatic spill riding the leading edge
+//     (the ribbon's hot spot; the hero's lemniscate-knot flare has no ribbon
+//     analog, its spill rides the chase and so does this one).
+//   - THE CHASE STACK (halos/wash/mesh bloom) and the edge-fade bands stay
+//     OUT of the CA path — they draw straight to the visible ctx after the
+//     composite, exactly as the hero's bloom stack does (soft additive
+//     gradients carry no fringing vocabulary; the mesh is the fabric).
+//   - Untouched: route geometry (TRANS_WIN quintics, TRANS_DIP, NT/6, NV 12,
+//     RUNG_SPACING 30 — the flow+density work stands), envelope clamp, FLOOR
+//     stub, inline-script architecture, mobile gate (<=1000px), reduced-motion
+//     behavior (the CA adds nothing time-based; the scroll-bound redraw stays
+//     the only motion channel).
+//
+// ORGANIC ROUND (owner critique 2026-12-30 ~03:30 ET, five items — verbatim
+// quotes live with the tunables below): (1) TAIL OFF-SCREEN — the path
+// origin moves to content x = -TAIL_OVER and the mesh is clipped by the
+// screen edge: no fade-in blob, no black gap left of the mesh (the left
+// alpha taper is removed in organic mode; the u=0 terminus is never in
+// view, so no hard cut exists). Envelope-clamp override: the tail's left
+// overrun is allowed (clipped); the top/bottom/right clamps for the visible
+// weave band stay. (2) DE-RIGID THE MESH — deterministic integer-hash
+// jitter: rung spacing +/-26% in ARC space (the RUNG_SPACING 30 density
+// baseline is kept — NU tracks arcTotal/30), interior strand offsets
+// +/-0.35 of the gap (the sw=+-1 edges stay pinned, so the CA bbox
+// monotonicity argument stands). (3) HEAD-SPEED CONSISTENCY — a cache-time
+// cumulative ARC-LENGTH table over the centerline; the head maps scroll
+// progress -> arc -> u (sToU), so its content-space speed is constant
+// w.r.t. scroll across bands AND transitions (the route definition stays
+// x-space — corridors/TRANS_WIN are x-defined; only sampling/lookup
+// reparameterizes). (4) EBB AND FLOW + TWISTING AND TURNING — slow
+// amplitude swell (ebb ~0.54x / swell ~1.46x, ~3.1k/7.4k px wavelengths) +
+// low-frequency heading meander (per-band pool share, NOT dip-damped — the
+// drift continues through the thread) superimposed on the base weave.
+// (5) GRADUAL ORGANIC TRANSITIONS — the quintic TRANS_WIN base stands (the
+// C2 flow work is untouched); per-corridor DIP depth + shape warp +
+// sin^4-envelope micro-irregularity in the thread make the three crossings
+// differ from each other; swell/meander continue through them.
+// DETERMINISM: every noise term is a pure function of index/position/
+// cached geometry (the integer hash is engine-identical) — hash-identical
+// redraws on revisit, both hatch modes, both viewports. HATCH SEMANTICS:
+// ?ca=off = the byte-identical PRE-ORGANIC render (the 0-diff parity
+// gate); subtle/strong carry the organic geometry. [SUPERSEDED — see the
+// NATURAL ROUND block below: the parity gate is retired by owner direction.]
+//
+// NATURAL ROUND (owner direction 2026-12-30 ~03:55 ET — verbatim): (1) "The
+// only goal I want is for the ribbon to start in the bottom left and stop in
+// the top right." (2) "it wants to naturally ebb and flow without having
+// harsh transitions is fine, kind of like the first approach." (3) "It can
+// go behind the text fields as it did in the initial run. I think I like the
+// look of that better than anything so far." (4) "the spacing of the
+// horizontal lines within the ribbon are uneven. This is not the effect I
+// was asking for. I like the spacing of the original fabric design. ... The
+// gaps are inconsistently wide in a manner that makes it look sloppy."
+// SHELVED by the owner (do not build): "the concept of having a transition
+// between specific dates" — the era-corridor transition structure.
+// OPTIMIZATION deferred to a later round (no batching/dpr/worker changes).
+// WHAT CHANGED: the era-corridor machinery (CORR_X_LOCAL / TRANS_WIN /
+// TRANS_DIP / DIP_PER / WARP_PER / MIC) is REPLACED by ONE natural flowing
+// curve: a gentle monotone BL->TR rise (linear ramp + soft garland sag
+// ROUTE_SAG — C-inf smooth, ONE continuous flow, zero windows, zero kinks,
+// zero date-anchored waypoints) with the organic swell + meander + arc-
+// length head riding on top (the ebb and flow is KEPT — "naturally ebb and
+// flow ... like the first approach"). The ribbon passes BEHIND the content
+// (z-index -1; corridor avoidance removed) like the initial run. SPACING:
+// the fabric is UNIFORM — STRAND_J 0.35 -> 0 and RUNG_JITTER 0.26 -> 0 (the
+// knobs stay as iteration hooks; the owner's ask is the original fabric's
+// even spacing — "the gaps are inconsistently wide in a manner that makes
+// it look sloppy"). Density kept: NV 12, RUNG_SPACING 30, NT spanX/6. An
+// end taper (END_TAPER/TAPER_U) settles the weave at the two anchors so the
+// hard BL/TR endpoints read clean; a cache-time on-screen scan (amplitude
+// auto-scale, bounded iterations) replaces the old per-band clamp as the
+// "never off-screen" safety net. MOTION kept: swell (SW_*) + meander
+// (MEA_*) + arc-length head (sToU) = the natural ebb and flow; no harsh
+// transitions anywhere on the path.
+// HATCH SEMANTICS CHANGE: route + spacing are now IDENTICAL in all CA
+// modes — ?ca= gates ONLY the chromatic-aberration composite. The old
+// "?ca=off = byte-identical PRE-ORGANIC render" parity gate is RETIRED by
+// owner direction (intentional redesign; the route changes in both modes).
+// DETERMINISM stands: draw is still a pure function of scroll state +
+// cache (hash-identical redraws, both modes, both viewports). CA
+// preserved: composite + hatch untouched (owner landed CA, has not asked
+// to remove it; no conflict with the natural look was found).
+//
+// FLOW+TWIST ROUND (owner direction 2026-12-30 ~04:10 ET — verbatim): "So
+// ultimately the pathing is fine I would like to see it do more up and down
+// flowing right now it's pretty straight at most points. I would also like to
+// see the ribbon twist and turn a little bit more kind of like a fighter pilot
+// would when it's rolling it's playing left and right if that makes sense for
+// lack of better description." TWO changes, both PURE f(u) (determinism
+// contract untouched — hash-identical redraws, both CA modes, both tiers):
+// (1) FLOW — two smooth sine harmonics (UNDA_A1/F1/P1 + UNDA_A2/F2/P2) ride
+// the base route inside a sin(pi*u) envelope: ZERO at both anchors (the hard
+// BL/TR endpoints stay byte-exact); C-inf envelope x sine (no kinks/zigzags/
+// steps/harsh transitions). The master BL->TR rise + garland sag + organic
+// swell/meander are ALL KEPT — the path now visibly waves up and down along
+// its length instead of reading "pretty straight at most points".
+// (2) TWIST/ROLL — TWIST 2.0 -> 2.6 (more base rotation, ~1.3 turns/path)
+// PLUS a roll-rate modulation (ROLL_AMP/ROLL_CYC/ROLL_PH sinusoidal swing on
+// the twist angle via twistAng(u)) so the roll SURGES through sections
+// (aileron-roll / banking feel) instead of one constant rate. The swing is
+// kept below the base rate -> instantaneous roll rate stays positive (no
+// wobble/back-rotation). twistAng feeds BOTH frameAt's width vector AND the
+// CA grazing term, so chromatic aberration stays consistent with the roll.
+// UNTOUCHED: uniform spacing (STRAND_J/RUNG_JITTER = 0), behind-text z-index,
+// CA composite, end-taper, tail-off-screen, auto-scroll/speed, corner
+// buttons, mobile gate (<=1000px), reduced-motion, arc-length head. VISUAL
+// ONLY — the 240 FPS optimization is a SEPARATE later round (do not cut
+// quality here).
+//
+// PERF ROUND — METHOD A (2026-12-30, owner goal: smooth 240 FPS, zero drops,
+// NO fidelity trade-offs; scoping: D:/AI/experience/roadmap-ribbon-perf-
+// scoping-2026-12-30/REPORT.md + METHOD_MENU.md). PIXEL-IDENTICAL SAFE STACK,
+// three hoists — the look (route, flow+twist harmonics/roll, CA composite,
+// spacing, every constant) is UNTOUCHED:
+// (1) PER-FRAME EDGE-POINT CACHE — the ~16k edgeXY() evaluations/frame (CA
+//     bbox + PASS-1 + PASS-2 + bloom + rungs re-derived the same points 3-4x,
+//     each call allocating a 3-elem array) are computed ONCE per frame into
+//     flat Float64Arrays (pre-allocated, reused — zero hot-path allocation).
+//     The fill repeats edgeXY()'s arithmetic EXACTLY in the same order (JS
+//     mandates per-operation IEEE-754 rounding => bit-identical doubles);
+//     strandSw[0] === -1 / strandSw[NV-1] === +1 EXACTLY (STRAND_J = 0
+//     uniform grid), so the CA bbox's sw=±1 samples are cache cells k=0 /
+//     k=NV-1 — bit-identical reads.
+// (2) EXACT STYLE MEMOIZATION — every strand-invariant rgba() style (PASS-1
+//     chunk alpha, PASS-2 hairline alpha+chase color, bloom, both rung
+//     alphas: all pure f(sample/rung u, extent), NO k term) is built ONCE
+//     per frame into pooled string arrays instead of NV x per frame. Same
+//     inputs -> same string. NO quantization/bucketing anywhere (Method B —
+//     owner sign-off required, NOT done); no alpha LUT (also quantization).
+// (3) frameAt(extent)/lead evaluated ONCE per frame (was twice: CA-strong
+//     block + chase stack; pure f(extent) => identical values).
+// Determinism contract INTACT: draw remains a pure f(scroll)+cache; every
+// hoisted value is the identical computation the inline calls made, and the
+// canvas op order below is UNCHANGED. Methods B/C/D (stroke batching,
+// half-res CA, worker/WebGL) await the owner's morning browser answer +
+// visual sign-off — see the DECISIONS-INBOX entry for this round.
+//
+// WEBGL ROUND (owner-approved GPU route 2026-12-30 evening; goal: smooth
+// 240 FPS no-drop on the owner's Firefox, where the Canvas2D CPU raster
+// ceiling is ~95-125 fps @1920 even with the METHOD A stack — scoping:
+// D:/AI/experience/roadmap-ribbon-perf-scoping-2026-12-30/). METHOD D2,
+// CPU-geometry-upload variant: ALL geometry/animation math above is the
+// SINGLE SOURCE OF TRUTH for both renderers (route, flow harmonics, roll,
+// uniform grid, taper, depth cue, CA dispersion — shared verbatim; the
+// per-frame hoists run with the identical expression trees). drawGL()
+// uploads the resulting segments/styles to WebGL2 buffers and rasterizes
+// with instanced draw calls (one per pass) instead of per-stroke
+// ctx.stroke(); CA moves to a mesh-FBO + single composite shader pass
+// (warm/cool ghosts + neutral core), bloom/chase/spill to additive shader
+// passes, edge fades to destination-out shader bands. Pass order + blend
+// semantics mirror draw() exactly; gradients interpolate straight-sRGB
+// (measured on both engines 2026-12-30). NOT pixel-identical (WebGL
+// rasterizes differently) — VISUAL equivalence is the gate; owner reviews
+// side-by-side captures (evidence: roadmap-ribbon-webgl-2026-12-30).
+// FALLBACK: WebGL2 probed on a throwaway canvas before the real canvas is
+// committed; any failure -> the untouched Canvas2D draw() renders (the
+// site never breaks). Determinism contract intact: drawGL remains a pure
+// f(scroll)+cache.
+---
+
+<div class="rw-slot" aria-hidden="true">
+  <canvas class="rw-canvas"></canvas>
+</div>
+
+<style>
+  .rw-slot {
+    position: absolute;
+    inset: 0;
+    z-index: -1; /* in front of the page background, behind ALL timeline
+                   content — see the layering note up top. */
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .rw-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  /* MOBILE GATE (site convention): fully hidden at or below the 1000px
+     desktop gate — the mobile roadmap keeps its compressed stack budget and
+     the owner holds mobile changes; 390px rendering stays byte-identical.
+     The script also skips ALL drawing below the gate. */
+  @media (max-width: 1000px) {
+    .rw-slot {
+      display: none;
+    }
+  }
+</style>
+
+<script is:inline>
+// INLINE CONVERSION (owner directive 2026-12-30): this script is now
+// <script is:inline> — ZERO network requests, so ad-blockers/uBO cannot
+// block or interfere with it (evidence: owner saw the ribbon zero on live
+// loads but visible from cache; the external bundled-chunk fetch is a
+// fragile path in real environments). is:inline runs at PARSE time
+// (unlike the old deferred bundle), so init is wrapped in a DOM-ready
+// guard: while readyState is 'loading', boot waits for DOMContentLoaded
+// (covers BOTH orders — script-before-markup and script-after-markup in
+// the built HTML). A defensive retry covers the pathological missing-node
+// case; it never silently disappears (one console.warn, then stops).
+(() => {
+  let tries = 0;
+  const start = () => {
+  const slot = document.querySelector('.rw-slot');
+  const cv = slot ? slot.querySelector('.rw-canvas') : null;
+  // WEBGL ROUND (2026-12-30): the 2d/webgl2 context decision moved below
+  // the GL module — a canvas can hold only ONE context type, so the
+  // WebGL2 probe must run BEFORE the real canvas is committed (see the
+  // WEBGL RENDERER block).
+  // Defensive: on the roadmap route both elements always exist at
+  // DOMContentLoaded; retry briefly rather than silently dying if a future
+  // layout ever renders this component before its markup.
+  if (!slot || !cv) {
+    if (tries++ < 30) {
+      setTimeout(start, 100);
+    } else {
+      console.warn('RibbonWeave: .rw-slot/.rw-canvas not found; ribbon idle.');
+    }
+    return;
+  }
+  const track = document.querySelector('.rm-track');
+  if (!track) {
+    if (tries++ < 30) {
+      setTimeout(start, 100);
+    } else {
+      console.warn('RibbonWeave: .rm-track not found; ribbon idle.');
+    }
+    return;
+  }
+  const tl = document.querySelector('.rm-tl');
+
+  // ---- token-driven colors (HeroLoop probe; fallbacks only if a token is
+  // missing). The token NAMED --gold renders the owner's blue accent. ----
+  const probe = document.createElement('span');
+  probe.style.display = 'none';
+  document.body.appendChild(probe);
+  const readToken = (name, fb) => {
+    const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    if (!v) return fb;
+    probe.style.color = v;
+    const c = getComputedStyle(probe).color;
+    const m = c.match(/[\d.]+/g);
+    return m && m.length >= 3 ? [+m[0], +m[1], +m[2]] : fb;
+  };
+  const GOLD = readToken('--gold', [26, 123, 231]);
+  const GOLD_DIM = readToken('--gold-dim', [36, 132, 242]);
+  const COOL = [110, 190, 220]; // HeroLoop's one-cool-accent constant
+  const WC = [255, 244, 214];   // HeroLoop's warm-white hot core
+  probe.remove();
+
+  // ---- CHROMATIC ABERRATION hatch + constants (HeroLoop REVISION 8 mirror;
+  // see the header block for the full design note). ?ca=off|subtle|strong,
+  // DEFAULT subtle, unknown value -> off. off = the byte-identical pre-CA
+  // draw path: every CA branch below is behind CA_ON / CA === 'strong'; with
+  // CA off `mg === ctx` in draw(), no buffers are allocated, and no extra
+  // state is touched. Magnitudes are the hero's own (post vision-probe
+  // tuning: dispersion floor 0.50 keeps the fringe visible face-on).
+  const CA_PARAM = (new URLSearchParams(location.search).get('ca') || 'subtle').toLowerCase();
+  const CA = (CA_PARAM === 'subtle' || CA_PARAM === 'strong') ? CA_PARAM : 'off';
+  const CA_ON = CA !== 'off';
+  const CA_OFF = CA === 'strong' ? 4.2 : 2.6;  // base dispersion, CSS px
+  const CA_GA = CA === 'strong' ? 0.52 : 0.42; // warm ghost alpha
+  const CA_GB = CA === 'strong' ? 0.46 : 0.38; // cool ghost alpha
+  // offscreen channel-split buffers (allocated only when CA is on; sized in
+  // resize(); never re-allocated per frame — hot-loop allocation discipline)
+  let meshCv = null, meshCtx = null, scrCv = null, scrCtx = null;
+  const ensureBuffers = () => {
+    // WEBGL ROUND: the CA offscreen 2d buffers are Canvas2D-path-only —
+    // the GL path uses its own mesh FBO (drawGL). GL_ACTIVE is declared
+    // below; start()'s body runs to completion before resize() is ever
+    // called, so there is no TDZ hazard.
+    if (!CA_ON || GL_ACTIVE) return;
+    if (!meshCv) {
+      meshCv = document.createElement('canvas');
+      scrCv = document.createElement('canvas');
+      meshCtx = meshCv.getContext('2d');
+      scrCtx = scrCv.getContext('2d');
+    }
+    if (meshCv.width !== cv.width || meshCv.height !== cv.height) {
+      meshCv.width = cv.width; meshCv.height = cv.height; // resize resets ctx state; draw() re-sets transform each frame
+      scrCv.width = cv.width; scrCv.height = cv.height;
+    }
+  };
+
+  // ---- tunables (ALL iteration hooks live here) ----
+  const TAU = Math.PI * 2;
+  const NV = 12;            // longitudinal hairlines across the ribbon width
+                            // (DENSITY ROUND 2026-12-30 ~03:05 ET, owner verbatim:
+                            // "Add much more density to the vector points on the
+                            // ribbon infinity fabric on the roadmap similar to how
+                            // we did on the infinity symbol on the home page to
+                            // improve the detail in the fabric itself and its curve
+                            // elements." HeroLoop REVISION 5 precedent: 3x
+                            // longitudinal sampling hid the polyline chords; strands
+                            // 9 -> 12 here (1.33x) for the fabric-texture axis.)
+  const RUNG_SPACING = 30;  // px of path between rungs (density knob)
+                            // (DENSITY ROUND: 46 -> 30 — fabric cells 1.53x finer.
+                            // Rungs stay exact straight segments by design, same
+                            // as HeroLoop: "that straightness is not faceting".)
+  const CHUNK = 8;          // PASS-1 glow chunk length (PERF ROUND: moved from
+                            // draw()'s locals to module scope so the METHOD A
+                            // style-pool sizing can see it — value UNCHANGED,
+                            // behavior identical)
+  const TWIST = 3.0;        // base roll: ang_base = TWIST*u*pi over the path
+                            // (FLOW+TWIST ROUND 2026-12-30 ~04:10 ET, owner
+                            // verbatim: "the ribbon twist and turn a little bit
+                            // more kind of like a fighter pilot would when it's
+                            // rolling it's playing left and right." 2.0 -> 3.0:
+                            // ~1.5 base rotations/path up from 1.0; edge-on
+                            // phases still collapse the ribbon to a hairline.)
+  // ROLL-RATE MODULATION (same owner directive): a smooth sinusoidal swing
+  // rides the base twist so the roll SURGES through sections (an aileron-roll /
+  // banking feel) instead of turning at one constant rate. Pure f(u), C-inf
+  // (sine — no kinks/steps). The swing is kept BELOW the base rate
+  // (ROLL_AMP * TAU * ROLL_CYC < PI * TWIST) so the instantaneous roll rate
+  // stays POSITIVE — the twist never reverses (no wobble/back-rotation); the
+  // surge adds twist/turn DEPTH and speed variation, reading as a pilot's
+  // rolling maneuver. Determinism intact: pure f(u), no time/random.
+  const ROLL_AMP = 0.36, ROLL_CYC = 2.6, ROLL_PH = 0.44;
+  const twistAng = (u) =>
+    Math.PI * TWIST * u + ROLL_AMP * Math.sin(TAU * (ROLL_CYC * u + ROLL_PH));
+  const WID_F = 0.026;      // ribbon half-width as a fraction of canvas height
+  const WID_MIN = 16, WID_MAX = 32;
+  // ---- ROUTE (NATURAL ROUND, owner direction 2026-12-30 ~03:55 ET): ONE
+  // natural flowing curve — "start in the bottom left and stop in the top
+  // right", "naturally ebb and flow without having harsh transitions", "can
+  // go behind the text fields ... like the initial run". The era-corridor
+  // machinery (CORR_X_LOCAL / TRANS_WIN / TRANS_DIP / DIP_PER / WARP_PER /
+  // MIC) is REPLACED — the owner SHELVED "transitions between specific
+  // dates". Base curve: yBase(u) = lerp(yStart, yEnd, u) + ROUTE_SAG*
+  // sin(pi*u) — a gentle monotone rise (rise/spanX ~ 0.05-0.08: one long
+  // diagonal, no zigzag, no waypoints) with a soft garland sag at mid-path
+  // (zero at both anchors; the sum is C-inf smooth — ONE continuous flow,
+  // no windows, no kinks). Anchors: bottom-left / top-right, reserved by
+  // the END-tapered extent so the hard endpoints sit near the corners while
+  // the full-amplitude flow stays on-screen mid-path.
+  const PATH_X1_MARGIN = 60;   // finish margin from the content right edge
+  const ROUTE_SAG = 60;        // garland sag px at mid-path (zero at anchors)
+  // FLOW ROUND (owner, 2026-12-30 ~04:10 ET, verbatim): "I would like to see
+  // it do more up and down flowing right now it's pretty straight at most
+  // points." Two smooth sine harmonics ride the base route as ADDITIONAL
+  // vertical undulation — the master BL->TR rise + garland sag are KEPT. The
+  // sin(pi*u) envelope is ZERO at both anchors, so the hard BL/TR endpoints
+  // stay byte-exact; the envelope x sine product is C-inf (no kinks/zigzags/
+  // steps/harsh transitions). Frequencies are incommensurate with the weave /
+  // meander / roll so the flow never locks into a visible beat. Amplitudes px.
+  const UNDA_F1 = 4.5, UNDA_P1 = 0.20; // slow undulation (~2.8-3.5k px wavelength)
+  const UNDA_A1 = 60;                  // px amplitude (pre-envelope)
+  const UNDA_F2 = 7.0, UNDA_P2 = 0.55; // medium undulation (~1.9-2.1k px)
+  const UNDA_A2 = 45;                  // px amplitude (pre-envelope)
+  // (FLOW ROUND history: the corridor crossings used "very steep and abrupt
+  // jumps"; the quintic TRANS_WIN windows C2-joined the bands. The whole
+  // window machinery is RETIRED with the NATURAL ROUND — the owner shelved
+  // date-anchored transitions; the natural route has no junctions at all.)
+  const MAX_WEAVE = 58;        // weave amplitude cap (px)
+  const WEAVE_PER = 1.4;       // perspective headroom factor for the weave budget
+  const ON_MARGIN = 58;        // top anchor: min canvas-y (clears the edge-fade
+                               // band at both tiers: 0.04*min(W,H) = 55px @2560,
+                               // 41px @1920 — keeps the mesh crisp)
+  const BOT_MARGIN = 44;       // bottom anchor: gap from the canvas bottom edge
+  // Amplitude pool: the route is a SINGLE curve (no DOM bands to measure —
+  // the ribbon rides BEHIND the content), so the weave/meander budget is a
+  // fixed fraction of the canvas height. The organic-round split is kept:
+  // MEA_SHARE feeds the heading meander, the rest feeds the swell-modulated
+  // weave at the SW_MAX reserve — (amp*SW_MAX + meaAmp + WID) * WEAVE_PER is
+  // the worst-case half-extent; the cache-time on-screen scan (cacheGeometry)
+  // is the safety net (the old per-band hard clamp died with the bands).
+  const POOL_F = 0.115;        // pool = clamp(H * POOL_F, POOL_MIN, POOL_MAX)
+  const POOL_MIN = 60, POOL_MAX = 150;
+  // END TAPER: the weave + meander amplitude eases from END_TAPER at each
+  // anchor to full over TAPER_U of the path (smoothstep — C1, no harsh
+  // transition). The fabric SETTLES at the bottom-left / top-right anchors
+  // (clean hard endpoints per the owner) and flows at full amplitude
+  // through the middle of the journey.
+  const END_TAPER = 0.30;      // amplitude floor at the anchors (fraction)
+  const TAPER_U = 0.20;        // taper window (fraction of path, each end)
+  // weave (vertical, around the base route) — incommensurate freq/phase pairs
+  const W_CYC1 = 4.4, W_PH1 = 0.31; // slow undulation (~3.1k px wavelength)
+  const W_CYC2 = 10.2, W_PH2 = 0.07; // faster weave oscillation (~1.3k px)
+  const W_MIX1 = 0.6, W_MIX2 = 0.4; // mix weights (sum 1 -> |weave| <= amp)
+  // depth (z units, FOV-relative) — different frequencies than the weave
+  const Z1_A = 0.60, Z1_CYC = 2.1, Z1_PH = 0.23;
+  const Z2_A = 0.28, Z2_CYC = 4.9, Z2_PH = 0.61;
+  const FOV = 4.5;          // perspective strength (per = FOV/(FOV-z))
+  const ZS = 0.035;         // width-vector z component -> depth units
+  const SIG_BOOST = 0.022;  // chase gaussian width (u units) at the leading edge
+  const TAPER_END = 0.065;  // leading-edge alpha taper (fraction of path) —
+                            // 0.045 -> 0.065 after the pass-1 vision check
+                            // ("the weave terminates a touch too abruptly")
+                            // (the start-edge taper TAPER_START is RETIRED —
+                            // the tail origin is off-screen in ALL modes now)
+  const MARGIN = 90;        // off-canvas draw margin (px)
+
+  // ---- ORGANIC-ROUND tunables KEPT (owner critique 2026-12-30 ~03:30 ET;
+  // the organic motion is what makes the ribbon "naturally ebb and flow"):
+  // tail off-screen origin, amplitude swell, heading meander, arc-length
+  // head. The ORGANIC flag (= CA on) is RETIRED — the natural route +
+  // organic motion + uniform spacing are now the single behavior in ALL CA
+  // modes (?ca= gates only the CA composite; the parity gate is retired by
+  // owner direction). The per-corridor transition variation (DIP_PER /
+  // WARP_PER / MIC — the shelved "transitions between specific dates"
+  // concept) is RETIRED with the corridors. No per-frame randomness
+  // anywhere.
+  // (1) TAIL OFF-SCREEN: the path origin sits at content x = -TAIL_OVER
+  //     (left of the viewport at p=0); the mesh runs past the edge and is
+  //     clipped by the screen. The left alpha taper is removed ("remove/
+  //     move the left taper+fade so the visible left boundary IS the screen
+  //     edge"); x(0) = -TAIL_OVER < 0 <= scrollLeft always, so the hard
+  //     terminus is never visible.
+  const TAIL_OVER = 120;
+  // (4a) AMPLITUDE SWELL: slow deterministic modulation of the weave
+  //     amplitude along the path. Wavelengths in x px (viewport-invariant):
+  //     ebb troughs ~0.54x, swell crests ~1.46x; SW_MAX is the budget
+  //     reserve (amp*SW_MAX can never exceed the pool).
+  const SW_A1 = 0.30, SW_L1 = 3100, SW_P1 = 0.13;  // primary ~3.1k px
+  const SW_A2 = 0.16, SW_L2 = 7400, SW_P2 = 0.57;  // slower secondary
+  const SW_MAX = 1 + SW_A1 + SW_A2;                 // = 1.46
+  // (4b) HEADING MEANDER: low-frequency deterministic lateral drift so the
+  //     path gently twists/turns along the whole route. Amplitude =
+  //     MEA_SHARE of the pool (single global pool — the per-segment
+  //     quintic blending died with the bands); wavelengths in x px; mix
+  //     sums to 1 -> |meander| <= meaAmp.
+  const MEA_SHARE = 0.28;
+  const MEA_MIX1 = 0.68, MEA_L1_PX = 6200, MEA_PH1 = 0.41;
+  const MEA_MIX2 = 0.32, MEA_L2_PX = 2600, MEA_PH2 = 0.77;
+  // (2) SPACING — UNIFORM (NATURAL ROUND owner ruling ~03:55 ET: "the
+  //     spacing of the horizontal lines within the ribbon are uneven ... I
+  //     like the spacing of the original fabric design. ... The gaps are
+  //     inconsistently wide in a manner that makes it look sloppy").
+  //     STRAND_J = 0 and RUNG_JITTER = 0 (were 0.35 / 0.26): strandSw is
+  //     the base uniform grid EXACTLY (0 * term = 0, IEEE-exact) and the
+  //     rung spacing is exactly RUNG_SPACING px of arc. The jitter terms +
+  //     hash01 (murmur3-style integer finalizer: pure integer ops ->
+  //     identical bits in every engine, no time, no accumulated state) stay
+  //     as iteration hooks — set a knob > 0 to re-introduce deterministic
+  //     seeded jitter (edges pin at sw=+-1 -> the CA bbox argument stands).
+  const RUNG_JITTER = 0, RUNG_SEED = 3;
+  const STRAND_J = 0, STRAND_SEED = 11;
+  const hash01 = (n) => {
+    let x = (n | 0) + 0x6d2b79f5;
+    x = Math.imul(x ^ (x >>> 15), x | 1);
+    x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+  // (3) ARC-LENGTH TABLE: cumulative arc length over the route centerline,
+  //     built at cache time (ARC_STEP px of x per sample); the head extent
+  //     maps scroll progress -> arc -> u (sToU) — constant content-space
+  //     head speed w.r.t. scroll along the whole natural route.
+  const ARC_STEP = 4;
+
+  // ---- path functions (pure f(u); u in [0,1]) ----
+  // (the ROUTE functions — routeBaseY / routeAmp / weaveY — live down in the
+  // cached-geometry section: they read routeY0/routeY1/routeAmpBase/
+  // routeMeaAmp, which cacheGeometry fills, and must be declared after
+  // those bindings.)
+  const depthZ = (u) =>
+    Z1_A * Math.sin(TAU * (Z1_CYC * u + Z1_PH)) +
+    Z2_A * Math.sin(TAU * (Z2_CYC * u + Z2_PH));
+  const smooth = (t) => {
+    const c = Math.max(0, Math.min(1, t));
+    return c * c * (3 - 2 * c);
+  };
+  // alpha envelope: soft dissolve at the leading edge (u = extent). The
+  // start-edge taper is gone for ALL modes (NATURAL ROUND): the tail origin
+  // sits off-screen left (TAIL_OVER — clipped by the screen edge), so the
+  // u=0 terminus is never in view; no fade-in, no hard cut.
+  const env = (u, extent) => smooth((extent - u) / TAPER_END);
+  const boost = (u, uc) => {
+    const d = u - uc;
+    return Math.exp(-(d * d) / (2 * SIG_BOOST * SIG_BOOST));
+  };
+  const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+  const chaseLerp = (b) => b > 0.02
+    ? [Math.round(GOLD[0] + (WC[0] - GOLD[0]) * b * 0.8),
+       Math.round(GOLD[1] + (WC[1] - GOLD[1]) * b * 0.8),
+       Math.round(GOLD[2] + (WC[2] - GOLD[2]) * b * 0.8)]
+    : GOLD;
+
+  // ---- cached layout geometry (rebuilt on resize / RO / load; scroll only
+  // reads). The ROUTE is a pure function of u + this cache: same cache, same
+  // pixels — the determinism contract is untouched. ----
+  let W = 0, H = 0, dpr = 1;
+  let pathX0 = -TAIL_OVER; // path start content-x (tail ORIGIN off-screen left)
+  let spanX = 1;         // path x extent: (scrollWidth - finish margin) - pathX0
+  let routeY0 = 0;       // bottom-left anchor y (canvas px, cache-time)
+  let routeY1 = 0;       // top-right anchor y (canvas px, cache-time)
+  let routeAmpBase = 0;  // weave amplitude px (pre end-taper; swell rides on top)
+  let routeMeaAmp = 0;   // meander amplitude px (pre end-taper)
+  let NU = 0;            // rung count across the full path
+  let NT = 0;            // hairline sample count across the full path
+  let rungU = [];        // rung u positions (global grid)
+  let WID = 24;
+  let arcS = null;       // cumulative arc length over the centerline
+  let arcN = 0;          // arc table sample count
+  let arcTotal = 1;      // total centerline arc length (px)
+  let mexCyc1 = 1, mexCyc2 = 1; // meander cycles in u (from x px, cache time)
+  let strandSw = [];     // per-strand width positions (UNIFORM grid)
+
+  // ---- METHOD A (PERF ROUND 2026-12-30): per-frame hoist buffers --------
+  // PIXEL-IDENTICAL perf stack (owner constraint: high fidelity, NO
+  // shortcuts). (1) EDGE-POINT CACHE: the ~16k edgeXY() evaluations/frame
+  // (CA bbox + PASS-1 + PASS-2 + bloom + rungs re-derived the same points
+  // 3-4x, each call allocating a 3-elem array) are computed ONCE per frame
+  // into flat Float64Arrays — pre-allocated here, reused across frames,
+  // ZERO hot-path allocation. The fill inside draw() repeats edgeXY()'s
+  // arithmetic EXACTLY in the same order (JS mandates per-operation IEEE-754
+  // rounding, so same inputs + same expression tree => bit-identical
+  // doubles). strandSw[0] === -1 and strandSw[NV-1] === +1 EXACTLY (STRAND_J
+  // = 0 uniform grid), so the CA bbox's sw=±1 samples are cache cells k=0 /
+  // k=NV-1 — bit-identical reads. (2) EXACT STYLE MEMOIZATION: every
+  // strand-invariant rgba() style string (PASS-1 chunk alpha, PASS-2
+  // hairline alpha+chase color, bloom alpha+color, both rung alphas — all
+  // pure f(sample/rung u, extent), NO k term) is built ONCE per frame into
+  // the pooled arrays below instead of NV x per frame. Same inputs -> same
+  // string; NO quantization/bucketing anywhere (Method B — owner sign-off
+  // required, NOT done). Determinism contract intact: draw remains a pure
+  // f(scroll)+cache; every hoisted value is the identical computation the
+  // inline calls made. Canvas op order in draw() is UNCHANGED.
+  let exBuf = null, eyBuf = null;         // [j*NV+k] edge coords (CSS px)
+  let rungN = 0;                          // visible-rung count this frame
+  let rungAX = null, rungAY = null;       // rung edge A (sw=-1)
+  let rungBX = null, rungBY = null;       // rung edge B (sw=+1)
+  let rungWide = null, rungBright = null; // rung style strings / null=skip
+  let chunkStyle = null;                  // PASS-1 chunk styles / null=skip
+  let segStyle = null;                    // PASS-2 hairline styles / null
+  let bloomStyle = null;                  // bloom styles / null=skip
+  const ensurePerfBuffers = () => {
+    const nMax = NT + 1;                  // j1-j0+1 <= NT+1 by construction
+    if (!exBuf || exBuf.length < nMax * NV) {
+      exBuf = new Float64Array(nMax * NV);
+      eyBuf = new Float64Array(nMax * NV);
+    }
+    const nr = Math.max(1, rungU.length);
+    if (!rungAX || rungAX.length < nr) {
+      rungAX = new Float64Array(nr); rungAY = new Float64Array(nr);
+      rungBX = new Float64Array(nr); rungBY = new Float64Array(nr);
+    }
+    if (!rungWide || rungWide.length < nr) {
+      rungWide = new Array(nr); rungBright = new Array(nr);
+    }
+    const nc = Math.ceil(nMax / CHUNK) + 1;
+    if (!chunkStyle || chunkStyle.length < nc) chunkStyle = new Array(nc);
+    if (!segStyle || segStyle.length < nMax) segStyle = new Array(nMax);
+    if (!bloomStyle || bloomStyle.length < nMax) bloomStyle = new Array(nMax);
+  };
+
+  // ---- NATURAL ROUTE functions (pure f(u) + cached layout; NATURAL ROUND) —
+  // ONE continuous smooth flow, bottom-left anchor -> top-right anchor:
+  //   base     y = routeY0 + (routeY1-routeY0)*u + ROUTE_SAG*sin(pi*u)
+  //            + undulateY(u)   [FLOW ROUND]
+  //            (gentle monotone rise + soft garland sag + two smooth
+  //            undulation harmonics; zero sag/undulation at the anchors;
+  //            C-inf smooth — no windows, no kinks, no waypoints, no
+  //            date-anchored anything. The undulation is the owner's "more up
+  //            and down flowing" — the path visibly waves along its length.)
+  //   amp(u)   = routeAmpBase * taperEnv(u)  (end taper: the fabric SETTLES
+  //            at the anchors, full flow mid-path; smoothstep — C1, no harsh
+  //            step anywhere)
+  //   weave    = amp * swellAt * (incommensurate sine mix)   [organic kept]
+  //   meander  = routeMeaAmp * taperEnv * (low-freq sine mix) [organic kept]
+  const taperEnv = (u) => {
+    const t = Math.min(u, 1 - u) / TAPER_U;
+    return END_TAPER + (1 - END_TAPER) * smooth(t);
+  };
+  // FLOW ROUND: additional vertical undulation on the base route — zero at
+  // both anchors via the sin(pi*u) envelope (the BL/TR endpoints stay
+  // byte-exact); C-inf smooth (envelope x sine — no kinks). Rides ON TOP of
+  // the linear rise + garland sag so the master BL->TR route is kept while the
+  // path visibly flows up and down along its length.
+  const undulateY = (u) =>
+    Math.sin(Math.PI * u) *
+    (UNDA_A1 * Math.sin(TAU * (UNDA_F1 * u + UNDA_P1)) +
+      UNDA_A2 * Math.sin(TAU * (UNDA_F2 * u + UNDA_P2)));
+  const routeBaseY = (u) =>
+    routeY0 + (routeY1 - routeY0) * u + ROUTE_SAG * Math.sin(Math.PI * u) +
+    undulateY(u);
+  const routeAmp = (u) => routeAmpBase * taperEnv(u);
+  // (4a organic, kept) amplitude swell — pure f(x) on the path: the ebb and
+  // flow the owner asked to preserve
+  const swellAt = (u) => {
+    const x = pathX0 + u * spanX;
+    return 1 +
+      SW_A1 * Math.sin(TAU * (x / SW_L1 + SW_P1)) +
+      SW_A2 * Math.sin(TAU * (x / SW_L2 + SW_P2));
+  };
+  const weaveY = (u) =>
+    routeAmp(u) * swellAt(u) *
+    (W_MIX1 * Math.sin(TAU * (W_CYC1 * u + W_PH1)) +
+      W_MIX2 * Math.sin(TAU * (W_CYC2 * u + W_PH2)));
+  // (4b organic, kept) heading meander — single global pool share x the end
+  // taper (the drift continues along the whole route, settling at anchors)
+  const meanderY = (u) =>
+    routeMeaAmp * taperEnv(u) *
+    (MEA_MIX1 * Math.sin(TAU * (mexCyc1 * u + MEA_PH1)) +
+      MEA_MIX2 * Math.sin(TAU * (mexCyc2 * u + MEA_PH2)));
+  // full centerline y (the arc table + the frame normal ride this)
+  const routeYFull = (u) => routeBaseY(u) + weaveY(u) + meanderY(u);
+  // (3) arc-length lookup: s -> u via the cached cumulative table
+  const sToU = (s) => {
+    if (s <= 0) return 0;
+    if (s >= arcTotal) return 1;
+    let lo = 0, hi = arcN;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (arcS[mid] <= s) lo = mid; else hi = mid;
+    }
+    const d = arcS[hi] - arcS[lo];
+    return (lo + (d > 0 ? (s - arcS[lo]) / d : 0)) / arcN;
+  };
+
+  const cacheGeometry = () => {
+    if (!tl) return false;
+    const scrollW = track.scrollWidth;
+    // path x span (content coords): the tail ORIGIN sits off-screen left
+    // (content x = -TAIL_OVER; the mesh runs past the viewport edge and is
+    // clipped by the screen — organic-round item 1, now universal) and the
+    // finish holds PATH_X1_MARGIN from the content right edge.
+    pathX0 = -TAIL_OVER;
+    spanX = Math.max(1, scrollW - PATH_X1_MARGIN - pathX0);
+    WID = Math.max(WID_MIN, Math.min(WID_MAX, H * WID_F));
+    // ---- NATURAL route cache (NATURAL ROUND): ONE flowing BL->TR curve,
+    // no DOM measurement — the ribbon rides BEHIND the content (owner: "It
+    // can go behind the text fields as it did in the initial run"), so the
+    // corridor/obstacle machinery is gone. The amplitude pool is a fixed
+    // fraction of the canvas height (the organic-round split is kept:
+    // MEA_SHARE feeds the meander, the rest feeds the swell-modulated weave
+    // at the SW_MAX reserve).
+    const pool = Math.max(POOL_MIN, Math.min(POOL_MAX, H * POOL_F));
+    routeMeaAmp = MEA_SHARE * pool;
+    routeAmpBase = Math.min(MAX_WEAVE, (pool - routeMeaAmp) / SW_MAX);
+    // anchors: bottom-left / top-right. The END-tapered extent reserves the
+    // corner clearance, so the fabric STARTS at the bottom-left and STOPS at
+    // the top-right (hard endpoints, owner) while the full-amplitude flow
+    // stays on-screen mid-path.
+    const setAnchors = () => {
+      const extEnd = (routeAmpBase * END_TAPER * SW_MAX +
+                      routeMeaAmp * END_TAPER + WID) * WEAVE_PER;
+      routeY0 = H - BOT_MARGIN - extEnd;   // bottom-left anchor
+      routeY1 = ON_MARGIN + extEnd;        // top-right anchor
+      if (routeY0 - routeY1 < 40) { const c = (routeY0 + routeY1) / 2; routeY0 = c + 20; routeY1 = c - 20; }
+    };
+    setAnchors();
+    mexCyc1 = spanX / MEA_L1_PX;
+    mexCyc2 = spanX / MEA_L2_PX;
+    // (3) ARC-LENGTH TABLE over the full centerline (cache-time; pure f(u)
+    // + this cache — determinism intact). Rebuilt inside the scan loop.
+    const buildArc = () => {
+      const nArc = Math.max(64, Math.ceil(spanX / ARC_STEP));
+      arcN = nArc;
+      arcS = new Float64Array(nArc + 1);
+      const xStep = spanX / nArc;
+      let prevY = routeYFull(0);
+      arcS[0] = 0;
+      for (let k = 1; k <= nArc; k++) {
+        const y = routeYFull(k / nArc);
+        arcS[k] = arcS[k - 1] + Math.hypot(xStep, y - prevY);
+        prevY = y;
+      }
+      arcTotal = arcS[nArc];
+    };
+    // ON-SCREEN SCAN (safety net — replaces the old per-band hard clamp):
+    // worst-case edge extent per centerline sample = (tapered amp*SW_MAX +
+    // tapered meander + WID) * perMax(|depthZ|). If a sample would leave the
+    // canvas, scale the amplitude budget down and rebuild (bounded
+    // iterations; pure f of the cached layout — determinism intact). The
+    // tail's left overrun is exempt by design (clipped by the screen). At
+    // both shipped viewports the first pass is clean (the end taper + the
+    // incommensurate oscillators keep the true composite well inside).
+    for (let iter = 0; ; iter++) {
+      buildArc();
+      let g = 1;
+      for (let k = 0; k <= arcN; k++) {
+        const u = k / arcN;
+        const y = routeBaseY(u);
+        const per = FOV / (FOV - (Math.abs(depthZ(u)) + WID * ZS));
+        const ampSum = taperEnv(u) * (routeAmpBase * SW_MAX + routeMeaAmp);
+        const dev = (ampSum + WID) * per;
+        const room = Math.min(y - 2, H - 2 - y);
+        if (room > 0 && ampSum > 0 && dev > room) {
+          g = Math.min(g, Math.max(0, (room / per - WID) / ampSum));
+        }
+      }
+      if (g >= 1 || iter >= 3) break;
+      routeAmpBase *= g;
+      routeMeaAmp *= g;
+      setAnchors();
+    }
+    // (2) strand width positions — UNIFORM GRID (NATURAL ROUND spacing fix:
+    // owner — "the spacing of the horizontal lines within the ribbon are
+    // uneven ... I like the spacing of the original fabric design").
+    // STRAND_J = 0 -> strandSw[k] = base EXACTLY (0 * term = 0, IEEE-exact);
+    // the jitter term stays as an iteration hook.
+    strandSw = new Array(NV);
+    for (let k = 0; k < NV; k++) {
+      const base = -1 + (2 * k) / (NV - 1);
+      strandSw[k] = (STRAND_J > 0 && k > 0 && k < NV - 1)
+        ? base + STRAND_J * (2 / (NV - 1)) * (2 * hash01(k * 7 + STRAND_SEED) - 1)
+        : base;
+    }
+    // (2) rungs — UNIFORM ARC spacing (RUNG_JITTER = 0 -> exactly
+    // RUNG_SPACING px of path between rungs, first rung half-a-spacing in;
+    // density kept: NU ~ arcTotal/RUNG_SPACING). The jitter term stays as an
+    // iteration hook.
+    rungU = [];
+    let a = 0, prevSp = 0, j = 0;
+    while (j < 4096) {
+      const sp = RUNG_SPACING * (1 + RUNG_JITTER * (2 * hash01(j * 3 + RUNG_SEED) - 1));
+      a += j === 0 ? sp * 0.5 : (prevSp + sp) * 0.5;
+      if (a >= arcTotal) break;
+      rungU.push(sToU(a));
+      prevSp = sp;
+      j++;
+    }
+    NU = rungU.length;
+    // hairline grid: ~6px of path between samples (DENSITY ROUND 2026-12-30:
+    // 16px -> 6px = 2.67x — the HeroLoop REVISION 5 precedent went 3x on the
+    // lemniscate to hide polyline chords; chord deviation falls ~7x here, so
+    // the route diagonals + weave curves read as curves, not chords).
+    // GLOBAL grid — vertices are scroll-invariant, which is what makes
+    // redraws pixel-identical (determinism contract untouched).
+    NT = Math.max(64, Math.round(spanX / 6));
+    ensurePerfBuffers(); // METHOD A: size the per-frame hoist buffers
+    return true;
+  };
+
+  const resize = () => {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = cv.clientWidth;
+    H = cv.clientHeight;
+    if (!W || !H) return false;
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(H * dpr);
+    ensureBuffers(); // CA: keep the offscreen buffers in lockstep (hero method)
+    return cacheGeometry();
+  };
+
+  // Path frame at u: screen-x of the centerline, the base y, the weave +
+  // meander offset, depth, the in-plane width normal, and the twist angle.
+  // Pure f(u) + cached layout. The normal rides the FULL centerline (base +
+  // weave + meander) so the width vector stays perpendicular to the actual
+  // path (the organic-round behavior, now universal).
+  const frameAt = (u) => {
+    const e = 1e-4;
+    const uA = Math.max(0, u - e), uB = Math.min(1, u + e);
+    const dx = (uB - uA) * spanX;
+    const dy = routeYFull(uB) - routeYFull(uA);
+    const L = Math.hypot(dx, dy) || 1;
+    const ang = twistAng(u); // base roll + rate modulation (FLOW+TWIST ROUND)
+    return {
+      vx0: pathX0 + u * spanX - track.scrollLeft,
+      baseY: routeBaseY(u),
+      wy: weaveY(u) + meanderY(u),
+      z: depthZ(u),
+      nx: -dy / L,
+      ny: dx / L,
+      ca: Math.cos(ang),
+      sa: Math.sin(ang),
+    };
+  };
+
+  // Project the width-sw edge point of frame F. The edge carries its OWN z
+  // (z + sw*WID*sa*ZS) through the perspective, so rung ends coincide with
+  // hairline ends at the same (u, sw) and the Moebius flip reads in depth.
+  // The perspective scales the deviation from the BAND base (weave + width),
+  // giving the depth-cued read around the route instead of around the rail.
+  const edgeXY = (F, sw) => {
+    const ze = F.z + sw * WID * F.sa * ZS;
+    const per = FOV / (FOV - ze);
+    const wOff = sw * WID * F.ca;
+    return [F.vx0 + wOff * F.nx, F.baseY + (F.wy + wOff * F.ny) * per, ze];
+  };
+
+  // ---- the draw: state = p ONLY ----
+  const draw = () => {
+    if (!W || !H || !tl) return;
+    const max = track.scrollWidth - track.clientWidth;
+    const p = max > 0 ? Math.max(0, Math.min(1, track.scrollLeft / max)) : 0;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+
+    // OPTION B (owner-picked 2026-12-30): never fully stowed — a SMALL
+    // woven stub is always visible at the path start. ROUTE REDESIGN
+    // (2026-12-30): the path start is the BOTTOM-LEFT origin; at
+    // scrollLeft=0 the stub grows deterministically with scrollLeft; exact
+    // unwind preserved (extent is still pure f(scrollLeft)). ORGANIC ROUND
+    // (item 1, now universal): the tail starts OFF-SCREEN — the p=0 stub IS
+    // the tail region at the left edge, clipped by the screen (no fade-in,
+    // no black gap); the stub px at p=0 change with the new geometry (gate
+    // actuals). (3) organic head (KEPT): scroll progress -> ARC LENGTH -> u
+    // (sToU), so the head's content-space speed is constant w.r.t. scroll
+    // along the whole natural route.
+    // START-SEQUENCE FIX (owner directive 2026-12-30 ~12:01 ET, GO ~15:40):
+    // OPTION B's rest-state stub IS the 'stale moment' — superseded at
+    // scrollLeft=0 ONLY. At scrollLeft=0 the ribbon is FULLY STOWED
+    // (extent=0): u1<=u0 drives the early-out below (canvas already
+    // cleared) -> zero stub/bloom/mesh pixels anywhere on the canvas
+    // ("no idea the ribbon is there at all"). At the moment of the first
+    // scroll (any scrollLeft>0) the start stub appears INSTANTLY at its
+    // full former size — no fade-in, no gradual reveal, no stale frame.
+    // extent stays pure f(scrollLeft): the step is deterministic; exact
+    // unwind preserved (scroll back to 0 -> stowed again); for EVERY
+    // scrollLeft>0 the mapping is the identical expression as before
+    // (bit-identical doubles). drawGL() carries the identical change
+    // (shared-math contract: both renderers, one start behavior).
+    const FLOOR = 0.05;
+    const extent = track.scrollLeft > 0
+      ? sToU(Math.max(p, FLOOR) * arcTotal)
+      : 0; // drawn fabric spans u in [0, extent]
+
+    // visible u window from the viewport (x_content(u) = pathX0 + u*spanX is
+    // monotonic in u; canvas x = content x - scrollLeft)
+    const uVisMin = (track.scrollLeft - MARGIN - pathX0) / spanX;
+    const uVisMax = (track.scrollLeft + W + MARGIN - pathX0) / spanX;
+    const u0 = Math.max(0, uVisMin);
+    const u1 = Math.min(extent, uVisMax);
+    if (u1 <= u0) return; // nothing woven in view
+    const j0 = Math.max(0, Math.floor(u0 * NT));
+    const j1 = Math.min(NT, Math.ceil(u1 * NT));
+    if (j1 <= j0) return;
+
+    // sample frames on the global grid, with the scroll-derived envelope
+    const F = [];
+    for (let j = j0; j <= j1; j++) {
+      const u = j / NT;
+      const f = frameAt(u);
+      f.env = env(u, extent);
+      f.b = boost(u, extent);
+      F.push(f);
+    }
+    const n = F.length;
+    const zSpan = Z1_A + Z2_A + WID * ZS;
+    const dfOf = (z) => Math.max(0, Math.min(1, (z + zSpan) / (2 * zSpan)));
+    const nSeg = n - 1;
+
+    // ---- METHOD A hoists (PERF ROUND 2026-12-30) — PIXEL-IDENTICAL ----
+    // Pure computations only; no canvas ops here, so the draw order below is
+    // untouched. Every value is the identical computation the old inline
+    // calls made (same expression trees — JS rounds every op to an IEEE-754
+    // double, so the doubles are bit-identical), just computed ONCE per
+    // frame instead of 3-4x across the passes.
+    // (1) EDGE-POINT CACHE: fill exBuf/eyBuf ([j*NV+k], CSS px). The inner
+    // arithmetic repeats edgeXY() EXACTLY; strandSw[0] === -1 and
+    // strandSw[NV-1] === +1 exactly (STRAND_J = 0 uniform grid), so the CA
+    // bbox's old edgeXY(F[j], ±1) reads are cache cells k=0 / k=NV-1.
+    for (let j = 0; j < n; j++) {
+      const Fj = F[j];
+      const base = j * NV;
+      const fz = Fj.z, fsa = Fj.sa, fca = Fj.ca;
+      const fvx = Fj.vx0, fby = Fj.baseY, fwy = Fj.wy;
+      const fnx = Fj.nx, fny = Fj.ny;
+      for (let k = 0; k < NV; k++) {
+        const sw = strandSw[k];
+        const ze = fz + sw * WID * fsa * ZS;
+        const per = FOV / (FOV - ze);
+        const wOff = sw * WID * fca;
+        exBuf[base + k] = fvx + wOff * fnx;
+        eyBuf[base + k] = fby + (fwy + wOff * fny) * per;
+      }
+    }
+    // (2a) RUNG hoist: one pass over the visible rungs — edge positions
+    // (edgeXY, sw=±1, same as the old per-loop calls) + BOTH style strings
+    // (wide dim gate / bright chase gate). The old code re-derived
+    // frameAt+edgeXY up to 3x per visible rung (CA bbox fold, PASS-1 wide,
+    // PASS-2 bright) and re-ran the alpha gates per pass; identical values,
+    // identical gates (a <= 0.004 -> null == the old `continue`).
+    rungN = 0;
+    for (let r = 0; r < rungU.length; r++) {
+      const u = rungU[r];
+      if (u < u0 || u > u1) continue;
+      const f = frameAt(u);
+      const i = rungN++;
+      const A = edgeXY(f, -1);
+      const B = edgeXY(f, 1);
+      rungAX[i] = A[0]; rungAY[i] = A[1];
+      rungBX[i] = B[0]; rungBY[i] = B[1];
+      const envU = env(u, extent);
+      const aW = 0.10 * envU;
+      rungWide[i] = aW > 0.004 ? rgba(GOLD_DIM, aW) : null;
+      const bU = boost(u, extent);
+      const aB =
+        Math.min((0.30 + 0.40 * dfOf(f.z)) * (1 + 1.3 * bU), 0.9) * envU;
+      rungBright[i] = aB > 0.004 ? rgba(chaseLerp(bU), aB) : null;
+    }
+    // (2b) STYLE pools — every strand-invariant rgba() string built ONCE per
+    // frame (the old code rebuilt them inside the NV-strand loops: NV x the
+    // template work + NV x the chaseLerp array alloc per segment). Same
+    // inputs -> same string; null = the old per-strand `continue` gate.
+    let ciPool = 0;
+    for (let c = 0; c < nSeg; c += CHUNK) {
+      const cEnd = Math.min(n - 1, c + CHUNK);
+      const a = 0.10 * F[(c + cEnd) >> 1].env;
+      chunkStyle[ciPool++] = a > 0.004 ? rgba(GOLD_DIM, a) : null;
+    }
+    for (let j = 0; j < nSeg; j++) {
+      const P = F[j], Q = F[j + 1];
+      const a =
+        Math.min(
+          ((0.34 + 0.46 * dfOf(P.z)) * (1 + 1.5 * P.b) +
+            (0.34 + 0.46 * dfOf(Q.z)) * (1 + 1.5 * Q.b)) / 2,
+          0.95,
+        ) * ((P.env + Q.env) / 2);
+      segStyle[j] = a > 0.004 ? rgba(chaseLerp((P.b + Q.b) / 2), a) : null;
+      const b = (P.b + Q.b) / 2;
+      if (b <= 0.03) { bloomStyle[j] = null; continue; }
+      const ab = b * 0.09 * ((P.env + Q.env) / 2);
+      bloomStyle[j] =
+        ab > 0.004 ? rgba(chaseLerp(Math.min(1, b * 1.5)), ab) : null;
+    }
+    // (3) lead hoist — frameAt(extent)+edgeXY(leadF, 0) ONCE per frame (the
+    // old code evaluated it twice: CA-strong block + chase stack; pure
+    // f(extent) => identical values).
+    const leadF = frameAt(extent);
+    const lead = edgeXY(leadF, 0);
+
+    // ---- CA state — pure functions of the SCROLL STATE (HeroLoop REVISION 8
+    // mechanism, scroll-driven). mg = the mesh draw target: ctx when CA off
+    // (byte-identical path), meshCtx when on (channel-split source). The
+    // hero's dispersion is a pure function of time (grazing rotation x chase
+    // depth); the ribbon's is a pure function of the scroll state: width
+    // scales with the fabric's edge-on twist at the leading edge (the
+    // ribbon's analog of grazing incidence — |sin(TWIST*extent*PI)| is 1
+    // where the width vector collapses to a hairline, the strokes sweeping
+    // fastest across the view) x the leading edge's chase depth (the flare
+    // swells as the hot side nears the viewer — same story as the hero's
+    // dfc term). The axis sweeps at half the journey phase (TAU*extent — the
+    // hero's half-phase axis-oscillation family); it is FROZEN while the stub
+    // is static (extent constant below FLOOR), so the fringe never moves on
+    // a fabric that isn't moving. Ghost hues drift with the journey phase
+    // (the hero's chase-drift formula). No time, no random, no accumulated
+    // state — same scroll -> same pixels; the determinism contract is
+    // untouched (gate-verified: hash-identical redraws with ca on).
+    let mg = ctx;
+    let caDisp = 0, caAx = 1, caAy = 0;
+    let caWC = [255, 92, 140], caCC = [96, 214, 255]; // warm/cool tints (hero)
+    let cbx0 = 1e9, cby0 = 1e9, cbx1 = -1e9, cby1 = -1e9;
+    if (CA_ON) {
+      meshCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      meshCtx.clearRect(0, 0, W, H);
+      mg = meshCtx;
+      const phiR = TAU * extent; // journey phase — the ribbon's rotation analog
+      const graz = Math.abs(Math.sin(twistAng(extent))); // edge-on twist at the leading edge (rate-modulated, FLOW+TWIST ROUND)
+      const dfc = dfOf(depthZ(extent)); // leading-edge depth (edge sw=0: ze = F.z)
+      caDisp = CA_OFF * (0.50 + 0.50 * graz) * (0.80 + 0.20 * dfc); // CSS px
+      const axr = Math.sin(phiR * 0.5 + 0.7), ayv = Math.cos(phiR * 0.5);
+      const alen = Math.hypot(axr, ayv) || 1;
+      caAx = axr / alen; caAy = ayv / alen;
+      const hw = 0.5 + 0.5 * Math.sin(phiR * 0.5 + 0.9);
+      const hc = 0.5 + 0.5 * Math.sin(phiR * 0.5 + 2.3);
+      caWC = [255, Math.round(92 + 84 * hw), Math.round(140 - 48 * hw)];
+      caCC = [Math.round(96 + 36 * hc), Math.round(214 - 86 * hc), 255];
+      // mesh bbox for the blit limit — EXACT (RE-DERIVED for the organic
+      // tail/mesh): per frame the edge points are monotonic in sw over
+      // [-1,1] (x is linear in sw; y is a Mobius map of sw whose pole sits
+      // outside [-1,1]: |FOV - z| >= 3.6 vs |WID*ZS| <= 1.2), so the sw=+-1
+      // samples bound every hairline point of the frame. The strand grid is
+      // UNIFORM now (STRAND_J = 0) — the sw=+-1 edges are pinned by
+      // construction; the monotonicity argument stands unchanged. The TAIL
+      // overruns the left edge (clipped by the screen): cbx0 can go negative
+      // — the blit rect below clamps to the canvas, and the ghosts/core only
+      // sample inside it. Rung ends coincide with hairline ends at the same
+      // (u, sw); their u offset from the sample grid is sub-chord (NT =
+      // spanX/6; rungs stay within a hairline cell of a sample) — the pad
+      // absorbs it, and the visible rung ends are folded in below exactly.
+      for (let j = 0; j < n; j++) {
+        // METHOD A: cache reads — k=0 is sw === -1, k=NV-1 is sw === +1
+        // EXACTLY (strandSw uniform grid, STRAND_J = 0), so these are the
+        // bit-identical doubles the old edgeXY(F[j], ±1) calls produced.
+        const base = j * NV;
+        const ax = exBuf[base], ay = eyBuf[base];
+        const bx = exBuf[base + NV - 1], by = eyBuf[base + NV - 1];
+        if (ax < cbx0) cbx0 = ax;
+        if (bx < cbx0) cbx0 = bx;
+        if (ax > cbx1) cbx1 = ax;
+        if (bx > cbx1) cbx1 = bx;
+        if (ay < cby0) cby0 = ay;
+        if (by < cby0) cby0 = by;
+        if (ay > cby1) cby1 = ay;
+        if (by > cby1) cby1 = by;
+      }
+      // Rungs ride the (coarser) rungU grid, offset from the hairline sample
+      // grid by up to half the 6px hairline spacing — their ends can overhang
+      // the hairline-only bbox by a few px on the steepest route sections.
+      // Fold the visible rung ends into the bbox too so the core blit never
+      // clips a rung tip. METHOD A: positions come from the rung hoist above
+      // (same visibility filter, same order, same edgeXY values) — the old
+      // per-loop frameAt+edgeXY re-derivation is gone.
+      for (let i = 0; i < rungN; i++) {
+        const ax = rungAX[i], ay = rungAY[i];
+        const bx = rungBX[i], by = rungBY[i];
+        if (ax < cbx0) cbx0 = ax;
+        if (bx < cbx0) cbx0 = bx;
+        if (ax > cbx1) cbx1 = ax;
+        if (bx > cbx1) cbx1 = bx;
+        if (ay < cby0) cby0 = ay;
+        if (by < cby0) cby0 = by;
+        if (ay > cby1) cby1 = ay;
+        if (by > cby1) cby1 = by;
+      }
+    }
+
+    // ---- PASS 1 — wide dim glow (HeroLoop method: uniform-ish under-glow;
+    // chunked so the envelope still softens the leading edge). REVISION-8
+    // mirror: the mesh strokes target `mg` — ctx when CA off (byte-identical
+    // pre-CA path), the offscreen mesh buffer when CA on (channel-split
+    // source for the composite below). ----
+    mg.lineCap = 'round';
+    mg.lineWidth = 3;
+    // METHOD A: chunk style strings come from the pool built above (one
+    // rgba() per chunk per frame instead of NV per frame — identical
+    // strings); coordinates come from the edge cache (identical doubles).
+    // Stroke order per strand is UNCHANGED: chunk ci is stroked in the
+    // same sequence for every k. (CHUNK now lives at module scope — the
+    // old function-local `const CHUNK = 8` is gone.)
+    for (let k = 0; k < NV; k++) {
+      let ci = 0;
+      for (let c = 0; c < nSeg; c += CHUNK, ci++) {
+        const st = chunkStyle[ci];
+        if (st === null) continue;
+        const cEnd = Math.min(n - 1, c + CHUNK);
+        mg.strokeStyle = st;
+        mg.beginPath();
+        for (let j = c; j <= cEnd; j++) {
+          const idx = j * NV + k;
+          if (j === c) mg.moveTo(exBuf[idx], eyBuf[idx]);
+          else mg.lineTo(exBuf[idx], eyBuf[idx]);
+        }
+        mg.stroke();
+      }
+    }
+    // rungs — wide pass (per-rung alpha so the taper never pops)
+    // METHOD A: style + edge positions come from the rung hoist (same
+    // visibility filter, same order, identical strings/doubles).
+    for (let i = 0; i < rungN; i++) {
+      const st = rungWide[i];
+      if (st === null) continue;
+      mg.strokeStyle = st;
+      mg.beginPath();
+      mg.moveTo(rungAX[i], rungAY[i]);
+      mg.lineTo(rungBX[i], rungBY[i]);
+      mg.stroke();
+    }
+
+    // ---- PASS 2 — thin bright hairlines, depth-cued + chase-boosted
+    // (per segment, HeroLoop method), envelope softening both termini ----
+    mg.lineWidth = 1.05;
+    // METHOD A: per-segment style strings from the pool built above (the
+    // alpha + chase color are strand-invariant — one rgba() + one chaseLerp
+    // per segment per frame instead of NV per frame; identical strings);
+    // coordinates from the edge cache (identical doubles). Stroke order per
+    // strand is UNCHANGED.
+    for (let k = 0; k < NV; k++) {
+      for (let j = 0; j < nSeg; j++) {
+        const st = segStyle[j];
+        if (st === null) continue;
+        mg.strokeStyle = st;
+        mg.beginPath();
+        const i0 = j * NV + k;
+        mg.moveTo(exBuf[i0], eyBuf[i0]);
+        mg.lineTo(exBuf[i0 + NV], eyBuf[i0 + NV]);
+        mg.stroke();
+      }
+    }
+    // rungs — bright pass (straight segments; perspective preserves lines)
+    // METHOD A: style + edge positions come from the rung hoist.
+    for (let i = 0; i < rungN; i++) {
+      const st = rungBright[i];
+      if (st === null) continue;
+      mg.strokeStyle = st;
+      mg.beginPath();
+      mg.moveTo(rungAX[i], rungAY[i]);
+      mg.lineTo(rungBX[i], rungBY[i]);
+      mg.stroke();
+    }
+
+    // ---- CA COMPOSITE (HeroLoop REVISION 8 mechanism, ribbon adaptation) ----
+    // The mesh was stroked ONCE into the offscreen buffer above; the visible
+    // frame gets: warm ghost (+dispersion axis) + cool ghost (-axis) as
+    // additive tinted silhouettes (source-in tint keeps the mesh's own alpha,
+    // so fringes are strongest where the mesh is brightest — the hot core —
+    // and subtle on far segments), then the NEUTRAL core on top. All blits
+    // restricted to the mesh bounding box + dispersion padding — the hero's
+    // cost discipline: channel split, NOT 3x re-stroke.
+    if (CA_ON) {
+      const dispDev = caDisp * dpr; // device-px dispersion for the blits
+      const pad = dispDev + 3 * dpr;
+      let bx0 = Math.max(0, Math.floor(cbx0 * dpr - pad));
+      let by0 = Math.max(0, Math.floor(cby0 * dpr - pad));
+      let bx1 = Math.min(cv.width, Math.ceil(cbx1 * dpr + pad));
+      let by1 = Math.min(cv.height, Math.ceil(cby1 * dpr + pad));
+      const bw = bx1 - bx0, bh = by1 - by0;
+      if (bw > 0 && bh > 0) {
+        const ox = caAx * dispDev, oy = caAy * dispDev;
+        ctx.setTransform(1, 0, 0, 1, 0, 0); // blits in device pixels
+        for (let ci = 0; ci < 2; ci++) {
+          const tint = ci === 0 ? caWC : caCC;
+          const sgn = ci === 0 ? 1 : -1;
+          const ga = ci === 0 ? CA_GA : CA_GB;
+          scrCtx.setTransform(1, 0, 0, 1, 0, 0);
+          scrCtx.globalCompositeOperation = 'copy';
+          scrCtx.drawImage(meshCv, bx0, by0, bw, bh, bx0, by0, bw, bh);
+          scrCtx.globalCompositeOperation = 'source-in';
+          scrCtx.fillStyle = rgba(tint, 1);
+          scrCtx.fillRect(bx0, by0, bw, bh);
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = ga;
+          ctx.drawImage(scrCv, bx0, by0, bw, bh, bx0 + sgn * ox, by0 + sgn * oy, bw, bh);
+        }
+        // neutral core on top — the wireframe lines stay near-neutral
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 1;
+        ctx.drawImage(meshCv, bx0, by0, bw, bh, bx0, by0, bw, bh);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.lineCap = 'round'; // match the CA=off state the mesh bloom expects
+        // STRONG vocabulary (hero (b)+(d) adaptation): the broad soft spectral
+        // spill riding the leading edge — the ribbon's hot spot — pushed along
+        // the dispersion axis, swelling with the leading edge's depth. The
+        // hero's lemniscate-knot flare has no ribbon analog; its spill rides
+        // the chase, and so does this one. haloA/haloR re-evaluate the chase
+        // stack's own formulas (pure f(extent) — same values, no state); the
+        // block draws under the dpr transform, unlike the blits above.
+        if (CA === 'strong') {
+          ctx.globalCompositeOperation = 'lighter';
+          const dfLead2 = dfOf(depthZ(extent));
+          const haloA2 = 0.55 + 0.45 * dfLead2;
+          const haloR2 = Math.min(W, H) * 0.17 * (0.70 + 0.55 * dfLead2);
+          const spR = haloR2 * 2.3 * (0.85 + 0.30 * dfLead2);
+          const spA =
+            0.065 * haloA2 *
+            (0.55 + 0.45 * Math.abs(Math.sin(TAU * extent * 0.5 + 0.7)));
+          // METHOD A: `lead` is the hoisted edgeXY(frameAt(extent), 0) —
+          // identical doubles (pure f(extent)), evaluated once per frame
+          // instead of twice (this block + the chase stack below).
+          const spx = lead[0] + caAx * caDisp * 2,
+            spy = lead[1] + caAy * caDisp * 2;
+          let sg = ctx.createRadialGradient(spx, spy, 0, spx, spy, spR);
+          sg.addColorStop(0, rgba(caWC, spA));
+          sg.addColorStop(0.55, rgba(caCC, spA * 0.45));
+          sg.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = sg;
+          ctx.fillRect(spx - spR, spy - spR, spR * 2, spR * 2);
+          ctx.globalCompositeOperation = 'source-over';
+        }
+      }
+    }
+
+    // ---- CHASE STACK at the leading edge (HeroLoop revision-3 method,
+    // depth-scaled; NO time pulses — every parameter is f(p)) ----
+    // METHOD A: leadF/lead hoisted above the CA block (identical values —
+    // pure f(extent)); previously frameAt(extent)+edgeXY ran twice per
+    // frame (here and in the CA=strong block).
+    const leadVX = lead[0], leadY = lead[1];
+    const dfLead = dfOf(lead[2]);
+    const haloA = 0.55 + 0.45 * dfLead;
+    const haloR = Math.min(W, H) * 0.17 * (0.70 + 0.55 * dfLead);
+    ctx.globalCompositeOperation = 'lighter';
+    // faint wide cool — pass-1 vision handoff fix: wider + slightly stronger
+    // so the glow's body starts closer to where the tapering mesh dies
+    // (alpha probe: mesh ends ~alpha 25-30 at x~730-750, halo body used to
+    // only become visible ~x 790+ -> perceptual black gap between them)
+    let g = ctx.createRadialGradient(leadVX, leadY, 0, leadVX, leadY, haloR * 1.9);
+    g.addColorStop(0, rgba(COOL, 0.033 * haloA));
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(leadVX - haloR * 1.9, leadY - haloR * 1.9, haloR * 3.8, haloR * 3.8);
+    // cool mid
+    g = ctx.createRadialGradient(leadVX, leadY, 0, leadVX, leadY, haloR * 1.1);
+    g.addColorStop(0, rgba(COOL, 0.055 * haloA));
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(leadVX - haloR * 1.1, leadY - haloR * 1.1, haloR * 2.2, haloR * 2.2);
+    // blue-white hot core -> gold (wider + softer: the core used to be a
+    // small bright dot ~100px from the mesh end; now it embraces it)
+    g = ctx.createRadialGradient(leadVX, leadY, 0, leadVX, leadY, haloR * 0.55);
+    g.addColorStop(0, rgba(WC, 0.075 * haloA));
+    g.addColorStop(0.55, rgba(GOLD, 0.04 * haloA));
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(leadVX - haloR * 0.55, leadY - haloR * 0.55, haloR * 1.1, haloR * 1.1);
+    // leading wash — one soft atmosphere bloom riding the edge
+    const washR = Math.min(W, H) * 0.30;
+    g = ctx.createRadialGradient(leadVX, leadY, 0, leadVX, leadY, washR);
+    g.addColorStop(0, rgba(GOLD, 0.045 * haloA));
+    g.addColorStop(0.5, rgba(GOLD, 0.018 * haloA));
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(leadVX - washR, leadY - washR, washR * 2, washR * 2);
+
+    // MESH BLOOM — extra wide additive strokes near the leading edge:
+    // light bleeds THROUGH the fabric (HeroLoop revision 3)
+    ctx.lineWidth = 2.8;
+    // METHOD A: bloom style strings from the pool built above (identical
+    // strings; the b <= 0.03 / a <= 0.004 gates are folded into null);
+    // coordinates from the edge cache. Stroke order per strand UNCHANGED.
+    for (let k = 0; k < NV; k++) {
+      for (let j = 0; j < nSeg; j++) {
+        const st = bloomStyle[j];
+        if (st === null) continue;
+        ctx.strokeStyle = st;
+        ctx.beginPath();
+        const i0 = j * NV + k;
+        ctx.moveTo(exBuf[i0], eyBuf[i0]);
+        ctx.lineTo(exBuf[i0 + NV], eyBuf[i0 + NV]);
+        ctx.stroke();
+      }
+    }
+    ctx.globalCompositeOperation = 'source-over';
+
+    // EDGE FADE (HeroLoop method): destination-out bands over the outer ~4%
+    // (top/bottom) dissolve any bloom cutoff at the canvas rectangle. (Was
+    // ~8% for the old rail-centred route; the full-height route now uses the
+    // outer bands deliberately, so the fade shrank to just the cutoff softener
+    // and ON_MARGIN/BOT_MARGIN keep the mesh itself clear of it.) The
+    // left/right edges are the viewport window onto a wider timeline — the
+    // fabric is meant to run off-screen there (same as the text does), so
+    // no side bands.
+    const band = Math.min(W, H) * 0.04;
+    ctx.globalCompositeOperation = 'destination-out';
+    const mk = (x0, y0, x1, y1) => {
+      const gr = ctx.createLinearGradient(x0, y0, x1, y1);
+      gr.addColorStop(0, 'rgba(0,0,0,1)');
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      return gr;
+    };
+    ctx.fillStyle = mk(0, 0, 0, band);
+    ctx.fillRect(0, 0, W, band);
+    ctx.fillStyle = mk(0, H, 0, H - band);
+    ctx.fillRect(0, H - band, W, band);
+    ctx.globalCompositeOperation = 'source-over';
+  };
+
+// =====================================================================
+// WEBGL RENDERER (GPU route — owner-approved 2026-12-30). FINAL MODULE.
+// Rasterization moves off the CPU. The geometry/animation math ABOVE is
+// the single source of truth for BOTH renderers: route (routeBaseY + flow
+// harmonics + garland sag), organic swell/meander, arc-length head (sToU),
+// twist/roll (twistAng), the uniform strand/rung grid (STRAND_J = 0 /
+// RUNG_JITTER = 0), the end taper, depth cue, chase stack and CA
+// dispersion — every formula is shared verbatim. drawGL() recomputes the
+// SAME per-frame hoists as draw() (edge cache, rung positions, style
+// alphas/colors, lead, CA state) with the identical expression trees, then
+// uploads the results to GPU buffers and rasterizes with instanced draw
+// calls (one per pass) instead of per-stroke ctx.stroke() — the scoping
+// report measured the stroke rasterization (3.3k-5.2k calls/frame, CA
+// composite, bloom) as the entire Firefox cost; the geometry math is
+// <=0.5ms and stays on the CPU exactly as now.
+//
+// PASS ORDER + BLEND SEMANTICS mirror draw() exactly. All output is
+// premultiplied; source-over = (ONE, ONE_MINUS_SRC_ALPHA), 'lighter' =
+// (ONE, ONE), destination-out = (ZERO, ONE_MINUS_SRC_ALPHA):
+//   mesh: PASS-1 chunk strips -> rung wide -> PASS-2 hairlines -> rung
+//     bright  (to the mesh FBO when CA is on, else straight to the canvas)
+//   CA composite: ONE pass sampling the mesh texture — warm ghost
+//     (+dispersion) + cool ghost (-dispersion) additive, neutral core
+//     source-over on top (canvas channel-split semantics), edge-clamped
+//     samples matching the canvas blit clipping
+//   [strong] spectral spill: additive radial gradient at lead + 2*disp
+//   chase stack: 4 additive radial gradients (one quad each, same order)
+//   mesh bloom: additive capsule instances near the lead
+//   edge fade: 2 destination-out bands
+//   PASS-1 chunks draw as TRIANGLE STRIPS (expanded ribbon with tangent-
+//   extended end caps, per-side coverage AA) so a chunk composites ONCE —
+//   matching Canvas2D's single stroke() per chunk (per-segment round caps
+//   there would double-blend every ~6px joint into a visible bead texture).
+//   The tangent extension reproduces the canvas round-cap overlap at chunk
+//   boundaries (two chunk strokes share the endpoint cap). PASS-2 / rungs /
+//   bloom are per-segment capsule instances (distance-to-segment SDF, round
+//   caps) — matching their per-stroke Canvas2D semantics INCLUDING the
+//   joint double-blend the approved look already has.
+//   Gradients interpolate in STRAIGHT (non-premultiplied) sRGB — measured
+//   on both engines 2026-12-30 (probe: red->clear reads rgb falling toward
+//   0 = straight lerp; out/probe_*.json).
+// FALLBACK: WebGL2 is probed on a throwaway canvas BEFORE the real canvas
+// is committed to a context (a canvas can hold only ONE context type).
+// Any probe/init failure -> the untouched Canvas2D path renders instead
+// (progressive enhancement; the site never breaks). Runtime context loss:
+// preventDefault + re-init on restore; while lost, drawing pauses (the
+// canvas is decorative, z-index -1 — the site keeps working).
+// =====================================================================
+
+  // ---- WebGL state ----
+  let GL_ACTIVE = false;
+  const GLR = {
+    gl: null, lost: false,
+    prog: {}, u: {},
+    cornerBuf: null, segBuf: null, stripVBO: null, stripIBO: null,
+    vaoLine: null, vaoStrip: null, vaoQuad: null,
+    meshTex: null, meshFB: null, fw: 0, fh: 0,
+    // CPU-side upload arrays (sized in ensureGLBuffers)
+    segData: null, stripData: null, stripIdx: null,
+    // numeric style pools (mirror the canvas string pools, same formulas)
+    chunkA: null, segA: null, segRGB: null,
+    bloomA: null, bloomRGB: null,
+    rungWideA: null, rungBrightA: null, rungBrightRGB: null,
+  };
+  const GL_STRIDE = 36; // segment instance: p0(2) p1(2) hw(1) rgb(3) a(1)
+
+  const GL_VS_LINE = `#version 300 es
+precision highp float;
+layout(location = 0) in vec2 aCorner;
+layout(location = 1) in vec2 aP0;
+layout(location = 2) in vec2 aP1;
+layout(location = 3) in float aHW;
+layout(location = 4) in vec3 aRGB;
+layout(location = 5) in float aA;
+uniform vec2 uRes;
+out vec2 vPos;
+out vec2 vP0;
+out vec2 vP1;
+out float vHW;
+out vec4 vCol;
+void main() {
+  vec2 d = aP1 - aP0;
+  float len = length(d);
+  vec2 dn = len > 1e-6 ? d / len : vec2(1.0, 0.0);
+  vec2 pn = vec2(-dn.y, dn.x);
+  float pad = 1.5;
+  vec2 c = (aP0 + aP1) * 0.5;
+  vec2 pos = c + dn * (aCorner.x * (len * 0.5 + aHW + pad))
+              + pn * (aCorner.y * (aHW + pad));
+  vPos = pos; vP0 = aP0; vP1 = aP1; vHW = aHW;
+  vCol = vec4(aRGB, aA);
+  gl_Position = vec4(pos.x / uRes.x * 2.0 - 1.0,
+                     1.0 - pos.y / uRes.y * 2.0, 0.0, 1.0);
+}`;
+
+  const GL_FS_LINE = `#version 300 es
+precision highp float;
+in vec2 vPos;
+in vec2 vP0;
+in vec2 vP1;
+in float vHW;
+in vec4 vCol;
+out vec4 outColor;
+float segDist(vec2 p, vec2 a, vec2 b) {
+  vec2 ab = b - a;
+  float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-9), 0.0, 1.0);
+  return length(p - (a + ab * t));
+}
+void main() {
+  float d = segDist(vPos, vP0, vP1);
+  float aa = 1.0;
+  float cov = 1.0 - smoothstep(vHW - aa * 0.5, vHW + aa * 0.5, d);
+  float a = vCol.a * cov;
+  outColor = vec4(vCol.rgb * a, a);
+}`;
+
+  const GL_VS_STRIP = `#version 300 es
+precision highp float;
+layout(location = 0) in vec2 aPos;
+layout(location = 1) in float aSide;
+layout(location = 2) in float aA;
+uniform vec2 uRes;
+uniform float uSpan;
+out vec2 vPos;
+out float vAcross;
+out float vA;
+void main() {
+  vPos = aPos;
+  vAcross = aSide * uSpan;
+  vA = aA;
+  gl_Position = vec4(aPos.x / uRes.x * 2.0 - 1.0,
+                     1.0 - aPos.y / uRes.y * 2.0, 0.0, 1.0);
+}`;
+
+  const GL_FS_STRIP = `#version 300 es
+precision highp float;
+in float vAcross;
+in float vA;
+uniform vec3 uColor;
+uniform float uHW;
+out vec4 outColor;
+void main() {
+  float aa = 1.0;
+  float cov = 1.0 - smoothstep(uHW - aa * 0.5, uHW + aa * 0.5, abs(vAcross));
+  float a = vA * cov;
+  outColor = vec4(uColor * a, a);
+}`;
+
+  const GL_VS_GRAD = `#version 300 es
+precision highp float;
+layout(location = 0) in vec2 aCorner;
+uniform vec2 uRes;
+uniform vec2 uCenter;
+uniform float uR;
+out vec2 vPos;
+void main() {
+  vPos = uCenter + aCorner * uR;
+  gl_Position = vec4(vPos.x / uRes.x * 2.0 - 1.0,
+                     1.0 - vPos.y / uRes.y * 2.0, 0.0, 1.0);
+}`;
+
+  const GL_FS_GRAD = `#version 300 es
+precision highp float;
+in vec2 vPos;
+uniform vec2 uCenter;
+uniform float uR;
+uniform vec4 uS0;
+uniform vec4 uS1;
+uniform vec4 uS2;
+uniform float uT1;
+uniform float uT2;
+uniform int uN;
+out vec4 outColor;
+void main() {
+  float t = clamp(length(vPos - uCenter) / max(uR, 1e-6), 0.0, 1.0);
+  vec4 col;
+  if (uN == 2) {
+    col = mix(uS0, uS1, t);
+  } else if (t < uT1) {
+    col = mix(uS0, uS1, t / max(uT1, 1e-6));
+  } else {
+    col = mix(uS1, uS2, (t - uT1) / max(uT2 - uT1, 1e-6));
+  }
+  float a = col.a;
+  outColor = vec4(col.rgb * a, a);
+}`;
+
+  const GL_VS_COMP = `#version 300 es
+precision highp float;
+layout(location = 0) in vec2 aCorner;
+out vec2 vUv;
+void main() {
+  vUv = aCorner * 0.5 + 0.5;
+  gl_Position = vec4(aCorner.x, aCorner.y, 0.0, 1.0);
+}`;
+
+  const GL_FS_COMP = `#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform sampler2D uMesh;
+uniform vec2 uOff;
+uniform vec3 uTintW;
+uniform vec3 uTintC;
+uniform float uGA;
+uniform float uGB;
+out vec4 outColor;
+void main() {
+  vec4 core = texture(uMesh, vUv);
+  vec2 wUv = vUv - uOff;
+  vec2 cUv = vUv + uOff;
+  float aw = 0.0;
+  float ac = 0.0;
+  if (wUv.x >= 0.0 && wUv.x <= 1.0 && wUv.y >= 0.0 && wUv.y <= 1.0) {
+    aw = texture(uMesh, wUv).a;
+  }
+  if (cUv.x >= 0.0 && cUv.x <= 1.0 && cUv.y >= 0.0 && cUv.y <= 1.0) {
+    ac = texture(uMesh, cUv).a;
+  }
+  vec3 ghost = uTintW * (aw * uGA) + uTintC * (ac * uGB);
+  float ga = aw * uGA + ac * uGB;
+  vec3 rgb = core.rgb + ghost * (1.0 - core.a);
+  float a = core.a + ga * (1.0 - core.a);
+  outColor = vec4(rgb, a);
+}`;
+
+  const GL_VS_FADE = `#version 300 es
+precision highp float;
+layout(location = 0) in vec2 aCorner;
+uniform vec2 uRes;
+uniform vec4 uRect;
+out vec2 vPos;
+void main() {
+  vec2 p = mix(uRect.xy, uRect.zw, aCorner * 0.5 + 0.5);
+  vPos = p;
+  gl_Position = vec4(p.x / uRes.x * 2.0 - 1.0,
+                     1.0 - p.y / uRes.y * 2.0, 0.0, 1.0);
+}`;
+
+  const GL_FS_FADE = `#version 300 es
+precision highp float;
+in vec2 vPos;
+uniform vec2 uRamp;
+out vec4 outColor;
+void main() {
+  float t = clamp((vPos.y - uRamp.x) / max(uRamp.y - uRamp.x, 1e-6), 0.0, 1.0);
+  float a = 1.0 - t;
+  outColor = vec4(0.0, 0.0, 0.0, a);
+}`;
+
+  const glCompile = (type, src) => {
+    const gl = GLR.gl;
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      const log = gl.getShaderInfoLog(s);
+      gl.deleteShader(s);
+      throw new Error('RibbonWeave GL shader: ' + log);
+    }
+    return s;
+  };
+
+  const glProgram = (vs, fs) => {
+    const gl = GLR.gl;
+    const p = gl.createProgram();
+    gl.attachShader(p, glCompile(gl.VERTEX_SHADER, vs));
+    gl.attachShader(p, glCompile(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      const log = gl.getProgramInfoLog(p);
+      gl.deleteProgram(p);
+      throw new Error('RibbonWeave GL link: ' + log);
+    }
+    return p;
+  };
+
+  // Full init on the real context. Throws on any GL failure — the caller
+  // treats a throw as "WebGL unavailable" and falls back to Canvas2D.
+  const glInit = (gl) => {
+    GLR.gl = gl;
+    const P = GLR.prog;
+    P.line = glProgram(GL_VS_LINE, GL_FS_LINE);
+    P.strip = glProgram(GL_VS_STRIP, GL_FS_STRIP);
+    P.grad = glProgram(GL_VS_GRAD, GL_FS_GRAD);
+    P.comp = glProgram(GL_VS_COMP, GL_FS_COMP);
+    P.fade = glProgram(GL_VS_FADE, GL_FS_FADE);
+    const u = GLR.u;
+    const loc = (prog, name) => gl.getUniformLocation(prog, name);
+    u.lineRes = loc(P.line, 'uRes');
+    u.stripRes = loc(P.strip, 'uRes');
+    u.stripSpan = loc(P.strip, 'uSpan');
+    u.stripHW = loc(P.strip, 'uHW');
+    u.stripColor = loc(P.strip, 'uColor');
+    u.gradRes = loc(P.grad, 'uRes');
+    u.gradCenter = loc(P.grad, 'uCenter');
+    u.gradR = loc(P.grad, 'uR');
+    u.gradS0 = loc(P.grad, 'uS0');
+    u.gradS1 = loc(P.grad, 'uS1');
+    u.gradS2 = loc(P.grad, 'uS2');
+    u.gradT1 = loc(P.grad, 'uT1');
+    u.gradT2 = loc(P.grad, 'uT2');
+    u.gradN = loc(P.grad, 'uN');
+    u.compMesh = loc(P.comp, 'uMesh');
+    u.compOff = loc(P.comp, 'uOff');
+    u.compTintW = loc(P.comp, 'uTintW');
+    u.compTintC = loc(P.comp, 'uTintC');
+    u.compGA = loc(P.comp, 'uGA');
+    u.compGB = loc(P.comp, 'uGB');
+    u.fadeRes = loc(P.fade, 'uRes');
+    u.fadeRect = loc(P.fade, 'uRect');
+    u.fadeRamp = loc(P.fade, 'uRamp');
+    // unit quad (TRIANGLE_STRIP, [-1,1]^2)
+    GLR.cornerBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, GLR.cornerBuf);
+    gl.bufferData(gl.ARRAY_BUFFER,
+      new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    // segment instance buffer + strip vertex/index buffers (grown lazily)
+    GLR.segBuf = gl.createBuffer();
+    GLR.stripVBO = gl.createBuffer();
+    GLR.stripIBO = gl.createBuffer();
+    // VAOs
+    GLR.vaoLine = gl.createVertexArray();
+    gl.bindVertexArray(GLR.vaoLine);
+    gl.bindBuffer(gl.ARRAY_BUFFER, GLR.cornerBuf);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, GLR.segBuf);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 2, gl.FLOAT, false, GL_STRIDE, 0);
+    gl.vertexAttribDivisor(1, 1);
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2, 2, gl.FLOAT, false, GL_STRIDE, 8);
+    gl.vertexAttribDivisor(2, 1);
+    gl.enableVertexAttribArray(3);
+    gl.vertexAttribPointer(3, 1, gl.FLOAT, false, GL_STRIDE, 16);
+    gl.vertexAttribDivisor(3, 1);
+    gl.enableVertexAttribArray(4);
+    gl.vertexAttribPointer(4, 3, gl.FLOAT, false, GL_STRIDE, 20);
+    gl.vertexAttribDivisor(4, 1);
+    gl.enableVertexAttribArray(5);
+    gl.vertexAttribPointer(5, 1, gl.FLOAT, false, GL_STRIDE, 32);
+    gl.vertexAttribDivisor(5, 1);
+    GLR.vaoStrip = gl.createVertexArray();
+    gl.bindVertexArray(GLR.vaoStrip);
+    gl.bindBuffer(gl.ARRAY_BUFFER, GLR.stripVBO);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 16, 0);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 16, 8);
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 16, 12);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, GLR.stripIBO);
+    GLR.vaoQuad = gl.createVertexArray();
+    gl.bindVertexArray(GLR.vaoQuad);
+    gl.bindBuffer(gl.ARRAY_BUFFER, GLR.cornerBuf);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null);
+    // mesh FBO (CA source) — texture sized lazily in drawGL
+    GLR.meshTex = gl.createTexture();
+    GLR.meshFB = gl.createFramebuffer();
+    gl.bindTexture(gl.TEXTURE_2D, GLR.meshTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    // runtime context loss: pause drawing; re-init on restore
+    cv.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      GLR.lost = true;
+    }, false);
+    cv.addEventListener('webglcontextrestored', () => {
+      try {
+        glInit(gl);
+        GLR.lost = false;
+        GLR.fw = 0; GLR.fh = 0;
+        schedule();
+      } catch (e) { /* stay paused; the site keeps working */ }
+    }, false);
+    return true;
+  };
+
+  // Probe on a throwaway context: compile everything + prove an FBO is
+  // complete. Returns false (never throws past the caller's try) on any
+  // failure -> Canvas2D fallback.
+  const glProbe = (pgl) => {
+    try {
+      const save = GLR.gl;
+      GLR.gl = pgl;
+      try {
+        glProgram(GL_VS_LINE, GL_FS_LINE);
+        glProgram(GL_VS_STRIP, GL_FS_STRIP);
+        glProgram(GL_VS_GRAD, GL_FS_GRAD);
+        glProgram(GL_VS_COMP, GL_FS_COMP);
+        glProgram(GL_VS_FADE, GL_FS_FADE);
+        const tex = pgl.createTexture();
+        const fb = pgl.createFramebuffer();
+        pgl.bindTexture(pgl.TEXTURE_2D, tex);
+        pgl.texImage2D(pgl.TEXTURE_2D, 0, pgl.RGBA8, 4, 4, 0,
+          pgl.RGBA, pgl.UNSIGNED_BYTE, null);
+        pgl.bindFramebuffer(pgl.FRAMEBUFFER, fb);
+        pgl.framebufferTexture2D(pgl.FRAMEBUFFER, pgl.COLOR_ATTACHMENT0,
+          pgl.TEXTURE_2D, tex, 0);
+        const ok = pgl.checkFramebufferStatus(pgl.FRAMEBUFFER) === pgl.FRAMEBUFFER_COMPLETE;
+        pgl.bindFramebuffer(pgl.FRAMEBUFFER, null);
+        pgl.deleteTexture(tex);
+        pgl.deleteFramebuffer(fb);
+        return ok;
+      } finally {
+        GLR.gl = save;
+        const lose = pgl.getExtension('WEBGL_lose_context');
+        if (lose) lose.loseContext();
+      }
+    } catch (e) {
+      return false;
+    }
+  };
+
+  const ensureGLBuffers = () => {
+    const nMax = NT + 1;
+    const nr = Math.max(1, rungU.length);
+    const nChunkInst = (Math.ceil(nMax / CHUNK) + 1) * NV;
+    // worst case: pass2 + bloom <= 2 * nMax * NV instances, rungs <= 2 * nr
+    const maxInst = nMax * NV * 2 + nr * 2;
+    if (!GLR.segData || GLR.segData.length < maxInst * 9) {
+      GLR.segData = new Float32Array(maxInst * 9);
+    }
+    if (!GLR.stripData || GLR.stripData.length < nChunkInst * 18 * 4) {
+      GLR.stripData = new Float32Array(nChunkInst * 18 * 4);
+      GLR.stripIdx = new Uint32Array(nChunkInst * 48);
+    }
+    if (!GLR.chunkA || GLR.chunkA.length < nChunkInst) {
+      GLR.chunkA = new Float32Array(nChunkInst);
+    }
+    if (!GLR.segA || GLR.segA.length < nMax) {
+      GLR.segA = new Float32Array(nMax);
+      GLR.segRGB = new Float32Array(nMax * 3);
+    }
+    if (!GLR.bloomA || GLR.bloomA.length < nMax) {
+      GLR.bloomA = new Float32Array(nMax);
+      GLR.bloomRGB = new Float32Array(nMax * 3);
+    }
+    if (!GLR.rungWideA || GLR.rungWideA.length < nr) {
+      GLR.rungWideA = new Float32Array(nr);
+      GLR.rungBrightA = new Float32Array(nr);
+      GLR.rungBrightRGB = new Float32Array(nr * 3);
+    }
+  };
+
+  // gradient draw helper (straight-rgba stops -> premultiplied additive).
+  // s0/s1/s2 = [r,g,b,a] with rgb in 0..1; n = 2 or 3 stops.
+  const glGrad = (cx, cy, R, s0, s1, s2, t1, t2, n) => {
+    const gl = GLR.gl;
+    gl.useProgram(GLR.prog.grad);
+    gl.uniform2f(GLR.u.gradRes, W, H);
+    gl.uniform2f(GLR.u.gradCenter, cx, cy);
+    gl.uniform1f(GLR.u.gradR, R);
+    gl.uniform4f(GLR.u.gradS0, s0[0], s0[1], s0[2], s0[3]);
+    gl.uniform4f(GLR.u.gradS1, s1[0], s1[1], s1[2], s1[3]);
+    gl.uniform4f(GLR.u.gradS2, s2[0], s2[1], s2[2], s2[3]);
+    gl.uniform1f(GLR.u.gradT1, t1);
+    gl.uniform1f(GLR.u.gradT2, t2);
+    gl.uniform1i(GLR.u.gradN, n);
+    gl.bindVertexArray(GLR.vaoQuad);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  };
+
+  // segment-instance pass draw: instances live at [first, first+count) in
+  // segBuf; WebGL2 drawArraysInstanced cannot offset instances, so the
+  // instanced attribute pointers are re-pointed at the pass byte offset
+  // (pointer state lives in the VAO — re-pointing per pass is cheap and
+  // deterministic).
+  const glSegPass = (first, count) => {
+    if (count <= 0) return;
+    const gl = GLR.gl;
+    gl.useProgram(GLR.prog.line);
+    gl.uniform2f(GLR.u.lineRes, W, H);
+    gl.bindVertexArray(GLR.vaoLine);
+    gl.bindBuffer(gl.ARRAY_BUFFER, GLR.segBuf);
+    const off = first * GL_STRIDE;
+    gl.vertexAttribPointer(1, 2, gl.FLOAT, false, GL_STRIDE, off);
+    gl.vertexAttribPointer(2, 2, gl.FLOAT, false, GL_STRIDE, off + 8);
+    gl.vertexAttribPointer(3, 1, gl.FLOAT, false, GL_STRIDE, off + 16);
+    gl.vertexAttribPointer(4, 3, gl.FLOAT, false, GL_STRIDE, off + 20);
+    gl.vertexAttribPointer(5, 1, gl.FLOAT, false, GL_STRIDE, off + 32);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
+  };
+
+  const drawGL = () => {
+    if (!W || !H || !tl) return;
+    const gl = GLR.gl;
+    if (GLR.lost || gl.isContextLost()) { GLR.lost = true; return; }
+    const max = track.scrollWidth - track.clientWidth;
+    const p = max > 0 ? Math.max(0, Math.min(1, track.scrollLeft / max)) : 0;
+    const FLOOR = 0.05;
+    // START-SEQUENCE FIX (owner directive 2026-12-30 ~12:01 ET, GO ~15:40):
+    // identical change to draw()'s (shared-math contract — full note there):
+    // scrollLeft=0 -> extent=0 -> u1<=u0 -> clearDefault() below: zero
+    // stub/bloom/mesh pixels anywhere; any scrollLeft>0 -> the start stub
+    // is instantly present at its full former size. Pure f(scrollLeft);
+    // bit-identical mapping for every scrollLeft>0.
+    const extent = track.scrollLeft > 0
+      ? sToU(Math.max(p, FLOOR) * arcTotal)
+      : 0;
+    const uVisMin = (track.scrollLeft - MARGIN - pathX0) / spanX;
+    const uVisMax = (track.scrollLeft + W + MARGIN - pathX0) / spanX;
+    const u0 = Math.max(0, uVisMin);
+    const u1 = Math.min(extent, uVisMax);
+    const clearDefault = () => {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, cv.width, cv.height);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    };
+    if (u1 <= u0) { clearDefault(); return; }
+    const j0 = Math.max(0, Math.floor(u0 * NT));
+    const j1 = Math.min(NT, Math.ceil(u1 * NT));
+    if (j1 <= j0) { clearDefault(); return; }
+
+    // ---- shared geometry hoists (identical math to draw()'s METHOD A) ----
+    const F = [];
+    for (let j = j0; j <= j1; j++) {
+      const u = j / NT;
+      const f = frameAt(u);
+      f.env = env(u, extent);
+      f.b = boost(u, extent);
+      F.push(f);
+    }
+    const n = F.length;
+    const zSpan = Z1_A + Z2_A + WID * ZS;
+    const dfOf = (z) => Math.max(0, Math.min(1, (z + zSpan) / (2 * zSpan)));
+    const nSeg = n - 1;
+    ensureGLBuffers();
+    // (1) edge-point cache — same fill as draw() (exBuf/eyBuf, CSS px)
+    for (let j = 0; j < n; j++) {
+      const Fj = F[j];
+      const base = j * NV;
+      const fz = Fj.z, fsa = Fj.sa, fca = Fj.ca;
+      const fvx = Fj.vx0, fby = Fj.baseY, fwy = Fj.wy;
+      const fnx = Fj.nx, fny = Fj.ny;
+      for (let k = 0; k < NV; k++) {
+        const sw = strandSw[k];
+        const ze = fz + sw * WID * fsa * ZS;
+        const per = FOV / (FOV - ze);
+        const wOff = sw * WID * fca;
+        exBuf[base + k] = fvx + wOff * fnx;
+        eyBuf[base + k] = fby + (fwy + wOff * fny) * per;
+      }
+    }
+    // (2a) rung hoist — positions + numeric alphas/colors (same formulas)
+    rungN = 0;
+    for (let r = 0; r < rungU.length; r++) {
+      const u = rungU[r];
+      if (u < u0 || u > u1) continue;
+      const f = frameAt(u);
+      const i = rungN++;
+      const A = edgeXY(f, -1);
+      const B = edgeXY(f, 1);
+      rungAX[i] = A[0]; rungAY[i] = A[1];
+      rungBX[i] = B[0]; rungBY[i] = B[1];
+      const envU = env(u, extent);
+      GLR.rungWideA[i] = 0.10 * envU;
+      const bU = boost(u, extent);
+      GLR.rungBrightA[i] =
+        Math.min((0.30 + 0.40 * dfOf(f.z)) * (1 + 1.3 * bU), 0.9) * envU;
+      const cb = chaseLerp(bU);
+      GLR.rungBrightRGB[i * 3] = cb[0] / 255;
+      GLR.rungBrightRGB[i * 3 + 1] = cb[1] / 255;
+      GLR.rungBrightRGB[i * 3 + 2] = cb[2] / 255;
+    }
+    // (2b) style pools — numeric mirrors (same expression trees)
+    let ciPool = 0;
+    for (let c = 0; c < nSeg; c += CHUNK) {
+      const cEnd = Math.min(n - 1, c + CHUNK);
+      GLR.chunkA[ciPool++] = 0.10 * F[(c + cEnd) >> 1].env;
+    }
+    for (let j = 0; j < nSeg; j++) {
+      const P = F[j], Q = F[j + 1];
+      GLR.segA[j] =
+        Math.min(
+          ((0.34 + 0.46 * dfOf(P.z)) * (1 + 1.5 * P.b) +
+            (0.34 + 0.46 * dfOf(Q.z)) * (1 + 1.5 * Q.b)) / 2,
+          0.95,
+        ) * ((P.env + Q.env) / 2);
+      const cb = chaseLerp((P.b + Q.b) / 2);
+      GLR.segRGB[j * 3] = cb[0] / 255;
+      GLR.segRGB[j * 3 + 1] = cb[1] / 255;
+      GLR.segRGB[j * 3 + 2] = cb[2] / 255;
+      const b = (P.b + Q.b) / 2;
+      if (b <= 0.03) { GLR.bloomA[j] = 0; continue; }
+      GLR.bloomA[j] = b * 0.09 * ((P.env + Q.env) / 2);
+      const cbb = chaseLerp(Math.min(1, b * 1.5));
+      GLR.bloomRGB[j * 3] = cbb[0] / 255;
+      GLR.bloomRGB[j * 3 + 1] = cbb[1] / 255;
+      GLR.bloomRGB[j * 3 + 2] = cbb[2] / 255;
+    }
+    // (3) lead hoist + CA state (same formulas as draw())
+    const leadF = frameAt(extent);
+    const lead = edgeXY(leadF, 0);
+    let caDisp = 0, caAx = 1, caAy = 0;
+    let caWC = [255, 92, 140], caCC = [96, 214, 255];
+    if (CA_ON) {
+      const phiR = TAU * extent;
+      const graz = Math.abs(Math.sin(twistAng(extent)));
+      const dfc = dfOf(depthZ(extent));
+      caDisp = CA_OFF * (0.50 + 0.50 * graz) * (0.80 + 0.20 * dfc);
+      const axr = Math.sin(phiR * 0.5 + 0.7), ayv = Math.cos(phiR * 0.5);
+      const alen = Math.hypot(axr, ayv) || 1;
+      caAx = axr / alen; caAy = ayv / alen;
+      const hw = 0.5 + 0.5 * Math.sin(phiR * 0.5 + 0.9);
+      const hc = 0.5 + 0.5 * Math.sin(phiR * 0.5 + 2.3);
+      caWC = [255, Math.round(92 + 84 * hw), Math.round(140 - 48 * hw)];
+      caCC = [Math.round(96 + 36 * hc), Math.round(214 - 86 * hc), 255];
+    }
+
+    // ---- build instance data (canvas pass order: rung wide, PASS-2, rung
+    // bright, then bloom) ----
+    const SD = GLR.segData;
+    let si = 0;
+    // rung wide (lineWidth 3, GOLD_DIM)
+    for (let i = 0; i < rungN; i++) {
+      const a = GLR.rungWideA[i];
+      if (a <= 0.004) continue;
+      SD[si++] = rungAX[i]; SD[si++] = rungAY[i];
+      SD[si++] = rungBX[i]; SD[si++] = rungBY[i];
+      SD[si++] = 1.5;
+      SD[si++] = GOLD_DIM[0] / 255;
+      SD[si++] = GOLD_DIM[1] / 255;
+      SD[si++] = GOLD_DIM[2] / 255;
+      SD[si++] = a;
+    }
+    const rungWideN = si / 9;
+    // PASS-2 hairlines (lineWidth 1.05; k outer, j inner — canvas order)
+    for (let k = 0; k < NV; k++) {
+      for (let j = 0; j < nSeg; j++) {
+        const a = GLR.segA[j];
+        if (a <= 0.004) continue;
+        const i0 = j * NV + k;
+        SD[si++] = exBuf[i0]; SD[si++] = eyBuf[i0];
+        SD[si++] = exBuf[i0 + NV]; SD[si++] = eyBuf[i0 + NV];
+        SD[si++] = 0.525;
+        SD[si++] = GLR.segRGB[j * 3];
+        SD[si++] = GLR.segRGB[j * 3 + 1];
+        SD[si++] = GLR.segRGB[j * 3 + 2];
+        SD[si++] = a;
+      }
+    }
+    const pass2N = (si - rungWideN * 9) / 9;
+    // rung bright (lineWidth 1.05, chase color)
+    for (let i = 0; i < rungN; i++) {
+      const a = GLR.rungBrightA[i];
+      if (a <= 0.004) continue;
+      SD[si++] = rungAX[i]; SD[si++] = rungAY[i];
+      SD[si++] = rungBX[i]; SD[si++] = rungBY[i];
+      SD[si++] = 0.525;
+      SD[si++] = GLR.rungBrightRGB[i * 3];
+      SD[si++] = GLR.rungBrightRGB[i * 3 + 1];
+      SD[si++] = GLR.rungBrightRGB[i * 3 + 2];
+      SD[si++] = a;
+    }
+    const rungBrightN = (si - rungWideN * 9 - pass2N * 9) / 9;
+    // bloom (additive pass; lineWidth 2.8; k outer, j inner — canvas order)
+    const bloomBase = si;
+    for (let k = 0; k < NV; k++) {
+      for (let j = 0; j < nSeg; j++) {
+        const a = GLR.bloomA[j];
+        if (a <= 0.004) continue;
+        const i0 = j * NV + k;
+        SD[si++] = exBuf[i0]; SD[si++] = eyBuf[i0];
+        SD[si++] = exBuf[i0 + NV]; SD[si++] = eyBuf[i0 + NV];
+        SD[si++] = 1.4;
+        SD[si++] = GLR.bloomRGB[j * 3];
+        SD[si++] = GLR.bloomRGB[j * 3 + 1];
+        SD[si++] = GLR.bloomRGB[j * 3 + 2];
+        SD[si++] = a;
+      }
+    }
+    const bloomN = (si - bloomBase) / 9;
+    // PASS-1 chunk strips (triangle strips; one composite per chunk;
+    // tangent-extended end caps reproduce the canvas round-cap overlap)
+    const VD = GLR.stripData;
+    const IDX = GLR.stripIdx;
+    let vi = 0, ii = 0;
+    const hwExt = 1.5; // lineWidth 3 / 2 (cap extension + AA pad span)
+    for (let k = 0; k < NV; k++) {
+      let ci = 0;
+      for (let c = 0; c < nSeg; c += CHUNK, ci++) {
+        const a = GLR.chunkA[ci];
+        if (a <= 0.004) continue;
+        const cEnd = Math.min(n - 1, c + CHUNK);
+        const base = vi >> 2; // vi is a FLOAT offset; indices are VERTEX
+        // indices (4 floats = 16B per vertex: pos2 + side1 + alpha1)
+        const hw = hwExt + 1.5; // stroke half-width + AA pad
+        for (let j = c; j <= cEnd; j++) {
+          const idx = j * NV + k;
+          const px = exBuf[idx], py = eyBuf[idx];
+          let dx, dy;
+          if (j > c && j < cEnd) {
+            const i0 = (j - 1) * NV + k, i1 = (j + 1) * NV + k;
+            dx = exBuf[i1] - exBuf[i0]; dy = eyBuf[i1] - eyBuf[i0];
+          } else if (j === c) {
+            const i1 = (j + 1) * NV + k;
+            dx = exBuf[i1] - px; dy = eyBuf[i1] - py;
+          } else {
+            const i0 = (j - 1) * NV + k;
+            dx = px - exBuf[i0]; dy = py - eyBuf[i0];
+          }
+          const L = Math.hypot(dx, dy) || 1;
+          const nx = -dy / L, ny = dx / L;
+          // end caps: extend the edge vertex along the tangent by hwExt
+          let ex = 0, ey = 0;
+          if (j === c && cEnd > c) { ex = -dx / L * hwExt; ey = -dy / L * hwExt; }
+          else if (j === cEnd && cEnd > c) { ex = dx / L * hwExt; ey = dy / L * hwExt; }
+          VD[vi++] = px + ex - nx * hw; VD[vi++] = py + ey - ny * hw;
+          VD[vi++] = -1; VD[vi++] = a;
+          VD[vi++] = px + ex + nx * hw; VD[vi++] = py + ey + ny * hw;
+          VD[vi++] = 1; VD[vi++] = a;
+        }
+        const nq = cEnd - c;
+        for (let q = 0; q < nq; q++) {
+          const v0 = base + q * 2;
+          IDX[ii++] = v0; IDX[ii++] = v0 + 1; IDX[ii++] = v0 + 3;
+          IDX[ii++] = v0; IDX[ii++] = v0 + 3; IDX[ii++] = v0 + 2;
+        }
+      }
+    }
+    const stripI = ii;
+
+    // ---- render ----
+    if (CA_ON) {
+      // size/refresh the mesh texture when the canvas resized
+      if (GLR.fw !== cv.width || GLR.fh !== cv.height) {
+        GLR.fw = cv.width; GLR.fh = cv.height;
+        gl.bindTexture(gl.TEXTURE_2D, GLR.meshTex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, GLR.fw, GLR.fh, 0,
+          gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, GLR.meshFB);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0,
+          gl.TEXTURE_2D, GLR.meshTex, 0);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, GLR.meshFB);
+      gl.viewport(0, 0, GLR.fw, GLR.fh);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    } else {
+      clearDefault();
+    }
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); // premultiplied source-over
+    gl.disable(gl.CULL_FACE);
+    // PASS-1 chunk strips
+    if (stripI > 0) {
+      gl.useProgram(GLR.prog.strip);
+      gl.uniform2f(GLR.u.stripRes, W, H);
+      gl.uniform1f(GLR.u.stripSpan, hwExt + 1.5);
+      gl.uniform1f(GLR.u.stripHW, hwExt);
+      gl.uniform3f(GLR.u.stripColor,
+        GOLD_DIM[0] / 255, GOLD_DIM[1] / 255, GOLD_DIM[2] / 255);
+      gl.bindVertexArray(GLR.vaoStrip);
+      gl.bindBuffer(gl.ARRAY_BUFFER, GLR.stripVBO);
+      gl.bufferData(gl.ARRAY_BUFFER, VD.subarray(0, vi), gl.DYNAMIC_DRAW);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, GLR.stripIBO);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, IDX.subarray(0, stripI), gl.DYNAMIC_DRAW);
+      gl.drawElements(gl.TRIANGLES, stripI, gl.UNSIGNED_INT, 0);
+    }
+    // upload segment instances once; draw the three mesh passes in canvas
+    // order via per-pass pointer offsets
+    gl.bindBuffer(gl.ARRAY_BUFFER, GLR.segBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, SD.subarray(0, si), gl.DYNAMIC_DRAW);
+    glSegPass(0, rungWideN);
+    glSegPass(rungWideN, pass2N);
+    glSegPass(rungWideN + pass2N, rungBrightN);
+    // CA composite (or skip when CA off — mesh is already on the canvas)
+    if (CA_ON) {
+      const dispDev = caDisp * dpr;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, cv.width, cv.height);
+      gl.disable(gl.BLEND); // overwrite the cleared canvas
+      gl.useProgram(GLR.prog.comp);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, GLR.meshTex);
+      gl.uniform1i(GLR.u.compMesh, 0);
+      gl.uniform2f(GLR.u.compOff,
+        caAx * dispDev / cv.width, -caAy * dispDev / cv.height);
+      gl.uniform3f(GLR.u.compTintW, caWC[0] / 255, caWC[1] / 255, caWC[2] / 255);
+      gl.uniform3f(GLR.u.compTintC, caCC[0] / 255, caCC[1] / 255, caCC[2] / 255);
+      gl.uniform1f(GLR.u.compGA, CA_GA);
+      gl.uniform1f(GLR.u.compGB, CA_GB);
+      gl.bindVertexArray(GLR.vaoQuad);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.enable(gl.BLEND);
+      // STRONG vocabulary: broad soft spectral spill at lead + 2*disp
+      if (CA === 'strong') {
+        const dfLead = dfOf(lead[2]);
+        const haloA = 0.55 + 0.45 * dfLead;
+        const haloR = Math.min(W, H) * 0.17 * (0.70 + 0.55 * dfLead);
+        const spR = haloR * 2.3 * (0.85 + 0.30 * dfLead);
+        const spA =
+          0.065 * haloA *
+          (0.55 + 0.45 * Math.abs(Math.sin(TAU * extent * 0.5 + 0.7)));
+        const spx = lead[0] + caAx * caDisp * 2,
+          spy = lead[1] + caAy * caDisp * 2;
+        gl.blendFunc(gl.ONE, gl.ONE); // 'lighter'
+        glGrad(spx, spy, spR,
+          [caWC[0] / 255, caWC[1] / 255, caWC[2] / 255, spA],
+          [caCC[0] / 255, caCC[1] / 255, caCC[2] / 255, spA * 0.45],
+          [0, 0, 0, 0], 0.55, 1, 3);
+      }
+    }
+    // CHASE STACK at the leading edge (same 4 gradients, same order)
+    const leadVX = lead[0], leadY = lead[1];
+    const dfLead = dfOf(lead[2]);
+    const haloA = 0.55 + 0.45 * dfLead;
+    const haloR = Math.min(W, H) * 0.17 * (0.70 + 0.55 * dfLead);
+    gl.blendFunc(gl.ONE, gl.ONE); // 'lighter'
+    // faint wide cool
+    glGrad(leadVX, leadY, haloR * 1.9,
+      [COOL[0] / 255, COOL[1] / 255, COOL[2] / 255, 0.033 * haloA],
+      [0, 0, 0, 0], [0, 0, 0, 0], 1, 1, 2);
+    // cool mid
+    glGrad(leadVX, leadY, haloR * 1.1,
+      [COOL[0] / 255, COOL[1] / 255, COOL[2] / 255, 0.055 * haloA],
+      [0, 0, 0, 0], [0, 0, 0, 0], 1, 1, 2);
+    // blue-white hot core -> gold
+    glGrad(leadVX, leadY, haloR * 0.55,
+      [WC[0] / 255, WC[1] / 255, WC[2] / 255, 0.075 * haloA],
+      [GOLD[0] / 255, GOLD[1] / 255, GOLD[2] / 255, 0.04 * haloA],
+      [0, 0, 0, 0], 0.55, 1, 3);
+    // leading wash
+    const washR = Math.min(W, H) * 0.30;
+    glGrad(leadVX, leadY, washR,
+      [GOLD[0] / 255, GOLD[1] / 255, GOLD[2] / 255, 0.045 * haloA],
+      [GOLD[0] / 255, GOLD[1] / 255, GOLD[2] / 255, 0.018 * haloA],
+      [0, 0, 0, 0], 0.5, 1, 3);
+    // MESH BLOOM (additive capsules near the lead)
+    // bloomBase is a FLOAT index into SD; glSegPass takes an INSTANCE index
+    // (it multiplies by the 36-byte stride) -> divide by 9.
+    glSegPass(bloomBase / 9, bloomN);
+    // EDGE FADE: destination-out bands over the outer ~4% (top/bottom)
+    const band = Math.min(W, H) * 0.04;
+    gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA); // destination-out
+    gl.useProgram(GLR.prog.fade);
+    gl.bindVertexArray(GLR.vaoQuad);
+    gl.uniform2f(GLR.u.fadeRes, W, H);
+    gl.uniform4f(GLR.u.fadeRect, 0, 0, W, band);
+    gl.uniform2f(GLR.u.fadeRamp, 0, band);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.uniform4f(GLR.u.fadeRect, 0, H - band, W, H);
+    gl.uniform2f(GLR.u.fadeRamp, H, H - band);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.disable(gl.BLEND);
+  };
+
+  // ---- WEBGL ROUND: probe + commit + context acquisition ----
+  // A canvas can hold only ONE context type, so the probe runs on a
+  // THROWAWAY canvas first; the real canvas is only committed to webgl2
+  // after the probe fully passes. Any failure -> the Canvas2D path.
+  {
+    try {
+      const probeCv = document.createElement('canvas');
+      const pgl = probeCv.getContext('webgl2', {
+        alpha: true, premultipliedAlpha: true,
+        antialias: false, depth: false, stencil: false,
+      });
+      if (pgl && glProbe(pgl)) {
+        const gl = cv.getContext('webgl2', {
+          alpha: true, premultipliedAlpha: true,
+          antialias: false, depth: false, stencil: false,
+          powerPreference: 'high-performance',
+        });
+        if (gl) {
+          glInit(gl);
+          GL_ACTIVE = true;
+        }
+      }
+    } catch (e) {
+      GL_ACTIVE = false;
+    }
+  }
+  const ctx = GL_ACTIVE ? null : cv.getContext('2d');
+  if (!ctx && !GL_ACTIVE) {
+    if (tries++ < 30) {
+      setTimeout(start, 100);
+    } else {
+      console.warn('RibbonWeave: no 2d/webgl2 context; ribbon idle.');
+    }
+    return;
+  }
+  const renderFrame = () => { if (GL_ACTIVE) drawGL(); else draw(); };
+  // ---- wiring: scroll-driven redraw ONLY (rAF-coalesced). No time loop
+  // exists — when the scroll settles, drawing stops. ----
+  const gateMQ = window.matchMedia('(min-width: 1001px)');
+  const gateOK = () => gateMQ.matches;
+  let wired = false, visible = true, ticking = false, sized = false;
+
+  const schedule = () => {
+    if (!wired || !visible || !gateOK() || ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => {
+      ticking = false;
+      if (wired && visible && gateOK()) renderFrame();
+    });
+  };
+
+  const trySize = () => {
+    if (sized) return true;
+    if (resize()) {
+      sized = true;
+      return true;
+    }
+    return false;
+  };
+
+  const wire = () => {
+    if (wired) return;
+    wired = true;
+    track.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener(
+      'resize',
+      () => {
+        if (!gateOK()) return;
+        if (trySize()) schedule();
+      },
+      { passive: true },
+    );
+    if (typeof IntersectionObserver !== 'undefined') {
+      new IntersectionObserver(
+        (entries) => {
+          for (const e of entries) visible = e.isIntersecting;
+          if (visible) schedule();
+        },
+        { threshold: 0.01 },
+      ).observe(slot);
+    }
+    if (typeof ResizeObserver !== 'undefined' && tl) {
+      // .rm-tl resizes when the nav bar re-wraps (--rm-nav-h) or when the
+      // live-today script extends the scale at midnight — re-cache geometry
+      // and redraw.
+      new ResizeObserver(() => {
+        if (!wired || !visible || !gateOK()) return;
+        if (resize()) renderFrame();
+      }).observe(tl);
+    }
+  };
+
+  // One-shot re-cache after full load / font readiness: images + fonts can
+  // shift the layout a few px after first paint (canvas size / track width).
+  // resize() re-derives the whole route cache; draw stays a pure f(p)
+  // either way. (The NATURAL route no longer measures card boxes — the
+  // ribbon rides behind the content — but H/W/scrollWidth still feed the
+  // anchors, the amplitude pool and the x span.)
+  const recache = () => {
+    if (!wired || !gateOK()) return;
+    if (resize()) schedule();
+  };
+  window.addEventListener('load', recache, { once: true });
+  if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
+    document.fonts.ready.then(recache).catch(() => {});
+  }
+
+  wire();
+  if (!trySize()) {
+    // zero-size at parse (the mobile gate hides the slot, or layout is still
+    // settling): retry next frame; the resize listener covers later gate
+    // changes (e.g. window dragged from <1000px to desktop width).
+    requestAnimationFrame(() => {
+      if (trySize()) schedule();
+    });
+  } else {
+    schedule();
+  }
+  }; // end start
+
+  // DOM-ready guard (inline scripts run at parse time): if the document is
+  // still loading, the component markup may not be parsed yet on either
+  // side of this script — wait for DOMContentLoaded. Otherwise run now.
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start, { once: true });
+  } else {
+    start();
+  }
+})();
+</script>

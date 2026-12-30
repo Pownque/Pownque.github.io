@@ -67,8 +67,21 @@ const VISUALS: Record<string, { src: string; alt: string; w: number; h: number; 
     alt: 'Archimedes harness console in the gilded TUI style: idle-gated scheduler status and Basalt 0.7.2 benchmark rows at the live 512K context, with the Hermes caduceus emblem',
     caption: "The harness console in its gilded TUI style — scheduler status, Basalt 0.7.2 bench rows, and the Hermes caduceus banner from the CLI's own art. Every number below comes from the same receipts.",
   },
+  'hermes-tui-patch-pack': {
+    // Live terminal capture (owner 2026-12-30): the patched AgentTrackerPane
+    // (R02) fully expanded on the gilded skin, live footer/status bar (R04
+    // family) beneath — the repo README's hero example #1. Wide strip
+    // (1026x209): renders as a framed band at column width. No heroW cap —
+    // the CMG/stream-deck caps existed because those captures rendered
+    // oversized ("comically large"); this one is short by nature and can
+    // never out-band its siblings. Caption carries the repo's staged-stub
+    // honesty disclosure (docs/images/README.md).
+    src: '/assets/hermes-tui-patch-pack-expanded.png', w: 1026, h: 209,
+    alt: 'Patched Hermes TUI on the gilded skin — the agent tracker fully expanded: active and completed rows with Elapsed, Sess, Toks, Work and ETA columns, above the live footer status bar',
+    caption: 'The agent tracker (R02) fully expanded on the gilded skin, with the live footer/status bar (R04 family) beneath. The agent rows are display stubs staged for this documentation: their task names are real past rounds of the Archimedes harness, but the agents were sleep-holds that did no work; every metric value is a live TUI reading.',
+  },
   'cmg-auto-accept': {
-    src: '/assets/cmg-popup.webp', w: 1200, h: 914, heroW: 560,
+    src: '/assets/cmg-popup.webp', w: 1200, h: 956, heroW: 560,
     alt: 'CMG Arena Auto-Accept toolbar popup: auto-accept toggle, status line, and last-accept info',
     caption: 'The toolbar popup — toggle auto-accept, see status and the last auto-accept time. The icon badge shows state: gold • = ON, green ✓ = just accepted a match.',
   },
@@ -837,6 +850,143 @@ python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</
             </section>
           </>
         )}
+
+        {slug === 'hermes-tui-patch-pack' && (
+          <>
+            <p class="dsec-lead">An idempotent patch pack that turns a stock hermes-agent v1.0.7 install into the gilded/patched TUI experience &mdash; the interface wins of the Archimedes harness, made portable to anyone&rsquo;s install. 66 file-level operations (58 new files, 109 modified tracked files, 1 deletion) land over 7 ordered rounds, through an applier that is dry-run by default, idempotent, fail-loud at drift, and revert-safe per round.</p>
+
+            <section class="dsec">
+              <div class="dsec-info">
+                <h2 class="dsec-title">what it does</h2>
+                <ul class="highlights detail-highlights">
+                  {p.highlights.map(x => <li>{x}</li>)}
+                </ul>
+              </div>
+              <figure class="dsec-media">
+                {/* OPERATIONS LEDGER — the page's own lead + highlights as a
+                    ledger: 66 file-level operations over 7 ordered rounds, and
+                    the file-level surface they touch. Every count is the repo
+                    README's own. */}
+                <svg class="dg" viewBox="0 0 600 320" width="600" height="320" role="img" aria-label="Ledger diagram: the pack's 66 file-level operations over 7 ordered rounds touch a surface of 58 new files, 109 modified tracked files, and 1 deletion.">
+                  <rect class="dg-hi" x="100" y="12" width="400" height="60" rx="10"/>
+                  <text class="dg-t" x="300" y="38" text-anchor="middle">66 file-level operations</text>
+                  <text class="dg-s" x="300" y="58" text-anchor="middle">over 7 ordered rounds &mdash; R00 &rarr; R06</text>
+                  <line class="dg-arrow" x1="300" y1="72" x2="300" y2="96"/>
+                  <polygon class="dg-arrowhead" points="300,104 294,94 306,94"/>
+                  <rect class="dg-plate" x="130" y="104" width="340" height="48" rx="8"/>
+                  <circle class="dg-dot-gold" cx="158" cy="128" r="6"/>
+                  <text class="dg-m" x="176" y="132">58 &mdash; new files</text>
+                  <rect class="dg-plate" x="130" y="164" width="340" height="48" rx="8"/>
+                  <circle class="dg-dot-gold" cx="158" cy="188" r="6"/>
+                  <text class="dg-m" x="176" y="192">109 &mdash; modified tracked files</text>
+                  <rect class="dg-plate" x="130" y="224" width="340" height="48" rx="8"/>
+                  <circle class="dg-dot-gold" cx="158" cy="248" r="6"/>
+                  <text class="dg-m" x="176" y="252">1 &mdash; deletion</text>
+                  <text class="dg-mut" x="300" y="300" text-anchor="middle">the file-level surface the operations touch</text>
+                </svg>
+                <figcaption class="dg-src">Counts: the page&rsquo;s own lead + highlights &mdash; 66 operations (58 new files, 109 modified tracked files, 1 deletion) over 7 ordered rounds.</figcaption>
+              </figure>
+            </section>
+
+            <section class="dsec dsec-wide">
+              <h2 class="dsec-title">the rounds &mdash; R00 &rarr; R06</h2>
+              <div class="tablewrap">
+              <table class="evaltable">
+                <thead><tr><th>Round</th><th>What it adds</th><th>Ops</th></tr></thead>
+                <tbody>
+                  <tr><td>R00</td><td>local commit &mdash; one-message-per-turn for queued LOCAL prompts</td><td>3</td></tr>
+                  <tr><td>R01</td><td>pin-follow front-door watcher (harness-bound; inert on stock)</td><td>3</td></tr>
+                  <tr><td>R02</td><td>agent-tracker delegation pane + delegation.list RPC family</td><td>12</td></tr>
+                  <tr><td>R03</td><td>compaction lifetime count + live-gateway carry wiring</td><td>3</td></tr>
+                  <tr><td>R04</td><td>footer prefill timer + engine-TPS poller family</td><td>4</td></tr>
+                  <tr><td>R05</td><td>trace-spacing compression lever</td><td>3</td></tr>
+                  <tr><td>R06</td><td>WIP evolution: gilded theme, owner prompts, queued-ETA, wheel-event Ink fork, transcript overlay, and more</td><td>38</td></tr>
+                </tbody>
+              </table>
+              </div>
+              <p class="tablenote">Ops: the 2026-12-29 stock-install acceptance battery&rsquo;s per-round apply counts &mdash; 66 total, every round verify=pass.</p>
+            </section>
+
+            <section class="dsec flip">
+              <div class="dsec-info">
+                <h2 class="dsec-title">applier discipline</h2>
+                <ul class="dsec-list">
+                  <li><strong>Dry-run by default.</strong> Nothing is written until --apply &mdash; every planned op prints first.</li>
+                  <li><strong>Idempotent.</strong> A re-run on an applied tree applies nothing; every op is a no-op.</li>
+                  <li><strong>Fail-loud at drift.</strong> A copy target with different bytes stops the whole run &mdash; both hashes printed, no half-applied states.</li>
+                  <li><strong>Verify hooks every round.</strong> Copy-hash, patch reverse-check, grep identifiers &mdash; each round proves itself before the next lands.</li>
+                  <li><strong>Revert-safe.</strong> --revert R06 (any round) restores that round&rsquo;s base state exactly; a feature gate flips off with one word.</li>
+                </ul>
+              </div>
+              <figure class="dsec-media">
+                {/* DISCIPLINE CHAIN — the section's own list as a chain:
+                    dry-run default -> gated idempotent apply -> fail-loud
+                    stop at drift -> per-round revert. */}
+                <svg class="dg" viewBox="0 0 600 348" width="600" height="348" role="img" aria-label="Chain diagram of the applier's discipline: a dry-run that writes nothing by default, a gated idempotent apply with verify hooks every round, a loud stop on drift with both hashes printed, and a per-round revert that restores the base state exactly.">
+                  <rect class="dg-plate" x="100" y="12" width="400" height="60" rx="10"/>
+                  <text class="dg-t" x="300" y="38" text-anchor="middle">Dry-run &mdash; the default</text>
+                  <text class="dg-s" x="300" y="58" text-anchor="middle">writes nothing &middot; every planned op prints</text>
+                  <line class="dg-arrow" x1="300" y1="72" x2="300" y2="92"/>
+                  <polygon class="dg-arrowhead" points="300,100 294,90 306,90"/>
+                  <rect class="dg-plate" x="100" y="100" width="400" height="60" rx="10"/>
+                  <text class="dg-t" x="300" y="126" text-anchor="middle">--apply &mdash; gated &amp; idempotent</text>
+                  <text class="dg-s" x="300" y="146" text-anchor="middle">verify hooks run on every round</text>
+                  <line class="dg-arrow" x1="300" y1="160" x2="300" y2="180"/>
+                  <polygon class="dg-arrowhead" points="300,188 294,178 306,178"/>
+                  <rect class="dg-plate" x="100" y="188" width="400" height="60" rx="10"/>
+                  <text class="dg-t" x="300" y="214" text-anchor="middle">Drift &rarr; STOP, loud</text>
+                  <text class="dg-s" x="300" y="234" text-anchor="middle">both hashes printed &middot; no half-applied states</text>
+                  <line class="dg-arrow" x1="300" y1="248" x2="300" y2="268"/>
+                  <polygon class="dg-arrowhead" points="300,276 294,266 306,266"/>
+                  <rect class="dg-hi" x="100" y="276" width="400" height="60" rx="10"/>
+                  <text class="dg-t" x="300" y="302" text-anchor="middle">--revert R06 &mdash; any round</text>
+                  <text class="dg-s" x="300" y="322" text-anchor="middle">restores that round&rsquo;s base state exactly</text>
+                </svg>
+                <figcaption class="dg-src">Chain: the section&rsquo;s own list &mdash; dry-run default, gated idempotent apply, fail-loud stop at drift, per-round revert.</figcaption>
+              </figure>
+            </section>
+
+            <section class="dsec dsec-wide">
+              <h2 class="dsec-title">verified battery &mdash; honest numbers</h2>
+              <div class="tablewrap">
+              <table class="evaltable">
+                <thead><tr><th>Check</th><th>Result</th></tr></thead>
+                <tbody>
+                  <tr><td>Apply &mdash; fresh v1.0.7 scratch clone</td><td><strong>66/66 applied</strong>, 0 skipped &mdash; every round verify=pass</td></tr>
+                  <tr><td>Idempotency re-run</td><td><strong>0 applied / 66 skipped</strong></td></tr>
+                  <tr><td>Fail-loud drift probe</td><td><strong>STOP, exit 2</strong> &mdash; both hashes printed</td></tr>
+                  <tr><td>vitest full suite &mdash; 2905 tests</td><td><strong>2872 passed</strong> / 7 failed / 26 skipped</td></tr>
+                  <tr><td>py_compile &mdash; 64 pack-touched .py files</td><td><strong>64/64 clean</strong></td></tr>
+                  <tr><td>Import smoke on stock</td><td><strong>8/8 modules</strong> &mdash; inert, not crashing</td></tr>
+                </tbody>
+              </table>
+              </div>
+              <p class="tablenote">The 7 vitest failures are pre-existing environment-dependent failures &mdash; proven by pristine control: the same files re-run on untouched v1.0.7 fail identically; none is touched by the pack. Honest limitations: the battery ran on Windows 11 only; a full pytest run was not exercised on the scratch clone &mdash; covered by py_compile + import smoke + vitest instead.</p>
+            </section>
+
+            <section class="dsec dsec-wide">
+              <h2 class="dsec-title">the viewer &mdash; three states</h2>
+              <p class="dsec-copy">The hero above is the fully expanded tracker; the same session in active-agents-only mode hides the completed rows, and collapsed keeps just the header line and the footer bar. All three are live terminal captures on the gilded skin &mdash; real terminal pixels.</p>
+              <p class="dsec-note">Honesty label, per the repo&rsquo;s own captions: the agent rows are display stubs staged for this documentation &mdash; their task names are real past rounds of the Archimedes harness, but the agents were sleep-holds that did no work; every metric value is a live TUI reading. On a stock install the harness-bound columns honestly show em-dashes (no child-ledger / token-usage feed).</p>
+              <figure class="shot viewer-fig">
+                <img src="/assets/hermes-tui-patch-pack-active-only.png" alt="Agent tracker in active-agents-only mode: the staged rows with live Elapsed, Sess, Toks, Work and ETA values, above the footer status bar" width="1028" height="169" loading="lazy">
+                <figcaption>Active-agents-only mode &mdash; real capture, live terminal pixels, gilded skin. Row content staged, as disclosed.</figcaption>
+              </figure>
+              <figure class="shot viewer-fig">
+                <img src="/assets/hermes-tui-patch-pack-collapsed.png" alt="Agent tracker collapsed to its header line — agents, active and old counts — with the footer status bar beneath" width="1026" height="70" loading="lazy">
+                <figcaption>Collapsed &mdash; the header line (agents &middot; N active &middot; M old) plus the footer bar. Real capture, live terminal pixels, gilded skin.</figcaption>
+              </figure>
+            </section>
+
+            <section class="dsec dsec-wide">
+              <h2 class="dsec-title">topics &amp; source</h2>
+              <p class="topics-line">{p.topics.join(' · ')}</p>
+              {p.repo && (
+                <p class="dsec-copy">Source: <a href={p.repo} target="_blank" rel="noopener">{p.repo.replace('https://', '')} ↗</a></p>
+              )}
+            </section>
+          </>
+        )}
       </div>
 
       <nav class="detail-pager" aria-label="project navigation">
@@ -1086,6 +1236,11 @@ python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</
     .dsec-media figcaption{font-size:14px;color:var(--muted);margin-top:10px;line-height:1.55}
     .dsec-media figcaption.dg-src{font-family:var(--sans);font-size:12px;max-width:none}
     .detail-hero.dsec-media{margin:0;max-width:none}
+    /* patch-pack viewer strips (2026-12-30): the two body captures ride at
+       the HERO column width (--col) so their terminal-text scale matches the
+       hero band above; global .shot framing (border + 12px radius) applies. */
+    .detail-sections .viewer-fig{max-width:var(--col);margin:26px auto 0}
+    .detail-sections .viewer-fig:last-of-type{margin-bottom:0}
     /* IR legend: 4 columns, one key per tile. The strip's dividers measure at
        24.6 / 50.0 / 75.3% of the image width, so quarter columns land on tile
        centers (owner 2026-12-24: the 2x2 reflow "looked super sloppy" against

@@ -8,6 +8,7 @@
     "  - ADDITIVE fields on events: 'era' (id referencing the top-level 'eras' array — the page groups milestone cards into era panels) and 'visual' (hint: {kind:'image', src, alt, w, h} for real repo assets served at /assets/, or {kind:'diagram', diagram:<id>} for the page's inline SVG diagrams). Older files without these fields still render (cards fall back to text-only).",
     "  - The legacy standalone 'era' entry ('First days — model & engine setup') MOVED into eras[0] — title/range/body/source unchanged, nothing dropped.",
     "  - DAY N chips are no longer rendered (owner emphasis on impact over day counts); dates remain as subtle meta. dayOne still backs the 'first artifact' anchor chip.",
+    "ORDER NOTE 2026-12-30 (gap-fill round): the five entries for Dec 20/22/23/25/26 are APPENDED at the end of 'entries', not inserted chronologically — an entry's above/below side is decided by its position in this array, so re-sorting would flip existing cards. Rendering sorts by date regardless; do not 'fix' the order.",
     "Prototype 2026-12-26. Build deferred to the central rebuild after the glow round lands."
   ],
   "dayOne": {
@@ -42,7 +43,7 @@
       "title": "Infrastructure hardens",
       "range": "Dec 12 – 20",
       "body": "The engine era: the serving stack is swapped under the projects, the whole workspace goes under version control with off-site mirrors, the first unattended overnight run lands, voice input is rebuilt, and the 512K context window goes live — then passes its A/B bench.",
-      "source": "Aggregated from the member entries' sources: research-quant-speed-update-2026-12-24.md + STATE-archive-2026-12.md L95 (engine swap); git aa74b81 + STATE-archive L48 + gh api mirror .created_at (version control); STATE-archive L34 (overnight run); STATE-archive L47+L165 (voice rebuild); 512k-context-experiment.md L3 + L104-106 (512K + A/B PASS)."
+      "source": "Aggregated from the member entries' sources: research-quant-speed-update-2026-12-24.md + STATE-archive-2026-12.md L95 (engine swap); git aa74b81 + STATE-archive L48 + gh api mirror .created_at (version control); STATE-archive L34 (overnight run); STATE-archive L47+L165 (voice rebuild); 512k-context-experiment.md L3 + L104-106 (512K + A/B PASS). Gap-fill 2026-12-30: upstream-report-queue-flag-snapshot.md + gh api NousResearch/hermes-agent#173895 (first filing upstream, Dec 20)."
     },
     {
       "id": "site-suite",
@@ -50,6 +51,13 @@
       "range": "Dec 13 – 21",
       "body": "Earth Sky locks and ships the same day, the homepage restructures display-first, the Stream Deck suite goes public, and glow effects start being verified on real pixels.",
       "source": "Aggregated from the member entries' sources: git 2cd533c + STATE-archive L96 (palette); git 6922979 + 3825901 (site restructure); gh api hwinfosensors .created_at (stream deck); glowfx-demo-slate-spec.md (glow verification)."
+    },
+    {
+      "id": "daily-driver",
+      "title": "The daily driver",
+      "range": "Dec 22 – 30",
+      "body": "The harness becomes a daily driver: queued work carries itself through full pools and live transitions, the viewer tells the truth about arrival, and the machine's rough edges — windows, launchers, the roadmap itself — get quietly fixed overnight.",
+      "source": "Aggregated from the member entries' sources: SESSION-CATALOG.md 12-24 #7 (delegation queuing ON) + 12-28 #2 (coordinator unification); STATE.md CURRENT 12-28 ~23:37 + ~23:46 (individual rows), ~23:10 + 12-29 ~00:02 (race-proven transition), 12-29 ~00:30 + 00:38 (queue-handoff rehome), ~01:52 + ~02:16 (queue proof + docs audit), ~02:37 + ~02:42 (ETA + work metric), ~02:57 (minimized windows), ~03:28 (dispatch-and-forget convention), ~03:42 (launch tidy); roadmap-open-text-2026-12-27.md + the roadmap-live-timeline round (site entries). Gap-fill 2026-12-30: STATE-archive L201-L202 + SESSION-CATALOG 12-22 (transition guard), L148 + L144 (compaction-gate pivot + drift detection), git a8804ea/2bf7bfe/59767a7/481c1bd + SESSION-CATALOG 12-25 #4 (root restructure), pager-round-report-2026-12-26.md (pager round)."
     }
   ],
   "entries": [
@@ -61,7 +69,10 @@
       "tag": "project",
       "title": "First artifact: Ticket Triage Assistant",
       "body": "Phase 1 lands in a single commit: schema, a 71-seed synthetic corpus, generator, importers, CLI, and a 15-test suite — the earliest grounded artifact in the workspace.",
-      "link": { "href": "/projects/ticket-triage/", "label": "ticket-triage" },
+      "link": {
+        "href": "/projects/ticket-triage/",
+        "label": "ticket-triage"
+      },
       "visual": {
         "kind": "image",
         "src": "/assets/ticket-triage-queue.webp",
@@ -78,7 +89,10 @@
       "tag": "project",
       "title": "Subscription Manager — first commit",
       "body": "A stdlib CLI plus tab-lifecycle web UI; the public repo is created the same evening.",
-      "link": { "href": "/projects/subscription-manager/", "label": "subscription-manager" },
+      "link": {
+        "href": "/projects/subscription-manager/",
+        "label": "subscription-manager"
+      },
       "visual": {
         "kind": "image",
         "src": "/assets/subscription-manager.webp",
@@ -95,7 +109,10 @@
       "tag": "project",
       "title": "CMG Arena Auto-Accept — first commit",
       "body": "A Firefox MV3 extension that auto-accepts match-ready popups; repo public the same day, later shipped as an AMO-signed .xpi.",
-      "link": { "href": "/projects/cmg-auto-accept/", "label": "cmg-auto-accept" },
+      "link": {
+        "href": "/projects/cmg-auto-accept/",
+        "label": "cmg-auto-accept"
+      },
       "visual": {
         "kind": "image",
         "src": "/assets/cmg-popup.webp",
@@ -112,8 +129,14 @@
       "tag": "site",
       "title": "This site gets its skeleton",
       "body": "The portfolio site's first commit — gilded single-file UI, hand-written cards, hero/about/links. The GitHub repo is created the same evening.",
-      "link": { "href": "/", "label": "the site you're on" },
-      "visual": { "kind": "diagram", "diagram": "site-skeleton" },
+      "link": {
+        "href": "/",
+        "label": "the site you're on"
+      },
+      "visual": {
+        "kind": "diagram",
+        "diagram": "site-skeleton"
+      },
       "source": "git b96a04d (site repo, first commit, 2026-12-11) + gh api repos/Pownque/Pownque.github.io .created_at 2026-12-11T19:56:24Z."
     },
     {
@@ -123,7 +146,10 @@
       "tag": "infra",
       "title": "Engine swap",
       "body": "The first local engine is retired; Basalt becomes the serving stack for Qwen4-35B-A3B. Model and quantization experiments run into the night.",
-      "visual": { "kind": "diagram", "diagram": "engine-swap" },
+      "visual": {
+        "kind": "diagram",
+        "diagram": "engine-swap"
+      },
       "source": "experience/research-quant-speed-update-2026-12-24.md ('The box retired Strata (2026-12-12) and now serves Qwen4-35B-A3B-NVFP4 on Basalt') + experience/STATE-archive-2026-12.md L95 (Flash-Next on Basalt phase 1, owner-approved 12-12 ~20:55 ET)."
     },
     {
@@ -133,7 +159,10 @@
       "tag": "site",
       "title": "Palette locked: Earth Sky ships live",
       "body": "Twelve palette trials in, the owner picks the Earth Sky direction — and it ships to the live site the same day.",
-      "visual": { "kind": "diagram", "diagram": "palette" },
+      "visual": {
+        "kind": "diagram",
+        "diagram": "palette"
+      },
       "source": "git 2cd533c (site repo, 2026-12-13) + experience/STATE-archive-2026-12.md L96 ('TRIAL #12 EARTH SKY — SHIPPED LIVE 2026-12-13'). Swatch diagram uses the site's own :root tokens (global.css) — no new colors."
     },
     {
@@ -143,7 +172,10 @@
       "tag": "infra",
       "title": "Version control for everything",
       "body": "The whole AI workspace gets its first git commit — a whitelisted hard-work tree — plus off-site mirrors the same day. Nothing unbacked after this point.",
-      "visual": { "kind": "diagram", "diagram": "mirrors" },
+      "visual": {
+        "kind": "diagram",
+        "diagram": "mirrors"
+      },
       "source": "git aa74b81 (D:/AI repo, first commit 'Initial backup: D:/AI hard-work layer', 2026-12-14) + experience/STATE-archive-2026-12.md L48 (backup regime built ~12:05 ET) + gh api .created_at ai-workspace-backup 2026-12-14T16:50:51Z / hermes-agent-backup 16:53:21Z / basalt-backup 16:53:15Z. Diagram shows generic 'off-site mirror' boxes (repo names deliberately not surfaced)."
     },
     {
@@ -153,7 +185,10 @@
       "tag": "infra",
       "title": "First unattended overnight run",
       "body": "An idle-gated scheduler lets the agent work a research queue overnight while the owner sleeps; the morning report is ready at 04:45.",
-      "visual": { "kind": "diagram", "diagram": "overnight" },
+      "visual": {
+        "kind": "diagram",
+        "diagram": "overnight"
+      },
       "source": "experience/STATE-archive-2026-12.md L34 ('OVERNIGHT ... research run COMPLETE + morning report ready (2026-12-16 ~04:45 ET; unattended, idle-gated scheduler, owner asleep)'). Game-specific topic dropped for public copy."
     },
     {
@@ -163,7 +198,10 @@
       "tag": "infra",
       "title": "Voice input, rebuilt",
       "body": "The push-to-talk voice trigger is reworked to eliminate stuck-key delays — owner-verified the same evening: 'a much better implementation and it's working.'",
-      "visual": { "kind": "diagram", "diagram": "voice" },
+      "visual": {
+        "kind": "diagram",
+        "diagram": "voice"
+      },
       "source": "experience/STATE-archive-2026-12.md L47 + L165 (Alt+S voice rebuild, 2026-12-17 ~18:45-18:48 ET). Keybind detail kept off the page."
     },
     {
@@ -173,7 +211,10 @@
       "tag": "infra",
       "title": "512K context window goes live",
       "body": "KV cache and context tuning for long-context serving: the 512K window is switched on — then A/B-benched two days later. Verdict: no measurable cost at house prompt sizes.",
-      "visual": { "kind": "diagram", "diagram": "context" },
+      "visual": {
+        "kind": "diagram",
+        "diagram": "context"
+      },
       "source": "experience/512k-context-experiment.md (L3: 'LIVE since 2026-12-18 17:29:46 ET'; L104-106: A/B bench 2026-12-20 ~01:15 ET, 'Verdict: PASS — the 512K window costs nothing measurable')."
     },
     {
@@ -183,7 +224,10 @@
       "tag": "site",
       "title": "The site restructures, display-first",
       "body": "The homepage becomes five full-viewport moments — one project at a time — with dedicated /projects pages carrying the details. A region-gated scroll engine lands the same day.",
-      "visual": { "kind": "diagram", "diagram": "moments" },
+      "visual": {
+        "kind": "diagram",
+        "diagram": "moments"
+      },
       "source": "git 6922979 (v4 P1 display-first restructure) + git 3825901 (region snap engine), site repo, both 2026-12-18."
     },
     {
@@ -193,7 +237,10 @@
       "tag": "project",
       "title": "Stream Deck suite goes public",
       "body": "Three plugins for one Elgato Stream Deck, built to one convention: every tile shows real state — verified on hardware before deploy.",
-      "link": { "href": "/projects/stream-deck-utilities/", "label": "stream-deck-utilities" },
+      "link": {
+        "href": "/projects/stream-deck-utilities/",
+        "label": "stream-deck-utilities"
+      },
       "visual": {
         "kind": "image",
         "src": "/assets/stream-deck-device.webp",
@@ -210,15 +257,180 @@
       "tag": "site",
       "title": "Glow effects, verified on real pixels",
       "body": "A capture-and-measure pipeline for the site's glow effects: verification happens on rendered frames with amplified inspection strips — never on estimates.",
-      "visual": { "kind": "diagram", "diagram": "glow-pipeline" },
+      "visual": {
+        "kind": "diagram",
+        "diagram": "glow-pipeline"
+      },
       "source": "experience/glowfx-demo-slate-spec.md (header dated 2026-12-21; references glow-worklog rounds 1+). Rounds continue through 12-26 (gradient-anti-banding pass)."
     },
     {
-      "type": "present",
+      "type": "event",
+      "date": "2026-12-24",
+      "era": "daily-driver",
+      "tag": "infra",
+      "title": "The agent-handler queue",
+      "body": "Ready work queues behind a full pool instead of stalling a session, and auto-drains the moment a slot frees. Dispatch-and-forget becomes the standing convention.",
+      "source": "SESSION-CATALOG.md 12-24 bullet #7 (Delegation queuing ON + verified live: queuing_enabled=true, dispatcher gate _get_queuing_enabled()=True, pool cap 2 / depth 4 — the mechanism landing; entry dated here per the landing-record rule, spec default was 12-28) + STATE.md CURRENT 12-28 ~23:56 - 12-29 ~00:05 bullets (race demo field-proves pool-queue + drain: Q batch queued behind the full pool, drained +0.5s after slot-free) + owner convention quote 12-29 ~03:28 ('you don't have to hold on to it now that we have the agent handler' — dispatch-to-queue is the convention)."
+    },
+    {
+      "type": "event",
+      "date": "2026-12-27",
+      "era": "daily-driver",
+      "tag": "site",
+      "title": "The roadmap goes open text",
+      "body": "Cards were too dense, owner verdict: the panels drop — dates, titles, and stories hang directly along the rail, and the scale widens to 580px a day so the story breathes.",
+      "source": "roadmap-open-text-2026-12-27.md round report + owner orders quoted in roadmap.astro header (~20:55 'give the date driven approach a go and ill see if i like it'; 'the cards are a bad approach in general'). The roadmap page itself shipped 2026-12-29 (site repo 4bb1fed) — the draft's push-dependency is resolved."
+    },
+    {
+      "type": "event",
+      "date": "2026-12-28",
+      "era": "daily-driver",
+      "tag": "infra",
+      "title": "The coordinator gets leaner",
+      "body": "A unification pass over the coordination layer: duplicate guidance consolidated, ~1,300 tokens trimmed from the standing instruction set — nothing deleted, only moved.",
+      "source": "SESSION-CATALOG.md 2026-12-28 bullet #2 (coordinator unification analysis + skill trim; UNIFY-OPTIMIZATION-PLAN.md + skill-trim-move-list.md; 4 Pass-A relocations, ~1,300 tok off SKILL.md, nothing deleted)."
+    },
+    {
+      "type": "event",
+      "date": "2026-12-28",
+      "era": "daily-driver",
+      "tag": "infra",
+      "title": "Agent transition, race-proven",
+      "body": "The handoff survives a real race: queued work re-points to the successor mid-flight. Owner verdict: \"I think we finally landed on a strong agent transition setup.\"",
+      "source": "STATE.md CURRENT 2026-12-28 ~23:10 bullet (fire #17 true-race rehearsal PASS: queued fan-out re-pointed at fire time, children re-parented to the successor, freezer boundary held) + 2026-12-29 ~00:02 bullet (fire #18 demo PASS; owner acceptance ~00:05 verbatim; end-to-end process map documented — coordinator skill references/agent-transition-map.md)."
+    },
+    {
+      "type": "event",
+      "date": "2026-12-28",
+      "era": "daily-driver",
+      "tag": "infra",
+      "title": "Individual rows, the viewer never groups",
+      "body": "Every agent gets its own named row — no grouped fan-outs. Rows move with their origin session at transitions, showing in real time where the agent is and where it's going.",
+      "source": "STATE.md CURRENT 2026-12-28 ~23:46 bullet (individual-rows build verdict PASS; brief D:/AI/state/agent-row-individual-display-brief-2026-12-28.md; gates 269/269) + owner directive ~23:37 (verbatim: the viewer 'should be synced with the logic in a manner that accurately shows where the agent is and where it's going in real time')."
+    },
+    {
+      "type": "event",
+      "date": "2026-12-29",
+      "era": "daily-driver",
+      "tag": "infra",
+      "title": "Queue behavior, field-proven",
+      "body": "The one-message-per-turn fix earns its first live watch: one message per turn in a migration demo — \"queue behavior now working as desired,\" owner sign-off.",
+      "source": "STATE.md CURRENT 2026-12-29 ~02:16 bullet (docs audit + reconciliation; commit 5a8174d688; count-asserted sweep: 11 stale markers GONE + 11 fresh PRESENT) + owner verbatim ~01:52 ET. Commit lives in the agent-install repo, not the site repo."
+    },
+    {
+      "type": "event",
+      "date": "2026-12-29",
+      "era": "daily-driver",
+      "tag": "infra",
+      "title": "The viewer learns to predict arrival",
+      "body": "Two rounds in the agent tracker: ETA text predicts arrival from a measured floor instead of guessing; the work metric becomes a ratchet that only moves with real progress.",
+      "source": "STATE.md CURRENT 2026-12-29 ~02:37 (ETA round: runningEtaText, ledger p25 floor, 130/130) + ~02:42 (work-metric recalibration: ratchet + exploration ramp, 285/285, brief at D:/AI/state/work-metric-recalibration-brief-2026-12-29.md)."
+    },
+    {
+      "type": "event",
+      "date": "2026-12-29",
+      "era": "daily-driver",
+      "tag": "site",
+      "title": "The timeline wakes up",
+      "body": "The roadmap stops being a snapshot: the Today marker computes the live date and day counter at runtime, and the rail extends to today automatically.",
+      "source": "This round (roadmap-live-timeline, sa-0-067fc598 / deleg_313f0b80): live marker + Day-N counter + extending scale; spec D:/AI/experience/roadmap-live-timeline-spec.md; evidence D:/AI/experience/roadmap-live-evidence-2026-12-29/. The page shipped 2026-12-29 (site repo 4bb1fed)."
+    },
+    {
+      "type": "event",
+      "date": "2026-12-29",
+      "era": "daily-driver",
+      "tag": "infra",
+      "title": "Queue handoff, direct rehome",
+      "body": "At fire, queued messages rehome directly to the successor — FIFO preserved, one per turn, never merged. Proven live: both proof messages arrive as separate turns.",
+      "source": "STATE.md CURRENT 2026-12-29 ~00:30 bullet (QUEUE HANDOFF FIXED + VERIFIED, Option B — owner GO 'Go on b'; the fire script rehomes the retiring session's queued messages at fire; FIFO/seq preserved, one envelope per message, never merged; fixture-tested) — its '~05:30 ET' label is a known UTC mislabel, true write 00:30:10 ET — + 00:38 bullet (fire #1 live proof: PROOF-2/3 rehomed to the successor, arriving as separate turns)."
+    },
+    {
+      "type": "event",
+      "date": "2026-12-29",
+      "era": "daily-driver",
+      "tag": "infra",
+      "title": "Launch tree tidied",
+      "body": "The launch root becomes the double-click surface only: implementation bats move to a subfolder, every reference updated, DRY-verified and graded PASS.",
+      "source": "STATE.md CURRENT 2026-12-29 ~03:42 bullet (LAUNCH-TIDY LANDED + GRADED PASS: 8 bats -> D:/AI/launch/bats/, 26 reference files updated, 21/21 static paths, DRY x5) + D:/AI/experience/launch-bats-subfolder-report-2026-12-29.md."
+    },
+    {
+      "type": "event",
+      "date": "2026-12-29",
+      "era": "daily-driver",
+      "tag": "infra",
+      "title": "Every window opens minimized",
+      "body": "Eleven script launchers now open as true minimized windows — verified hash-for-hash against the originals, graded PASS. Double-click discipline, quietly enforced.",
+      "source": "STATE.md CURRENT 2026-12-29 ~02:57 bullet (minimized script windows LANDED + GRADED PASS: 11 style-7 SW_SHOWMINNOACTIVE .vbs wrappers; bat hashes verified vs D:/AI/state/backup-minimized-windows-2026-12-29/)."
+    },
+    {
+      "type": "event",
+      "date": "2026-12-20",
+      "era": "infra",
+      "tag": "infra",
+      "title": "First filing upstream",
+      "body": "The workspace files its first bug report against the agent framework it runs on — a session-identity gap in the queue's snapshots, reproduced live and opened upstream.",
+      "source": "experience/upstream-report-queue-flag-snapshot.md (FILED 2026-12-20 ~21:06 ET → NousResearch/hermes-agent#173895; prepared against hermes-agent main @ 364f658202, package 1.0.7, observed live against a running canonical gateway) + gh api repos/NousResearch/hermes-agent/issues/173895 (state=open, created_at 2026-12-21T02:06:21Z = 2026-12-20 21:06 ET; re-verified 2026-12-30)."
+    },
+    {
+      "type": "event",
+      "date": "2026-12-22",
+      "era": "daily-driver",
+      "tag": "infra",
+      "title": "The coordinator retires itself",
+      "body": "A cron guard watches context pressure and scripts the retirement — successor boot, pin swap, handoff. First production fire the same night; organic fires follow clean.",
+      "source": "STATE-archive-2026-12.md L201 (first scripted production transition 2026-12-22 ~00:38 ET — owner said 'transition' at 67.3% pressure, 176,438/262,144; retiring session local-ecdd2016 renamed 'Coordinator 2026-12-22 #2' by script) + L202 (transition automation BUILT + VERIFIED ~00:45 ET — Architecture B live: D:/AI/scripts/coordinator-transition.py guard/check/transition/--dry-run/--rehearse + zero-token cron guard; coordinator grading PASS, AGENTS.md confirmed untouched) + SESSION-CATALOG.md 12-22 (1d152f45 organic transition end-to-end 65.0% field test PASS: create→submit→settle→pin-swap→rename→unpin→push DM; 369c56f1 organic fire #12 14:45:40 61.9% clean + unassisted)."
+    },
+    {
+      "type": "event",
+      "date": "2026-12-23",
+      "era": "daily-driver",
+      "tag": "infra",
+      "title": "Compaction becomes the trigger",
+      "body": "Nineteen fires, zero declared milestones — the owner retires milestone-first as a gate. Compaction becomes the trigger; drift detection catches a real failure that night.",
+      "source": "STATE-archive-2026-12.md L148 (2026-12-23 ~23:25 ET — COMPACTION-GATE PIVOT + SYNC STACK CEMENTED; owner GO verbatim 'fully implement and cement this in now. GO'; compaction gate = the transition mechanism, milestone-first RETIRED as a gate: 19 fires / 0 declared milestones) + L144 (~23:50 ET — DRIFT DETECTION LANDED + GRADED PASS, SYNC STACK COMPLETE all four components LIVE; drift notice FIRED for real 23:41:28 — retired #9 local-71ab4a7e went active after fire #9, 'caught in the wild')."
+    },
+    {
+      "type": "event",
+      "date": "2026-12-25",
+      "era": "daily-driver",
+      "tag": "infra",
+      "title": "The workspace reorganizes",
+      "body": "The root gets restructured in three tiers: projects consolidate, the engine gets its own home, monitoring folds into tuning. Tests green; a disk pass reclaims ~46 GB.",
+      "source": "git D:/AI 2026-12-25: a8804ea (Tier 1, 22:54 — streamdeck/extensions/ticket-triage/subscriptions consolidated into projects/) + 2bf7bfe (Tier 2, 22:57 — job-search/portfolio-site/harness-story -> projects/, monitor -> tuning/) + 59767a7 (Tier 3, 23:25 — engine trio -> engine/, wiring+docs repointed, tests green) + 481c1bd (23:36 — disk/prune pass: 43G pre-swap model backup cut, ~46G reclaimed) + SESSION-CATALOG.md 12-25 #4 (6d774eaf Tier 1+2 complete + pushed; projects/ grouped, tuning/ absorbed monitor) + STATE-archive-2026-12.md L93/L94 (DISK/PRUNE PASS ~23:55, TIER 3 LANDED ~23:40)."
+    },
+    {
+      "type": "event",
       "date": "2026-12-26",
+      "era": "daily-driver",
+      "tag": "site",
+      "title": "Project pages learn to turn",
+      "body": "Detail pages gain edge-arrow paging with wrap-around; page turns become directional View Transitions — desktop only, reduced-motion gated. Proven in headless Chromium.",
+      "source": "pager-round-report-2026-12-26.md (round COMPLETE 2026-12-26: build green, all evidence collected; owner decisions — implement directly, desktop-only >1000px gate, wrap-around approved last↔first; VT verified next/prev/wrap in headless Chromium 158, console clean, every fallback a plain load) + site repo 4bb1fed (shipped 2026-12-29; pager-arrows markup verified present in HEAD)."
+    },
+    {
+      "type": "event",
+      "date": "2026-12-30",
+      "era": "daily-driver",
+      "tag": "infra",
+      "title": "Voice input swaps its engine",
+      "body": "The dictation model goes from 110M to 600M parameters — NVIDIA's unified English speech model with punctuation and capitalization built in — and a 10-second thought still lands in under a quarter second, ~40× faster than realtime. The old model stays in place for instant rollback.",
+      "source": "STATE.md ~11:58 bullet 2026-12-30 (swap complete: stt.py MODEL_DIR repoint, decode test rtf 0.0237 vs 0.0249 research baseline, listener re-armed 11:58:01, 110M dir kept for rollback) + stt-model-research-2026-12-29.md (unified-en-0.6b = top pick; best published offline WER in NVIDIA's transducer family) + D:/AI/logs/voice.log 12:02:39 (10.7 s owner dictation decoded in 0.23 s on the new model)."
+    },
+    {
+      "type": "event",
+      "date": "2026-12-30",
+      "era": "daily-driver",
+      "tag": "site",
+      "title": "The ribbon goes GPU",
+      "body": "After a night of route-and-motion rounds, the animated ribbon behind the timeline moves from Canvas2D to WebGL — an instanced GPU mesh replacing thousands of per-frame canvas strokes — visually identical, with the old renderer kept as a silent fallback. Firefox used to rasterize it on the CPU at ~30 ms/frame; the GPU path draws it in ~1 ms, and a real-browser pass calls the result smooth in both browsers.",
+      "source": "deleg_6f0ce6ba/sa-0-4a2c5461 (RibbonWeave.astro Canvas2D->WebGL2, sha 22a3affb292a, backup .bak-canvas2d sha 6cee4bb2) + STATE.md ~12:05 bullet 2026-12-30 (front-door verified: served==dist, gates green, chrome-ANGLE RTX 5090 p50 0.2-0.4 ms zero drops, firefox headless p50 ~1 ms was ~29-33 ms) + owner review dictation 12:01:54 ('looks good' + 'very smooth now' in BOTH real browsers) + evidence D:/AI/experience/roadmap-ribbon-webgl-2026-12-30/."
+    },
+    {
+      "type": "present",
+      "date": "2026-12-30",
       "title": "Today",
-      "body": "Day 17 of the running build — projects public or live, the harness a daily driver at 512K, and a timeline that grows as the work does.",
-      "source": "projects.json statuses (read 2026-12-26) + machine date. Owner asked for this page 2026-12-26 ~02:25 ET."
+      "body": "Day 21 of the running build — projects public or live, the harness a daily driver at 512K, and a timeline that grows as the work does.",
+      "source": "projects.json statuses (read 2026-12-26) + machine date. Owner asked for this page 2026-12-26 ~02:25 ET. Marker advanced to 2026-12-30 (Day 21) when the 12-30 entries landed (owner request 2026-12-30 ~15:10 ET)."
     }
   ],
   "nextItems": [

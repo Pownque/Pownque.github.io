@@ -3,22 +3,35 @@
     "name": "Ticket Triage Assistant (Legacy)",
     "tagline": "AI-assisted IT ticket triage with a golden-set eval harness",
     "status": "v1 complete — alpha-0.0.3",
-    "stack": ["Python 3 stdlib", "SQLite", "local LLM (OpenAI-compatible)"],
+    "stack": [
+      "Python 3 stdlib",
+      "SQLite",
+      "local LLM (OpenAI-compatible)"
+    ],
     "highlights": [
       "183 tests, ~9 s, no network",
       "priority-exact 31.6% → 68.4% via one prompt iteration",
       "zero-dependency gilded dashboard"
     ],
-    "topics": ["helpdesk", "llm", "eval"],
+    "topics": [
+      "helpdesk",
+      "llm",
+      "eval"
+    ],
     "featured": true,
-    "order": 4
+    "order": 5
   },
   "ai-harness": {
     "private": true,
     "name": "Archimedes",
     "tagline": "A local-first personal AI agent on one dedicated workstation — local inference engine, idle-gated scheduler, voice input, and evals, operated as one system",
     "status": "active — daily driver",
-    "stack": ["Hermes Agent", "Basalt (local LLM engine)", "Python 3 stdlib", "Windows batch / PowerShell"],
+    "stack": [
+      "Hermes Agent",
+      "Basalt (local LLM engine)",
+      "Python 3 stdlib",
+      "Windows batch / PowerShell"
+    ],
     "deepdive": "#harness",
     "highlights": [
       "444.8–552.8 tok/s decode on a local RTX 5090 bench (195–4,605-token prompts, engine 0.7.2)",
@@ -27,7 +40,38 @@
       "24/7 ops loop: idle-gated task scheduler, state handoff file, 7 recurring cron jobs",
       "Every AI capability ships with a measurement pass; every external claim lands in a citation ledger"
     ],
-    "topics": ["local-llm", "ai-agents", "automation", "windows"],
+    "topics": [
+      "local-llm",
+      "ai-agents",
+      "automation",
+      "windows"
+    ],
+    "featured": false,
+    "order": 1
+  },
+  "hermes-tui-patch-pack": {
+    "name": "Hermes TUI Patch Pack",
+    "tagline": "An idempotent patch pack that turns a stock hermes-agent v1.0.7 install into the gilded/patched TUI experience",
+    "status": "public — v1.0.7 pin · tag pack-v1.0.7-r1",
+    "stack": [
+      "TypeScript",
+      "Ink / React (ui-tui)",
+      "Python 3 (applier + gateway)"
+    ],
+    "highlights": [
+      "66 file-level operations — 58 new files, 109 modified tracked files, 1 deletion — over 7 ordered rounds",
+      "Idempotent applier — dry-run by default, fail-loud at drift, revert-safe per round",
+      "Gilded theme, agent-tracker delegation pane, footer telemetry, queued-ETA",
+      "Pinned to hermes-agent v1.0.7 · Windows-verified acceptance battery"
+    ],
+    "topics": [
+      "hermes-agent",
+      "tui",
+      "patch-pack",
+      "typescript",
+      "ink",
+      "gilded-theme"
+    ],
     "featured": false,
     "order": 2
   },
@@ -35,59 +79,94 @@
     "name": "CMG Arena Auto-Accept",
     "tagline": "Firefox extension that auto-accepts the match-ready popup — never lose a match to the 30-second timer",
     "status": "shipped — AMO-signed .xpi, Firefox 140+",
-    "stack": ["Vanilla JS", "MV3 WebExtension", "MutationObserver"],
+    "stack": [
+      "Vanilla JS",
+      "MV3 WebExtension",
+      "MutationObserver"
+    ],
     "highlights": [
       "Selectors verified against the live site bundle",
       "Reuses the site's own accept flow — no synthetic events",
       "Text fallback survives markup renames; debounced re-clicks",
       "Signed .xpi distributed via GitHub Releases — anonymous download, published sha256, about:addons install"
     ],
-    "topics": ["firefox", "webextension", "automation"],
+    "topics": [
+      "firefox",
+      "webextension",
+      "automation"
+    ],
     "featured": false,
-    "order": 3
+    "order": 4
   },
   "subscription-manager": {
     "name": "Subscription Manager (Legacy)",
     "tagline": "Zero-dependency subscription tracker with a stdlib web UI",
     "status": "live — tab-tied server lifecycle",
-    "stack": ["Python 3 stdlib", "SQLite", "vanilla JS"],
+    "stack": [
+      "Python 3 stdlib",
+      "SQLite",
+      "vanilla JS"
+    ],
     "highlights": [
       "No pip installs — http.server + sqlite3 only",
       "Server stops ~7 s after the last browser tab closes",
       "Heartbeat, goodbye beacon, and crash backstop verified in-browser"
     ],
-    "topics": ["stdlib", "web-ui", "subscriptions"],
+    "topics": [
+      "stdlib",
+      "web-ui",
+      "subscriptions"
+    ],
     "featured": false,
-    "order": 5
+    "order": 6
   },
   "Comfy-Sunset": {
     "name": "Comfy-Sunset (Legacy)",
     "tagline": "OG Spicetify theme — a warm-sunset color rework of Comfy-Shadow with five schemes; credited contributor to the live Comfy overhaul",
     "status": "public — Spicetify theme, 5 color schemes",
-    "stack": ["Spicetify", "SCSS/CSS", "JavaScript"],
+    "stack": [
+      "Spicetify",
+      "SCSS/CSS",
+      "JavaScript"
+    ],
     "highlights": [
       "Five schemes — Sunset, Shadow, Neon, Forest, Sakura (previews in the repo)",
       "Listed contributor to Comfy-Themes/Spicetify (810★) — the live overhaul ships a Sunset scheme (README + color.ini)",
       "SCSS source compiled to CSS; Spicetify manifest + color.ini install",
       "Built on credited foundations: Comfy (NYRI4) + Comfy-Shadow (ohitsom)"
     ],
-    "topics": ["spicetify", "theme", "css", "spotify"],
+    "topics": [
+      "spicetify",
+      "theme",
+      "css",
+      "spotify"
+    ],
     "featured": false,
-    "order": 6
+    "order": 7
   },
   "stream-deck-utilities": {
     "private": true,
     "name": "Stream Deck Utilities",
     "tagline": "Three sideloaded Stream Deck plugins for this workstation — state-aware toggles and live hardware-sensor tiles, verified on the physical deck",
     "status": "live — 3 sideloaded plugins",
-    "stack": ["@elgato/streamdeck SDK", "Node.js", "SVG tile rendering", "Windows automation"],
+    "stack": [
+      "@elgato/streamdeck SDK",
+      "Node.js",
+      "SVG tile rendering",
+      "Windows automation"
+    ],
     "highlights": [
       "State-aware tiles — color per on/off, an explicit OFFLINE state when the data source is down, transient busy feedback",
       "Live HWiNFO sensor tiles — 2 s registry poll with per-tile image dedupe, clean-room SVG renderer under test coverage",
       "Dynamic vendor-aware colors — CPU/GPU vendor detection drives tile palettes; property inspector with live sensor dropdown and preview"
     ],
-    "topics": ["stream-deck", "elgato", "automation", "windows"],
+    "topics": [
+      "stream-deck",
+      "elgato",
+      "automation",
+      "windows"
+    ],
     "featured": false,
-    "order": 1
+    "order": 3
   }
 }
