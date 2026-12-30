@@ -50,8 +50,14 @@
 // COORDINATOR DEFAULTS (flagged for owner review at landing): streak
 // lifetime ~0.8-1.6s; thin bright head + fading tail (12 tapered capsule
 // sub-segments, alpha ~ (1-s)^1.7 along the tail, low peak alpha 0.55,
-// head-segment boost); slight angle variance (travel direction ~90 deg
-// +/-26 deg — "cross at any point from top to bottom"); travel length
+// head-segment boost); DIRECTION (owner 12-30 ~16:45, verbatim: "Currently
+// it seems as though the shooting stars are mostly going in the downward
+// direction. I would like if they went left and right as well, but they
+// should avoid going in the upward direction. They should have a downward
+// bias though because the idea is that they are going down towards the
+// planet below."): deviation from straight-down, sign 50/50 L/R, magnitude
+// 90*u^1.6 power-law (steep/down majority, near-horizontal tail; dy =
+// sin(ang) > 0 always; K = bias knob); travel length
 // scales with the viewport (~0.28-0.5 of min(vw,vh), clamped 140-640px);
 // palette from the site's warm-white/gilded direction — head warm white
 // rgb(255,247,226) drifting to soft gold rgb(255,238,198) at the tail
@@ -194,7 +200,13 @@ const { avoid = '' } = Astro.props; // per-page avoidance selectors (comma-separ
       const minDim = Math.min(vw, vh);
       for (const sc of SCALES) {
         for (let t = 0; t < 48; t++) {
-          const ang = (90 + rand(-26, 26)) * Math.PI / 180; // top->bottom +/- variance
+          // DIRECTION (owner 12-30 ~16:45): left+right sweeps with a downward
+          // bias (falling toward the planet below), never upward. Deviation
+          // from straight-down, sign 50/50 L/R, magnitude 90*u^1.6 power-law
+          // (steep/down majority, near-horizontal tail). ang in (0,180) =>
+          // dy = sin(ang) > 0 always. K=1.6 = bias knob (higher = steeper).
+          const dev = (Math.random() < 0.5 ? -1 : 1) * 90 * Math.pow(Math.random(), 1.6);
+          const ang = (90 + dev) * Math.PI / 180;
           const dx = Math.cos(ang), dy = Math.sin(ang);
           const L = Math.max(140 * sc, Math.min(640, rand(0.28, 0.5) * minDim * sc));
           const tailLen = Math.min(170 * sc, L * 0.65);
