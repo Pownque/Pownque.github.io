@@ -694,8 +694,25 @@
   // phone orientation) — so the two sets hold equal values today. The
   // split is the owner-sanctioned divergence point: per-orientation
   // tuning is a one-line edit here.
-  const MOB_PACE_PORTRAIT  = { taperF: 0.33, x0: 60, x1: 60 };
-  const MOB_PACE_LANDSCAPE = { taperF: 0.33, x0: 60, x1: 60 };
+  // HEAD-FADE round (owner directive 2026-12-31 ~14:35 ET): "make the
+  // white to violet fade at the head of the ribbon shorter on the mobile
+  // version of the site for both the Portrait and landscape Orientations,
+  // Just because there is less of the ribbon viewable at one time, given
+  // the scale of the roadmap. Currently you just mostly see the white part
+  // and very little of the violet in the ribbon." MECHANISM: the chase
+  // boost gaussian (SIG_BOOST = 0.022 u) is ~300px of sigma at phone
+  // scroll widths (~0.77*W portrait) — the WHOLE visible mesh sits within
+  // ~1 sigma of the head, so chaseLerp keeps every column near-white and
+  // the violet body never gets screen share. sigF re-anchors the boost
+  // width to the SCREEN exactly like taperF above (desktop ratio anchor):
+  // SIG_BOOST*spanX ~ 318px of sigma on a 2560px screen ~ 0.124*W.
+  // sigF = 0.12 -> sigma ~ 47px portrait / ~101px landscape: white reads
+  // as a SHORT head accent at the tip, the violet body dominates the
+  // visible ribbon, one formula for both orientations. Desktop keeps
+  // SIG_BOOST bit-for-bit (the swap lands in cacheGeometry beside
+  // taperEnd; boost() is ONE closure shared by draw()/drawGL()).
+  const MOB_PACE_PORTRAIT  = { taperF: 0.33, x0: 60, x1: 60, sigF: 0.12 };
+  const MOB_PACE_LANDSCAPE = { taperF: 0.33, x0: 60, x1: 60, sigF: 0.12 };
 
   // ---- ORGANIC-ROUND tunables KEPT (owner critique 2026-12-30 ~03:30 ET;
   // the organic motion is what makes the ribbon "naturally ebb and flow"):
@@ -771,6 +788,11 @@
   // desktop — and before the first cache pass — every read is bit-identical
   // to the old const references.
   let taperEnd = TAPER_END;   // leading-edge alpha taper (fraction of path)
+  let sigBoost = SIG_BOOST;   // chase-boost gaussian width (fraction of path)
+                              // — HEAD-FADE mobile swap (sigF*W/spanX, set in
+                              // cacheGeometry beside taperEnd; the initializer
+                              // IS the desktop const, so desktop + pre-cache
+                              // reads stay bit-identical)
   let isMobile = false;       // <=1000px gate result (head-mapping swap)
   let mobHeadX0 = 0;          // MOBILE-PACING head margins (screen-x px):
   let mobHeadX1 = 0;          // g(p) = x0 + p*(W - x0 - x1); cacheGeometry
@@ -782,7 +804,11 @@
   const env = (u, extent) => smooth((extent - u) / taperEnd);
   const boost = (u, uc) => {
     const d = u - uc;
-    return Math.exp(-(d * d) / (2 * SIG_BOOST * SIG_BOOST));
+    // sigBoost, NOT SIG_BOOST: the mobile HEAD-FADE swap (cacheGeometry)
+    // narrows the gaussian to sigF*W px of sigma so the white head reads as
+    // a short accent; on desktop sigBoost === SIG_BOOST (identical double)
+    // and this expression tree is bit-for-bit the old one.
+    return Math.exp(-(d * d) / (2 * sigBoost * sigBoost));
   };
   const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
   const chaseLerp = (b) => b > 0.02
@@ -975,6 +1001,13 @@
     // (the isMobile branch doesn't run there).
     const pace = (PORTRAIT_MQ && PORTRAIT_MQ.matches) ? MOB_PACE_PORTRAIT : MOB_PACE_LANDSCAPE;
     taperEnd = mob ? (pace.taperF * W) / spanX : TAPER_END;
+    // HEAD-FADE boost-width swap (same pattern, same cache pass): mobile
+    // narrows the chase gaussian to pace.sigF * W px of sigma (white = short
+    // head accent, violet body dominates — owner ~14:35 ET directive; the
+    // MOB_PACE_* sigF note carries the derivation); desktop keeps SIG_BOOST
+    // bit-for-bit. boost() is ONE closure shared by draw()/drawGL(), so the
+    // narrowed width flows to BOTH renderers from this single swap.
+    sigBoost = mob ? (pace.sigF * W) / spanX : SIG_BOOST;
     mobHeadX0 = pace.x0;
     mobHeadX1 = pace.x1;
     WID = Math.max(WID_MIN, Math.min(WID_MAX, H * WID_F));
