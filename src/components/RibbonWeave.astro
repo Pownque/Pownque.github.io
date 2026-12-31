@@ -72,6 +72,28 @@
 // the pixel-identity the owner asked for, and the gates demand no idle-rAF
 // when settled. Shimmer is a listed iteration hook (additive-only layer,
 // path state stays scroll-pure).
+// ADDENDUM (MOBILE-PACING round, owner directives 2026-12-31 ~00:27 +
+// ~03:47 ET): "keeps the head of the ribbon functionally in the frame in
+// both vertical and horizontal orientations while sweeping from left to
+// the right side of the screen gradually throughout the scrolling of the
+// timeline" / "a custom key timing that only loads in the portrait view,
+// separate from the key timing ... in the desktop version." The 17:44
+// mobile pin (extent=uVisMax — head static at the window's right edge,
+// band spanning the full window, weave texture gliding through) is
+// REPLACED on mobile by a HEAD SWEEP: g(p) = mobHeadX0 + p*(W - mobHeadX0
+// - mobHeadX1), LINEAR in p (rekey2 lesson: monotonic constant screen
+// velocity, no kink/dart/backstep), mapped back to path-u through the
+// window identity x = pathX0 + u*spanX - scrollLeft. Orientation-scoped
+// key timing: PORTRAIT_MQ picks the pacing set at cache time (re-
+// evaluated on EVERY cache pass — resize/RO/rotation — mirroring
+// MOBILE_MQ); the taper becomes a screen-width fraction (the 17:44
+// sliver diagnosis: 0.02 of path ~= 70% of a 390px screen; desktop's
+// taper-to-screen ratio ~0.33 is the anchor). Desktop branch untouched —
+// sToU(p*arcTotal) + TAPER_END bit-for-bit (byte-identical gate).
+// fade/onsetS stay gated to exactly 1 on mobile (17:44 + onset-A5
+// parity); scrollLeft=0 -> extent=0 -> stowed (exact unwind). Pure
+// f(scrollLeft) throughout. Grounding: D:/AI/experience/roadmap-mobile-
+// ribbon-pacing-2026-12-31/ (BUILD-SPEC + harness/out captures + REPORT).
 //
 // FLOW SEMANTICS: draw-in retraction (spec option 1). The fabric extends
 // along the path as p advances; the leading edge carries the HeroLoop chase
@@ -604,6 +626,12 @@
   // value below is a pure f(u)/f(H) constant — no time/random/state.
   const MOBILE_MQ = (typeof window.matchMedia === 'function')
     ? window.matchMedia('(max-width: 1000px)') : null;
+  // MOBILE-PACING round (owner directives 2026-12-31 ~00:27 + ~03:47 ET):
+  // orientation-scoped head pacing — the portrait key-timing set is picked
+  // at cache time and re-evaluated on EVERY cache pass (resize /
+  // ResizeObserver / rotation), mirroring the MOBILE_MQ pattern above.
+  const PORTRAIT_MQ = (typeof window.matchMedia === 'function')
+    ? window.matchMedia('(orientation: portrait)') : null;
   const MOB_Y0_F = 0.58;       // bottom-left anchor y (fraction of H)
   const MOB_Y1_F = 0.40;       // top-right anchor y (fraction of H)
   const MOB_SAG_F = 0.05;      // garland sag at mid-path (fraction of H)
@@ -613,33 +641,61 @@
   const MOB_UNDA_A2_F = 0.032; // medium undulation amplitude (fraction of H)
   const MOB_W_CYC1 = 10;       // slow weave cycles/path (~1.37k px wl)
   const MOB_W_CYC2 = 20;       // fast weave cycles/path (~680 px wl)
-  // MOBILE tail re-parameterization. The ribbon's leading edge (tip) traces
-  // screen_x = -TAIL_OVER + p*(W - 60 + TAIL_OVER) over scroll progress
-  // p:0->1 (derivation: tip = pathX0 + extent*spanX - scrollLeft, extent~p,
-  // spanX-maxScroll = W-60+TAIL_OVER). Desktop (W>=1001): the sweep is wide,
-  // tip enters screen by p~0.08 and the band grows to ~96% width. A 390px
-  // phone with the desktop TAIL_OVER=120 leaves the tip OFF-SCREEN-LEFT
-  // until p = 120/(390+60) = 0.27 — the ribbon is COMPLETELY ABSENT for the
-  // first quarter of the sequence (owner video: "off screen ... mainly at the
-  // start"; confirmed by capture: zero ribbon pixels at 10%/25% scroll).
-  // MOB_TAIL_OVER=0 pins the tip to screen_x = p*(W-60) >= 0 for ALL p —
-  // on-screen from the first scroll — and the band's LEFT end still rides
-  // off-screen (path origin u=0 sits at screen x = -scrollLeft < 0 once
-  // scrolled), so the tail stays clipped by the screen edge (organic-round
-  // item 1 preserved; no hard ribbon end at the border). Desktop pathX0
-  // stays -TAIL_OVER, bit-identical.
+  // MOBILE tail re-parameterization + head sweep (MOBILE-PACING round).
+  // The path origin sits at content x = -MOB_TAIL_OVER = 0, so the band's
+  // LEFT end rides off-screen (the u=0 terminus sits at screen x =
+  // -scrollLeft < 0 once scrolled — clipped by the screen edge;
+  // organic-round item 1 preserved; no hard ribbon end at the border).
+  // The leading edge (tip) traces the MOBILE-PACING sweep g(p) =
+  // mobHeadX0 + p*(W - mobHeadX0 - mobHeadX1) over scroll progress
+  // p:0->1 (derivation: tip = pathX0 + extent*spanX - scrollLeft with
+  // extent = (g(p) + scrollLeft - pathX0)/spanX) — on-screen from the
+  // first scroll (g(0) = mobHeadX0 = 60 > 0; the owner's 17:00 ET
+  // "off screen ... mainly at the start" complaint stays fixed — the
+  // desktop TAIL_OVER=120 left the tip OFF-SCREEN-LEFT until p =
+  // 120/(390+60) = 0.27 on a phone: the ribbon COMPLETELY ABSENT for the
+  // first quarter of the sequence). Desktop pathX0 stays -TAIL_OVER,
+  // bit-identical.
   const MOB_TAIL_OVER = 0;
-  // MOBILE leading-edge taper. Desktop TAPER_END (0.065 = 847px of path) is
-  // tuned for a band that grows to ~1300px; on a phone the whole visible
-  // window is only W+2*MARGIN ~ 570px, so a desktop-width taper would crush
-  // the band's alpha to ~0 everywhere (env multiplies the chase boost too —
-  // see the render passes). With the head pinned to the window's right edge
-  // (extent=uVisMax, below), a 0.02 taper (~260px) leaves the left ~310px of
-  // the window at env=1 (full-bright fabric) and dissolves the last ~260px
-  // into the leading edge, where boost*env still peaks ~200px behind the tip
-  // — so the additive chase bloom stays ON-screen at the leading edge. Pure
-  // f(orientation) constant; desktop keeps TAPER_END bit-for-bit.
-  const MOB_TAPER_END = 0.02;
+  // MOBILE leading-edge taper — SCREEN-WIDTH SCALED (MOBILE-PACING round,
+  // owner directives 2026-12-31 ~00:27 + ~03:47 ET). The 17:44 value
+  // (MOB_TAPER_END=0.02 of path ~= 270px at phone scroll widths) existed
+  // to serve the PINNED head (extent=uVisMax): with the head static at
+  // the window's right edge it dissolved only the last ~270px — ~70% of
+  // a 390px screen (the sliver diagnosis in the BUILD-SPEC: the visible
+  // band a thin strip inside the leading-edge taper — "the ribbon reads
+  // as absent"). The pinned head is REPLACED by the g(p) sweep, so the
+  // taper is re-anchored to the SCREEN: desktop's taper-to-screen ratio
+  // is the anchor — TAPER_END*spanX ~ 847px of path on a 2560px screen
+  // ~ 0.33*W. Mobile taperEnd = pace.taperF * W / spanX (u-units;
+  // recomputed per cache pass from the live W + spanX): portrait 390 ->
+  // ~129px, landscape 844 -> ~279px, 926 -> ~306px. Pure
+  // f(orientation, viewport), cache time — determinism intact; desktop
+  // keeps TAPER_END bit-for-bit.
+  // MOBILE head-pacing key-timing sets (orientation-scoped — owner
+  // ~03:47 ET: "a custom key timing that only loads in the portrait
+  // view, separate from the key timing ... in the desktop version";
+  // ~00:27 ET: "different pacing for the vertical and horizontal display
+  // on Mobile"). PORTRAIT_MQ picks the set at cache time (re-evaluated
+  // on EVERY cache pass — resize / RO / rotation — mirroring MOBILE_MQ).
+  // g(p) = x0 + p*(W - x0 - x1), LINEAR in p (rekey2 lesson: monotonic
+  // constant screen velocity, no kink/dart/backstep), mapped to path-u
+  // by the window identity x = pathX0 + u*spanX - scrollLeft. x1 =
+  // PATH_X1_MARGIN: at p=1 the head lands exactly on the route terminus
+  // (extent=1) — the ribbon finishes at the screen's right side. x0=60
+  // keeps head + glow body in-frame at the first scroll: measured glow
+  // reach past the tip is ~30px (alpha>=24) to ~60px (alpha>=8 — the
+  // chase halo mid-lobe), so 60px holds the visible glow whole at x=0
+  // (only the faintest outer wash clips — hero-style edge bleed).
+  // MEASURED (harness/out pace_scan before/after series, 390x844 +
+  // 844x390 + 926x428): one formula serves both orientations with the
+  // same readability profile — taper and band width both scale with W,
+  // and the glow body is sized by min(W,H) (390-428px in every shipped
+  // phone orientation) — so the two sets hold equal values today. The
+  // split is the owner-sanctioned divergence point: per-orientation
+  // tuning is a one-line edit here.
+  const MOB_PACE_PORTRAIT  = { taperF: 0.33, x0: 60, x1: 60 };
+  const MOB_PACE_LANDSCAPE = { taperF: 0.33, x0: 60, x1: 60 };
 
   // ---- ORGANIC-ROUND tunables KEPT (owner critique 2026-12-30 ~03:30 ET;
   // the organic motion is what makes the ribbon "naturally ebb and flow"):
@@ -716,6 +772,9 @@
   // to the old const references.
   let taperEnd = TAPER_END;   // leading-edge alpha taper (fraction of path)
   let isMobile = false;       // <=1000px gate result (head-mapping swap)
+  let mobHeadX0 = 0;          // MOBILE-PACING head margins (screen-x px):
+  let mobHeadX1 = 0;          // g(p) = x0 + p*(W - x0 - x1); cacheGeometry
+                              // fills per the orientation-scoped pace set
   // alpha envelope: soft dissolve at the leading edge (u = extent). The
   // start-edge taper is gone for ALL modes (NATURAL ROUND): the tail origin
   // sits off-screen left (TAIL_OVER — clipped by the screen edge), so the
@@ -891,12 +950,12 @@
     // correctly. Pure f(u)/f(H) constants — the scroll-pure determinism
     // contract is untouched.
     const mob = MOBILE_MQ ? MOBILE_MQ.matches : false;
-    // head-mapping + taper swaps (see the isMobile / taperEnd decls and the
-    // extent computation in draw()/drawGL()): mobile pins the head to the
-    // window's right edge with a short taper; desktop keeps the arc-length
-    // head + full taper. Both are pure f(orientation) — determinism intact.
+    // head-mapping + taper swaps (see the isMobile / taperEnd / mobHeadX*
+    // decls and the extent computation in draw()/drawGL()): mobile sweeps
+    // the head left->right in-frame on the orientation-scoped pace set
+    // (MOBILE-PACING round); desktop keeps the arc-length head + full
+    // taper. Both are pure f(orientation) — determinism intact.
     isMobile = mob;
-    taperEnd = mob ? MOB_TAPER_END : TAPER_END;
     // path x span (content coords): the tail ORIGIN sits off-screen left
     // (content x = -TAIL_OVER; the mesh runs past the viewport edge and is
     // clipped by the screen — organic-round item 1, now universal) and the
@@ -906,6 +965,18 @@
     // MOB_TAIL_OVER const above).
     pathX0 = mob ? -MOB_TAIL_OVER : -TAIL_OVER;
     spanX = Math.max(1, scrollW - PATH_X1_MARGIN - pathX0);
+    // MOBILE-PACING key timing (orientation-scoped — owner ~03:47 ET):
+    // PORTRAIT_MQ picks the set HERE at cache time, re-evaluated on EVERY
+    // cache pass (resize / ResizeObserver / rotation) — the MOBILE_MQ
+    // pattern. taperEnd becomes the screen-width fraction (sliver fix —
+    // the MOB_PACE_* note); the margins key g(p) in draw()/drawGL().
+    // resize() guards W>0 before calling this, so the division is safe.
+    // Desktop: TAPER_END bit-for-bit; the pacing vars are never read
+    // (the isMobile branch doesn't run there).
+    const pace = (PORTRAIT_MQ && PORTRAIT_MQ.matches) ? MOB_PACE_PORTRAIT : MOB_PACE_LANDSCAPE;
+    taperEnd = mob ? (pace.taperF * W) / spanX : TAPER_END;
+    mobHeadX0 = pace.x0;
+    mobHeadX1 = pace.x1;
     WID = Math.max(WID_MIN, Math.min(WID_MAX, H * WID_F));
     if (mob) {
       routeSag = H * MOB_SAG_F;
@@ -1133,25 +1204,30 @@
     // monotonic in u; canvas x = content x - scrollLeft)
     const uVisMin = (track.scrollLeft - MARGIN - pathX0) / spanX;
     const uVisMax = (track.scrollLeft + W + MARGIN - pathX0) / spanX;
-    // MOBILE-VARIANT head mapping (owner mobile-ribbon directive 2026-12-30
-    // ~17:00 ET): desktop weaves the head in via arc length — sToU(max(p,
-    // FLOOR)) — so the tip sweeps the screen and the band GROWS from the
-    // left. On a ~390px phone that sweep is only W-60px wide, so through
-    // most of the sequence the visible band is a narrow sliver sitting in
-    // the leading-edge taper (env->0 near the tip, bright tail off-screen
-    // left) — the ribbon reads ABSENT (owner video: "off screen ... mainly
-    // at the start"; confirmed by capture: no band at 10%/25% scroll).
-    // Mobile instead pins the head to the window's RIGHT edge (extent=
-    // uVisMax, capped at the route terminus u=1): the band spans the FULL
-    // visible window at every scrollLeft>0 — no off-screen gap, ever — the
-    // leading edge + chase bloom ride the right edge, and the weave reads
-    // as the window travelling the route (y flows) through the raised
-    // harmonics. scrollLeft=0 still FULLY STOWS (extent=0 -> u1<=u0
-    // early-out; START-SEQUENCE FIX preserved: the band appears instantly
-    // at its full window-spanning size on the first scroll). extent stays
-    // pure f(scrollLeft); the mobile branch above is the unchanged twin —
-    // desktop (isMobile=false) carries the smooth-emergence ramp noted
-    // below (owner 2026-12-31 ~00:15 ET revision).
+    // MOBILE-VARIANT head mapping — MOBILE-PACING sweep (owner directives
+    // 2026-12-31 ~00:27 + ~03:47 ET; full history in the header ADDENDUM).
+    // Desktop weaves the head in via arc length — sToU(p * arcTotal) — so
+    // the tip sweeps the screen and the band GROWS from the left. The 17:44
+    // mobile branch instead pinned the head to the window's RIGHT edge
+    // (extent=uVisMax): the band spanned the full window at every
+    // scrollLeft>0 but the head never moved — the owner's ruling: "it
+    // statically places the ribbon and just glides the white effect across
+    // the statically placed ribbon ... lazy." Mobile now SWEEPS: the head
+    // target screen-x is g(p) = mobHeadX0 + p*(W - mobHeadX0 - mobHeadX1)
+    // — LINEAR in p (rekey2 lesson: monotonic constant screen velocity, no
+    // kink/dart/backstep; "sweeping from left to the right side of the
+    // screen gradually throughout the scrolling of the timeline") — mapped
+    // back to path-u through the window identity x = pathX0 + u*spanX -
+    // scrollLeft: extent = (g(p) + scrollLeft - pathX0) / spanX. The
+    // orientation-scoped pace set (cacheGeometry: PORTRAIT_MQ picks it)
+    // holds the margins; x1 = PATH_X1_MARGIN lands the head exactly on the
+    // route terminus at p=1, x0 = 60 keeps head + glow body in-frame from
+    // the first scroll (measured glow reach ~30-60px past the tip). The
+    // band behind the head: tail end rides off-screen left (u0 clip —
+    // organic item 1); the leading edge dissolves over the SCREEN-WIDTH
+    // taper (taperEnd = pace.taperF*W/spanX — the 17:44 sliver fix: the
+    // old 0.02-of-path taper was ~70% of a 390px screen). scrollLeft=0
+    // still FULLY STOWS (extent=0 -> u1<=u0 early-out; exact unwind).
     // PACING RE-KEY — desktop head mapping (owner directive 2026-12-31
     // ~02:55 ET, "re-key the pacing of the entire pass from start to
     // finish"; supersedes the 01:20 motion-smooth capRise, whose time-based
@@ -1178,11 +1254,14 @@
     // exactly where it is (the deterministic tie); exact unwind (pure f).
     // PURE f(scrollLeft) throughout — no time/random state (the capRise
     // lesson stands).
-    // MOBILE branch (isMobile) BYTE-IDENTICAL (untouched — separate queued
-    // round; shared-math contract: identical expression in both renderers;
-    // `fade` is gated to exactly 1 on mobile).
+    // MOBILE branch: MOBILE-PACING round (the sweep above — shared-math
+    // contract: identical expression in both renderers; `fade` stays gated
+    // to exactly 1 on mobile — the onset envelope is desktop-only and the
+    // onset-A5 mobile parity is untouched).
     const extent = track.scrollLeft > 0
-      ? (isMobile ? Math.min(uVisMax, 1) : sToU(p * arcTotal))
+      ? (isMobile
+          ? Math.min(1, (mobHeadX0 + p * (W - mobHeadX0 - mobHeadX1) + track.scrollLeft - pathX0) / spanX)
+          : sToU(p * arcTotal))
       : 0; // drawn fabric spans u in [0, extent]
     const u0 = Math.max(0, uVisMin);
     const u1 = Math.min(extent, uVisMax);
@@ -2179,18 +2258,23 @@ void main() {
     // envelope (onset materialization; exactly 1 past the window end). The
     // 01:20 capRise rate cap is REMOVED (time-dependent extent — the
     // owner's "completely busted" degradation). Exact unwind preserved.
-    // MOBILE branch (isMobile) BYTE-IDENTICAL (untouched; fade gated to 1).
+    // MOBILE branch: MOBILE-PACING sweep (draw()'s twin — identical
+    // expression; fade stays gated to 1).
     const uVisMin = (track.scrollLeft - MARGIN - pathX0) / spanX;
     const uVisMax = (track.scrollLeft + W + MARGIN - pathX0) / spanX;
     // MOBILE-VARIANT head mapping — IDENTICAL to draw()'s (shared-math
-    // contract): mobile pins the head to the window's right edge (extent=
-    // uVisMax capped at u=1) so the band spans the FULL window at every
-    // scrollLeft>0; desktop keeps the arc-length head sToU(p * arcTotal)
+    // contract): MOBILE-PACING sweep — the head target screen-x is
+    // g(p) = mobHeadX0 + p*(W - mobHeadX0 - mobHeadX1), linear in p,
+    // mapped to path-u by the window identity x = pathX0 + u*spanX -
+    // scrollLeft (full history in draw()'s extent note + the header
+    // ADDENDUM); desktop keeps the arc-length head sToU(p * arcTotal)
     // — the re-keyed mapping (rekey2 FOLLOWUP: linear window), IDENTICAL
     // expression in both renderers (shared-math contract; capRise REMOVED
     // from both — PACING RE-KEY round).
     const extent = track.scrollLeft > 0
-      ? (isMobile ? Math.min(uVisMax, 1) : sToU(p * arcTotal))
+      ? (isMobile
+          ? Math.min(1, (mobHeadX0 + p * (W - mobHeadX0 - mobHeadX1) + track.scrollLeft - pathX0) / spanX)
+          : sToU(p * arcTotal))
       : 0;
     const u0 = Math.max(0, uVisMin);
     const u1 = Math.min(extent, uVisMax);
