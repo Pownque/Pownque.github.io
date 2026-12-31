@@ -42,6 +42,32 @@
 // left is schedule()'s scroll-event coalescing. Grounding: the re-key note
 // at the wiring section + D:/AI/experience/roadmap-ribbon-pacing-rekey-
 // 2026-12-31/REPORT.md.
+// ADDENDUM (PACING RE-KEY FOLLOWUP, owner DVR feel-test of the re-key,
+// 2026-12-31 ~03:05 ET): "It pops in from outside instead of smoothly
+// coming in. You can see this from the bloom effect. Also, it does this
+// weird little backstep." Harness reproduction (REPORT.md FOLLOWUP): the
+// smoothstep window curve drove head screen-velocity smooth'(t)*(spanX/max)
+// - 1, which crosses zero for t > ~0.82 of the window -> 43px backward
+// drift + a -0.9 -> +0.25 velocity snap at the window end (the backstep),
+// and kinked 3-4x at t=0.5, rushing the fabric luminance past the
+// visibility threshold ~150px after first visibility (the bloom pop: glow
+// area 166 -> 3238px in 60px of scroll, 100% fabric-zone pixels). Fix,
+// window-local and still pure f(scrollLeft): (a) the head mapping is
+// LINEAR in p across the window (sToU(p * arcTotal) -- identical to the
+// smoothstep branch for p >= FLOOR and for t <= 0.5, so the window-end
+// frame and the whole settled state stay byte-identical; screen-velocity
+// ~ +0.22-0.28 everywhere: monotonic, C1-exact with the sweep region, no
+// kink, no settle, no snap, peak << 1 scroll-px); (b) the window
+// fraction is repurposed as a pure-f luminance envelope `fade` =
+// 1-(1-p/FLOOR)^2 (ease-out quadratic: 0 at origin -> exactly 1 at the
+// window end, zero slope there -> C1 handoff; the smoothstep itself was
+// measured to delay first visibility 130 -> 320px) multiplying every
+// onset alpha
+// (chunk/strand/rung-wide/rung-bright/mesh-bloom/chase-stack halo), so
+// the fabric + glow materialize gradually instead of drawing at full
+// intensity and crossing the visibility threshold in a rush. Mobile
+// branch BYTE-IDENTICAL (fade gated to exactly 1). CA (?ca= opt-in)
+// blocks untouched (default-off path). No time state anywhere.
 // Ambient shimmer was NOT added for the baseline: any time-based layer would break
 // the pixel-identity the owner asked for, and the gates demand no idle-rAF
 // when settled. Shimmer is a listed iteration hook (additive-only layer,
@@ -1129,22 +1155,33 @@
     // ~02:55 ET, "re-key the pacing of the entire pass from start to
     // finish"; supersedes the 01:20 motion-smooth capRise, whose time-based
     // ramp broke the scroll tie — full history in the header ADDENDUM and
-    // the wiring-section re-key note). head fraction =
-    // max(p, FLOOR * smooth(p / FLOOR)) — PURE f(scrollLeft), no time/
-    // random state, no rate cap. The reference character (the pre-00:20
-    // "smooth like before" mapping sToU(max(p, FLOOR) * arcTotal)) is
-    // preserved past the window; the window is the first FLOOR fraction of
-    // the pass, so: scrollLeft=0 -> extent=0 (FULLY stowed — the 00:20
-    // off-screen origin stays); the head rises 0 -> FLOOR at sweep-matched
-    // MEAN pacing, peak head speed 1.5*(spanX/max)-1 < 1 scroll-px (no dart
-    // at flick — window sizing + easing, NOT a rate cap); p catches FLOOR
-    // exactly at the window end (smooth(1) = 1) -> no plateau/freeze phase;
-    // stopping the scroll stops the ribbon exactly where it is (the
-    // deterministic tie — correct behavior); exact unwind (pure f).
+    // the wiring-section re-key note). FOLLOWUP (owner DVR feel-test of the
+    // re-key, 2026-12-31 ~03:05 ET — "pops in from outside ... weird little
+    // backstep"): the re-key's smoothstep window curve smooth(p/FLOOR)
+    // drove head screen-velocity NEGATIVE for the last ~18% of the window
+    // (smooth'(t) -> 0 while the scroll keeps advancing: 43px backward
+    // drift + a -0.9 -> +0.25 velocity snap at the window end = the
+    // backstep) and kinked 3-4x at t=0.5, rushing the fabric luminance
+    // past the visibility threshold right after first visibility (the
+    // bloom pop). The window is now LINEAR in p (head fraction = p across
+    // the whole window): screen-velocity (spanX/max)*kappa - 1 ~ +0.22-0.28
+    // everywhere — monotonic, C1-exact with the sweep region (the function
+    // is IDENTICAL on both sides of the window end: p catches FLOOR
+    // exactly there), no kink at t=0.5, no settle, no snap, peak << 1
+    // scroll-px (no dart). The old window curve is NOT discarded: it
+    // becomes the pure-f luminance envelope `fade` below (ease-out
+    // quadratic of the window fraction: 0 at origin -> exactly 1 at the
+    // window end, zero slope there -> C1 handoff into the settled state),
+    // so the onset materializes smoothly instead of popping. scrollLeft=0 -> extent=0 (FULLY stowed — the 00:20
+    // off-screen origin stays); stopping the scroll stops the ribbon
+    // exactly where it is (the deterministic tie); exact unwind (pure f).
+    // PURE f(scrollLeft) throughout — no time/random state (the capRise
+    // lesson stands).
     // MOBILE branch (isMobile) BYTE-IDENTICAL (untouched — separate queued
-    // round; shared-math contract: identical expression in both renderers).
+    // round; shared-math contract: identical expression in both renderers;
+    // `fade` is gated to exactly 1 on mobile).
     const extent = track.scrollLeft > 0
-      ? (isMobile ? Math.min(uVisMax, 1) : sToU(Math.max(p, FLOOR * smooth(p / FLOOR)) * arcTotal))
+      ? (isMobile ? Math.min(uVisMax, 1) : sToU(p * arcTotal))
       : 0; // drawn fabric spans u in [0, extent]
     const u0 = Math.max(0, uVisMin);
     const u1 = Math.min(extent, uVisMax);
@@ -1152,6 +1189,29 @@
     const j0 = Math.max(0, Math.floor(u0 * NT));
     const j1 = Math.min(NT, Math.ceil(u1 * NT));
     if (j1 <= j0) return;
+
+    // FOLLOWUP onset fade — PURE f(scrollLeft), no time state: the window
+    // fraction t = p/FLOOR repurposed as a luminance envelope via an
+    // EASE-OUT QUADRATIC 1-(1-t)^2. 0 at the origin, exactly 1 at the
+    // window end (t >= 1 clamps -> the settled state beyond the window is
+    // BYTE-IDENTICAL to the re-key), zero slope at the window end
+    // (2(1-t) -> 0) -> C1 handoff (no luminance kink at the window end).
+    // Why not the smoothstep itself: measured in the harness, smooth's
+    // zero INITIAL slope kept the halo-core detection threshold
+    // (alpha*43 < 24 diff) unmet until sl~320 — first visibility would
+    // slide 130 -> 320px (the ribbon reads absent while the owner starts
+    // scrolling; the 00:20 directive wants it coming in as the scroll
+    // BEGINS). The quadratic crosses that threshold at ~sl 150 (re-key
+    // onset timing, half the intensity) while still fading the bloom in
+    // gradually. Multiplies EVERY onset alpha (chunk/strand/rung-wide/
+    // rung-bright/mesh-bloom/chase-stack halo) so the fabric + glow
+    // materialize gradually from first visibility instead of drawing at
+    // full intensity and crossing the visibility threshold in a rush
+    // (owner DVR: "pops in from outside ... you can see this from the
+    // bloom effect"). Gated to exactly 1 on mobile (mobile branch
+    // byte-identical). CA (?ca= opt-in) blocks intentionally untouched
+    // (default-off path; out of window-local scope — report notes it).
+    const fade = isMobile ? 1 : 1 - (1 - Math.min(1, p / FLOOR)) ** 2;
 
     // sample frames on the global grid, with the scroll-derived envelope
     const F = [];
@@ -1209,11 +1269,12 @@
       rungAX[i] = A[0]; rungAY[i] = A[1];
       rungBX[i] = B[0]; rungBY[i] = B[1];
       const envU = env(u, extent);
-      const aW = 0.10 * envU;
+      const aW = 0.10 * envU * fade;
       rungWide[i] = aW > 0.004 ? rgba(GOLD_DIM, aW) : null;
       const bU = boost(u, extent);
       const aB =
-        Math.min((0.30 + 0.40 * dfOf(f.z)) * (1 + 1.3 * bU), 0.9) * envU;
+        Math.min((0.30 + 0.40 * dfOf(f.z)) * (1 + 1.3 * bU), 0.9) *
+        envU * fade;
       rungBright[i] = aB > 0.004 ? rgba(chaseLerp(bU), aB) : null;
     }
     // (2b) STYLE pools — every strand-invariant rgba() string built ONCE per
@@ -1223,7 +1284,7 @@
     let ciPool = 0;
     for (let c = 0; c < nSeg; c += CHUNK) {
       const cEnd = Math.min(n - 1, c + CHUNK);
-      const a = 0.10 * F[(c + cEnd) >> 1].env;
+      const a = 0.10 * F[(c + cEnd) >> 1].env * fade;
       chunkStyle[ciPool++] = a > 0.004 ? rgba(GOLD_DIM, a) : null;
     }
     for (let j = 0; j < nSeg; j++) {
@@ -1233,11 +1294,11 @@
           ((0.34 + 0.46 * dfOf(P.z)) * (1 + 1.5 * P.b) +
             (0.34 + 0.46 * dfOf(Q.z)) * (1 + 1.5 * Q.b)) / 2,
           0.95,
-        ) * ((P.env + Q.env) / 2);
+        ) * ((P.env + Q.env) / 2) * fade;
       segStyle[j] = a > 0.004 ? rgba(chaseLerp((P.b + Q.b) / 2), a) : null;
       const b = (P.b + Q.b) / 2;
       if (b <= 0.03) { bloomStyle[j] = null; continue; }
-      const ab = b * 0.09 * ((P.env + Q.env) / 2);
+      const ab = b * 0.09 * ((P.env + Q.env) / 2) * fade;
       bloomStyle[j] =
         ab > 0.004 ? rgba(chaseLerp(Math.min(1, b * 1.5)), ab) : null;
     }
@@ -1485,7 +1546,9 @@
     // frame (here and in the CA=strong block).
     const leadVX = lead[0], leadY = lead[1];
     const dfLead = dfOf(lead[2]);
-    const haloA = 0.55 + 0.45 * dfLead;
+    // *fade (rekey2 FOLLOWUP): the halo materializes with the onset ramp
+    // instead of drawing at full alpha from the first visible frame.
+    const haloA = (0.55 + 0.45 * dfLead) * fade;
     const haloR = Math.min(W, H) * 0.17 * (0.70 + 0.55 * dfLead);
     ctx.globalCompositeOperation = 'lighter';
     // faint wide cool — pass-1 vision handoff fix: wider + slightly stronger
@@ -2061,30 +2124,35 @@ void main() {
     const p = max > 0 ? Math.max(0, Math.min(1, track.scrollLeft / max)) : 0;
     const FLOOR = 0.05;
     // emergence window = first FLOOR fraction of the pass (p/FLOOR) — draw()
-    // twin: same constant, same re-keyed window (PACING RE-KEY round)
+    // twin: same constant, same re-keyed window (PACING RE-KEY round;
+    // FOLLOWUP: the window curve is now the LINEAR head mapping + the
+    // `fade` luminance envelope below — draw() twin carries the identical
+    // change, shared-math contract)
     // START-SEQUENCE FIX (owner directive 2026-12-30 ~12:01 ET, GO ~15:40)
     // + PACING RE-KEY (owner directive 2026-12-31 ~02:55 ET): identical
     // change to draw()'s (shared-math contract — full notes there):
     // scrollLeft=0 -> extent=0 -> u1<=u0 -> clearDefault() below: zero
-    // stub/bloom/mesh pixels anywhere; scrollLeft>0 -> head fraction
-    // max(p, FLOOR * smooth(p / FLOOR)) — PURE f(scrollLeft); emergence
-    // window = first FLOOR fraction of the pass (sweep-matched mean pacing,
-    // peak head speed 1.5*(spanX/max)-1 < 1 scroll-px: no dart at flick; p
-    // catches FLOOR exactly at the window end: no plateau). The 01:20
-    // capRise rate cap is REMOVED (time-dependent extent — the owner's
-    // "completely busted" degradation). Exact unwind preserved. MOBILE
-    // branch (isMobile) BYTE-IDENTICAL (untouched).
+    // stub/bloom/mesh pixels anywhere; scrollLeft>0 -> head fraction p
+    // (LINEAR window — rekey2 FOLLOWUP: the smoothstep curve's smooth'(t)
+    // -> 0 drove screen-velocity negative near the window end = the
+    // owner's backstep; linear keeps ~ +0.22-0.28 monotonic everywhere,
+    // C1-exact with the sweep region, no settle/snap) — PURE f(scrollLeft);
+    // the old window curve smooth(p/FLOOR) becomes the `fade` luminance
+    // envelope (onset materialization; exactly 1 past the window end). The
+    // 01:20 capRise rate cap is REMOVED (time-dependent extent — the
+    // owner's "completely busted" degradation). Exact unwind preserved.
+    // MOBILE branch (isMobile) BYTE-IDENTICAL (untouched; fade gated to 1).
     const uVisMin = (track.scrollLeft - MARGIN - pathX0) / spanX;
     const uVisMax = (track.scrollLeft + W + MARGIN - pathX0) / spanX;
     // MOBILE-VARIANT head mapping — IDENTICAL to draw()'s (shared-math
     // contract): mobile pins the head to the window's right edge (extent=
     // uVisMax capped at u=1) so the band spans the FULL window at every
-    // scrollLeft>0; desktop keeps the arc-length head sToU(max(p,
-    // FLOOR * smooth(p / FLOOR))) — the re-keyed mapping, IDENTICAL
+    // scrollLeft>0; desktop keeps the arc-length head sToU(p * arcTotal)
+    // — the re-keyed mapping (rekey2 FOLLOWUP: linear window), IDENTICAL
     // expression in both renderers (shared-math contract; capRise REMOVED
     // from both — PACING RE-KEY round).
     const extent = track.scrollLeft > 0
-      ? (isMobile ? Math.min(uVisMax, 1) : sToU(Math.max(p, FLOOR * smooth(p / FLOOR)) * arcTotal))
+      ? (isMobile ? Math.min(uVisMax, 1) : sToU(p * arcTotal))
       : 0;
     const u0 = Math.max(0, uVisMin);
     const u1 = Math.min(extent, uVisMax);
@@ -2098,6 +2166,14 @@ void main() {
     const j0 = Math.max(0, Math.floor(u0 * NT));
     const j1 = Math.min(NT, Math.ceil(u1 * NT));
     if (j1 <= j0) { clearDefault(); return; }
+
+    // FOLLOWUP onset fade — IDENTICAL expression to draw()'s (shared-math
+    // contract): ease-out quadratic of the window fraction, 0 at origin ->
+    // exactly 1 at the window end (settled state byte-identical to the
+    // re-key); mobile gated to 1 (branch untouched). Multiplies the
+    // numeric alpha mirrors below (rung/chunk/seg/bloom) + the chase-stack
+    // haloA — see draw()'s `fade` note for the full why.
+    const fade = isMobile ? 1 : 1 - (1 - Math.min(1, p / FLOOR)) ** 2;
 
     // ---- shared geometry hoists (identical math to draw()'s METHOD A) ----
     const F = [];
@@ -2141,10 +2217,11 @@ void main() {
       rungAX[i] = A[0]; rungAY[i] = A[1];
       rungBX[i] = B[0]; rungBY[i] = B[1];
       const envU = env(u, extent);
-      GLR.rungWideA[i] = 0.10 * envU;
+      GLR.rungWideA[i] = 0.10 * envU * fade;
       const bU = boost(u, extent);
       GLR.rungBrightA[i] =
-        Math.min((0.30 + 0.40 * dfOf(f.z)) * (1 + 1.3 * bU), 0.9) * envU;
+        Math.min((0.30 + 0.40 * dfOf(f.z)) * (1 + 1.3 * bU), 0.9) *
+        envU * fade;
       const cb = chaseLerp(bU);
       GLR.rungBrightRGB[i * 3] = cb[0] / 255;
       GLR.rungBrightRGB[i * 3 + 1] = cb[1] / 255;
@@ -2154,7 +2231,7 @@ void main() {
     let ciPool = 0;
     for (let c = 0; c < nSeg; c += CHUNK) {
       const cEnd = Math.min(n - 1, c + CHUNK);
-      GLR.chunkA[ciPool++] = 0.10 * F[(c + cEnd) >> 1].env;
+      GLR.chunkA[ciPool++] = 0.10 * F[(c + cEnd) >> 1].env * fade;
     }
     for (let j = 0; j < nSeg; j++) {
       const P = F[j], Q = F[j + 1];
@@ -2163,14 +2240,14 @@ void main() {
           ((0.34 + 0.46 * dfOf(P.z)) * (1 + 1.5 * P.b) +
             (0.34 + 0.46 * dfOf(Q.z)) * (1 + 1.5 * Q.b)) / 2,
           0.95,
-        ) * ((P.env + Q.env) / 2);
+        ) * ((P.env + Q.env) / 2) * fade;
       const cb = chaseLerp((P.b + Q.b) / 2);
       GLR.segRGB[j * 3] = cb[0] / 255;
       GLR.segRGB[j * 3 + 1] = cb[1] / 255;
       GLR.segRGB[j * 3 + 2] = cb[2] / 255;
       const b = (P.b + Q.b) / 2;
       if (b <= 0.03) { GLR.bloomA[j] = 0; continue; }
-      GLR.bloomA[j] = b * 0.09 * ((P.env + Q.env) / 2);
+      GLR.bloomA[j] = b * 0.09 * ((P.env + Q.env) / 2) * fade;
       const cbb = chaseLerp(Math.min(1, b * 1.5));
       GLR.bloomRGB[j * 3] = cbb[0] / 255;
       GLR.bloomRGB[j * 3 + 1] = cbb[1] / 255;
@@ -2393,7 +2470,8 @@ void main() {
     // CHASE STACK at the leading edge (same 4 gradients, same order)
     const leadVX = lead[0], leadY = lead[1];
     const dfLead = dfOf(lead[2]);
-    const haloA = 0.55 + 0.45 * dfLead;
+    // *fade (rekey2 FOLLOWUP): identical to draw()'s chase-stack halo.
+    const haloA = (0.55 + 0.45 * dfLead) * fade;
     const haloR = Math.min(W, H) * 0.17 * (0.70 + 0.55 * dfLead);
     gl.blendFunc(gl.ONE, gl.ONE); // 'lighter'
     // faint wide cool
@@ -2496,21 +2574,28 @@ void main() {
   // still moving ~1s after the scroll stopped; backward 2000->1000px
   // mid-glide -> extent kept rising (head 0->214 screen-px). The re-keyed
   // mapping (extent blocks in draw()/drawGL()) is pure f(scrollLeft) with
-  // the emergence window re-sized into p-space: head fraction
-  // max(p, FLOOR * smooth(p / FLOOR)) — window = first FLOOR fraction of
-  // the pass (FLOOR*max scroll px at any viewport; 593px at the owner's
-  // 2560 width vs the old fixed 240), mean head pacing = sweep pacing
-  // (spanX/max), peak head speed 1.5*(spanX/max)-1 = 0.83 < 1 scroll-px
-  // (no dart at flick — window sizing + easing, NOT a rate cap), p catches
-  // FLOOR exactly at the window end (no plateau/freeze phase), exact
+  // the emergence window re-sized into p-space (window = first FLOOR
+  // fraction of the pass; FLOOR*max scroll px at any viewport; 593px at
+  // the owner's 2560 width vs the old fixed 240). FOLLOWUP (owner DVR
+  // feel-test of the re-key): the smoothstep window curve drove head
+  // screen-velocity negative near the window end (43px backward drift +
+  // velocity snap = the "weird little backstep") and kinked 3-4x at t=0.5
+  // (luminance rush = the "bloom pop"); the window is now LINEAR in p
+  // (head fraction = p): screen-velocity (spanX/max)*kappa - 1 ~ +0.22-
+  // 0.28 everywhere — monotonic, C1-exact with the sweep region, no
+  // kink/settle/snap, peak << 1 scroll-px (no dart), and the window
+  // fraction became the `fade` luminance envelope 1-(1-p/FLOOR)^2 (ease-
+  // out quadratic; exactly 1 at/past the window end — settled state
+  // byte-identical). Exact
   // unwind. History kept for the record (01:20 DVR grounding): a ~6000 px/s
   // wheel flick drove the head at up to ~4200 px/s — 16x the sweep pacing
   // per scroll px (old window slope FLOOR*smooth'/240*spanX - 1 = 3.5
   // head-px per scroll px vs sweep spanX/max - 1 = 0.22) — with a freeze
   // mid-rise on scroll pause; the re-key fixes the same defect the pure-f
-  // way (peak slope 3.5 -> 0.83, window 240 -> FLOOR*max px). Before/after
-  // motion series: D:/AI/experience/roadmap-ribbon-pacing-rekey-2026-12-31/
-  // REPORT.md. ----
+  // way (peak slope 3.5 -> 0.83 -> ~0.28 after the FOLLOWUP linear
+  // window, 240 -> FLOOR*max px). Before/after motion series:
+  // D:/AI/experience/roadmap-ribbon-pacing-rekey-2026-12-31/REPORT.md
+  // (FOLLOWUP section = the DVR repro + rekey2 numbers). ----
 
   const schedule = () => {
     if (!wired || !visible || !gateOK() || ticking) return;
