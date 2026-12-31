@@ -563,8 +563,22 @@
       // lobes and stay distinct (centroids are only ~215px apart — a big fixed
       // base would merge them into one band); LARGER edge-on so the merged
       // blob reads as a visible sphere. Stretch term shrinks with cFace too.
-      const base = glowRef * (0.028 + 0.047 * (1 - cFace));
-      const semiA = base + Math.sqrt(rad) * 0.55 * cFace; // semi-major along theta
+      // REVISION 14 (owner 12-31 ~00:40, verbatim: "the purple bloom effect,
+      // I feel like it's still too strong... It needs to be reduced in
+      // intensity a bit, or at least in scale, more importantly, rather than
+      // intensity. The intensity seems fine. It's more so an overwhelming
+      // large scaling issue."): SIZE-ONLY cut, both scale coefficients -40%
+      // (R12's -35-37% is the accepted decisive precedent; R11's -8% was
+      // rejected). Grounding (12-31, live gradient probe + 4-regime captures):
+      // spheroid radii measured 105-123px pre-edit -> 63-74px post-edit at
+      // glowRef 1548. These are the only COOL/purple gradient surfaces; the
+      // wide purple mass in captures is the mesh wireframe (the figure
+      // itself) — left untouched, flagged for owner in the round report.
+      // UNTOUCHED: alphas (a, pulse), COOL stops, theta/ratio/cFace reshape
+      // formulas (R13 dynamism preserved exactly), glowRef/haloR, and the
+      // warm identity (hot core, GOLD lobe haze, wash, knot flare).
+      const base = glowRef * (0.017 + 0.028 * (1 - cFace));
+      const semiA = base + Math.sqrt(rad) * 0.33 * cFace; // semi-major along theta
       const semiB = semiA * ratio;                                    // semi-minor
       const pulse = 0.88 + 0.12 * Math.sin(t3 * 0.8 + ph);
       const a = 0.038 * pulse;
