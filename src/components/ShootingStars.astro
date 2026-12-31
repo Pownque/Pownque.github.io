@@ -227,7 +227,13 @@ const { avoid = '' } = Astro.props; // per-page avoidance selectors (comma-separ
     const INT_MAX = FAST ? 2800 : 8000;    // random avg ~5s (TEST PHASE, owner 12-30)
     const FIRST_MIN = FAST ? 800 : 1000;   // first-spawn delay after load
     const FIRST_MAX = FAST ? 2000 : 3000;  // TEST PHASE: first streak lands ~1-3s
-    const LIFE_MIN = 800, LIFE_MAX = 1600; // streak lifetime ms
+    // Owner cadence ruling 2026-12-31 (~17:25 ET): stars must last longer —
+    // the old 800ms minimum faded out "really, really quick ... almost looks
+    // like a visual bug". Min 800->1400 (fade-out floor 200->350ms), max
+    // 1600->2000 ("a little bit longer"). Speed = path/life coupling is by
+    // design: heads drift ~30-40% slower. Interval constants UNTOUCHED
+    // (end->start gap — single-streak invariant holds at any lifetime).
+    const LIFE_MIN = 1400, LIFE_MAX = 2000; // streak lifetime ms
     const PEAK_A = 0.55;                    // low peak alpha (subtle)
     const AM = 26;                          // avoidance margin px
     const VM = 10;                          // viewport inset margin px
