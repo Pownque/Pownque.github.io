@@ -91,9 +91,43 @@
 // taper-to-screen ratio ~0.33 is the anchor). Desktop branch untouched —
 // sToU(p*arcTotal) + TAPER_END bit-for-bit (byte-identical gate).
 // fade/onsetS stay gated to exactly 1 on mobile (17:44 + onset-A5
-// parity); scrollLeft=0 -> extent=0 -> stowed (exact unwind). Pure
+// parity) [SUPERSEDED by the RIBBON-MOBILE-ENTRY addendum below — the
+// gates are REMOVED; mobile rides the identical desktop ramps];
+// scrollLeft=0 -> extent=0 -> stowed (exact unwind). Pure
 // f(scrollLeft) throughout. Grounding: D:/AI/experience/roadmap-mobile-
 // ribbon-pacing-2026-12-31/ (BUILD-SPEC + harness/out captures + REPORT).
+// ADDENDUM (RIBBON-MOBILE-ENTRY round, owner directive 2026-12-31
+// 16:39:26 ET, screen recording 16:37:41 ET, VERBATIM): "the mobile
+// version ... has the same issue that we resolved on the desktop version
+// where the ribbon just appears on screen abruptly at the start of the
+// scroll I would like for it to start completely off screen and smoothly
+// transition on screen so it's not jarring to the user." MECHANISM
+// (grounded at e1d424c): the desktop onset fix has three levers —
+// off-screen origin (pathX0 = -120), the fade luminance ramp, the onsetS
+// reach scale — and mobile was gated out of two (fade/onsetS pinned to
+// exactly 1 at all four draw()/drawGL() sites) while its head sweep
+// starts at mobHeadX0 = +60 ON SCREEN: the first scroll pixel drew the
+// band + full chase halo at FULL intensity (harness: inkPx2 0 -> 123,107
+// in ONE scroll px, portrait 390x844, baseline e1d424c) = the abrupt
+// appearance. FIX (spec-decided shape): (1) UNGATE fade + onsetS at all
+// four sites — mobile rides the identical desktop ease-out ramp +
+// halo-reach ramp (shared-math contract; the desktop expression tree is
+// UNCHANGED, desktop stays bit-identical — sha256-gated 5/5 at
+// 2560x1440); (2) mobHeadX0 60 -> -60 in BOTH MOB_PACE sets: head +
+// onset-scale halo (worst-case reach ~31px at min(W,H)=390 with
+// onsetS(0)=0.22) start COMPLETELY off the left edge with ~29px margin;
+// x1=60 unchanged — g(1) = W - x1 = terminus at p=1, sweep stays linear
+// + monotonic, no kink/dart/backstep. The x0=60 "in-frame from the first
+// scroll" rationale (e982f86) is SUPERSEDED for the entry moment only;
+// the accepted mid-scroll behavior (taperF 0.33, sigF 0.12, linear
+// sweep, terminus landing) is untouched. Stowed contract preserved:
+// scrollLeft=0 -> extent=0 -> early-out (a negative extent rides the
+// same u1<=u0 branch); re-entry ramps (pure f(scrollLeft) — no time
+// state). FLOOR stays 0.05 for both branches (window = 5% of the pass =
+// ~664px of the ~13.3k-px mobile track — the same ramp LENGTH the owner
+// accepted on desktop). Grounding:
+// D:/AI/experience/ribbon-mobile-entry-2026-12-31/ (BUILD-SPEC +
+// GROUNDING-NOTES + REPORT + evidence/).
 //
 // FLOW SEMANTICS: draw-in retraction (spec option 1). The fabric extends
 // along the path as p advances; the leading edge carries the HeroLoop chase
@@ -649,13 +683,17 @@
   // The leading edge (tip) traces the MOBILE-PACING sweep g(p) =
   // mobHeadX0 + p*(W - mobHeadX0 - mobHeadX1) over scroll progress
   // p:0->1 (derivation: tip = pathX0 + extent*spanX - scrollLeft with
-  // extent = (g(p) + scrollLeft - pathX0)/spanX) — on-screen from the
-  // first scroll (g(0) = mobHeadX0 = 60 > 0; the owner's 17:00 ET
-  // "off screen ... mainly at the start" complaint stays fixed — the
-  // desktop TAIL_OVER=120 left the tip OFF-SCREEN-LEFT until p =
-  // 120/(390+60) = 0.27 on a phone: the ribbon COMPLETELY ABSENT for the
-  // first quarter of the sequence). Desktop pathX0 stays -TAIL_OVER,
-  // bit-identical.
+  // extent = (g(p) + scrollLeft - pathX0)/spanX). [HISTORY: x0 was +60
+  // — "on-screen from the first scroll" — chosen because desktop
+  // TAIL_OVER=120 left the tip OFF-SCREEN-LEFT until p = 120/(390+60) =
+  // 0.27 on a phone: the ribbon COMPLETELY ABSENT for the first quarter
+  // of the sequence. The RIBBON-MOBILE-ENTRY round (owner 2026-12-31
+  // 16:39 ET) SUPERSEDES that for the ENTRY moment: x0 = -60 now — the
+  // head starts COMPLETELY off the left edge and the ungated fade/
+  // onsetS ramps materialize it smoothly (the owner's "same issue ...
+  // resolved on the desktop version" directive); the absence lesson is
+  // honored by the ramp itself (glow ingress begins ~sl 200-300, not a
+  // dead quarter).] Desktop pathX0 stays -TAIL_OVER, bit-identical.
   const MOB_TAIL_OVER = 0;
   // MOBILE leading-edge taper — SCREEN-WIDTH SCALED (MOBILE-PACING round,
   // owner directives 2026-12-31 ~00:27 + ~03:47 ET). The 17:44 value
@@ -682,11 +720,18 @@
   // constant screen velocity, no kink/dart/backstep), mapped to path-u
   // by the window identity x = pathX0 + u*spanX - scrollLeft. x1 =
   // PATH_X1_MARGIN: at p=1 the head lands exactly on the route terminus
-  // (extent=1) — the ribbon finishes at the screen's right side. x0=60
-  // keeps head + glow body in-frame at the first scroll: measured glow
-  // reach past the tip is ~30px (alpha>=24) to ~60px (alpha>=8 — the
-  // chase halo mid-lobe), so 60px holds the visible glow whole at x=0
-  // (only the faintest outer wash clips — hero-style edge bleed).
+  // (extent=1) — the ribbon finishes at the screen's right side.
+  // [HISTORY: x0 was 60 — "keeps head + glow body in-frame at the first
+  // scroll: measured glow reach past the tip is ~30px (alpha>=24) to
+  // ~60px (alpha>=8 — the chase halo mid-lobe), so 60px holds the
+  // visible glow whole at x=0". The RIBBON-MOBILE-ENTRY round (owner
+  // 2026-12-31 16:39 ET) SUPERSEDES that for the entry moment: x0 = -60
+  // in BOTH sets — the head starts COMPLETELY off the left edge
+  // (onset-scale halo reach <= ~31px at min(W,H)=390 with onsetS(0)=0.22
+  // -> ~29px margin; fade(0)=0 so nothing luminous is on-screen at the
+  // first scroll px) and the ungated fade/onsetS ramps materialize it
+  // smoothly as the head advances. g(1) = W - x1 is x0-INDEPENDENT: the
+  // terminus landing and the linear+monotonic sweep are UNCHANGED.]
   // MEASURED (harness/out pace_scan before/after series, 390x844 +
   // 844x390 + 926x428): one formula serves both orientations with the
   // same readability profile — taper and band width both scale with W,
@@ -711,8 +756,8 @@
   // visible ribbon, one formula for both orientations. Desktop keeps
   // SIG_BOOST bit-for-bit (the swap lands in cacheGeometry beside
   // taperEnd; boost() is ONE closure shared by draw()/drawGL()).
-  const MOB_PACE_PORTRAIT  = { taperF: 0.33, x0: 60, x1: 60, sigF: 0.12 };
-  const MOB_PACE_LANDSCAPE = { taperF: 0.33, x0: 60, x1: 60, sigF: 0.12 };
+  const MOB_PACE_PORTRAIT  = { taperF: 0.33, x0: -60, x1: 60, sigF: 0.12 };
+  const MOB_PACE_LANDSCAPE = { taperF: 0.33, x0: -60, x1: 60, sigF: 0.12 };
 
   // ---- ORGANIC-ROUND tunables KEPT (owner critique 2026-12-30 ~03:30 ET;
   // the organic motion is what makes the ribbon "naturally ebb and flow"):
@@ -1254,8 +1299,11 @@
     // scrollLeft: extent = (g(p) + scrollLeft - pathX0) / spanX. The
     // orientation-scoped pace set (cacheGeometry: PORTRAIT_MQ picks it)
     // holds the margins; x1 = PATH_X1_MARGIN lands the head exactly on the
-    // route terminus at p=1, x0 = 60 keeps head + glow body in-frame from
-    // the first scroll (measured glow reach ~30-60px past the tip). The
+    // route terminus at p=1; x0 = -60 (RIBBON-MOBILE-ENTRY round, owner
+    // 2026-12-31 16:39 ET — supersedes the +60 "in-frame from the first
+    // scroll" value for the entry moment): the head starts COMPLETELY off
+    // the left edge and the ungated fade/onsetS ramps materialize it
+    // (header addendum + MOB_PACE note carry the full derivation). The
     // band behind the head: tail end rides off-screen left (u0 clip —
     // organic item 1); the leading edge dissolves over the SCREEN-WIDTH
     // taper (taperEnd = pace.taperF*W/spanX — the 17:44 sliver fix: the
@@ -1288,9 +1336,11 @@
     // PURE f(scrollLeft) throughout — no time/random state (the capRise
     // lesson stands).
     // MOBILE branch: MOBILE-PACING round (the sweep above — shared-math
-    // contract: identical expression in both renderers; `fade` stays gated
-    // to exactly 1 on mobile — the onset envelope is desktop-only and the
-    // onset-A5 mobile parity is untouched).
+    // contract: identical expression in both renderers). RIBBON-MOBILE-
+    // ENTRY round (owner 2026-12-31 16:39 ET): the `fade` mobile gate is
+    // REMOVED — mobile rides the identical onset ramp (the gate made the
+    // first scroll pixel draw the head + halo at full intensity = the
+    // abrupt appearance; header addendum carries the full note).
     const extent = track.scrollLeft > 0
       ? (isMobile
           ? Math.min(1, (mobHeadX0 + p * (W - mobHeadX0 - mobHeadX1) + track.scrollLeft - pathX0) / spanX)
@@ -1321,10 +1371,12 @@
     // materialize gradually from first visibility instead of drawing at
     // full intensity and crossing the visibility threshold in a rush
     // (owner DVR: "pops in from outside ... you can see this from the
-    // bloom effect"). Gated to exactly 1 on mobile (mobile branch
-    // byte-identical). CA (?ca= opt-in) blocks intentionally untouched
-    // (default-off path; out of window-local scope — report notes it).
-    const fade = isMobile ? 1 : 1 - (1 - Math.min(1, p / FLOOR)) ** 2;
+    // bloom effect"). RIBBON-MOBILE-ENTRY round (owner 2026-12-31
+    // 16:39 ET): the mobile gate ("exactly 1", 17:44 + onset-A5 parity)
+    // is REMOVED — mobile rides this IDENTICAL ramp; the desktop
+    // expression tree is unchanged (bit-identical). CA (?ca= opt-in)
+    // blocks intentionally untouched (default-off path).
+    const fade = 1 - (1 - Math.min(1, p / FLOOR)) ** 2;
 
     // sample frames on the global grid, with the scroll-derived envelope
     const F = [];
@@ -1684,7 +1736,11 @@
     //     suppression (A3) stands; the CA=strong block (default-off, ?ca=
     //     opt-in) is intentionally untouched (F8-D2 scope precedent).
     // drawGL() twin carries the IDENTICAL expression (shared-math contract).
-    const onsetS = isMobile ? 1 : Math.min(1, 0.22 + 0.78 * fade);
+    // RIBBON-MOBILE-ENTRY round (owner 2026-12-31 16:39 ET): the mobile
+    // gate is REMOVED — mobile rides this IDENTICAL reach ramp (the gate
+    // drew the onset halo at FULL reach from the first scroll pixel);
+    // desktop tree unchanged (bit-identical).
+    const onsetS = Math.min(1, 0.22 + 0.78 * fade);
     // *fade (rekey2 FOLLOWUP): the halo materializes with the onset ramp
     // instead of drawing at full alpha from the first visible frame.
     // *onsetS (bloom-onset rekey): the halo ENTERS from off-screen at onset
@@ -2292,7 +2348,8 @@ void main() {
     // 01:20 capRise rate cap is REMOVED (time-dependent extent — the
     // owner's "completely busted" degradation). Exact unwind preserved.
     // MOBILE branch: MOBILE-PACING sweep (draw()'s twin — identical
-    // expression; fade stays gated to 1).
+    // expression; RIBBON-MOBILE-ENTRY: the fade/onsetS mobile gates are
+    // REMOVED — mobile rides the identical ramps, full note in draw()).
     const uVisMin = (track.scrollLeft - MARGIN - pathX0) / spanX;
     const uVisMax = (track.scrollLeft + W + MARGIN - pathX0) / spanX;
     // MOBILE-VARIANT head mapping — IDENTICAL to draw()'s (shared-math
@@ -2325,10 +2382,11 @@ void main() {
     // FOLLOWUP onset fade — IDENTICAL expression to draw()'s (shared-math
     // contract): ease-out quadratic of the window fraction, 0 at origin ->
     // exactly 1 at the window end (settled state byte-identical to the
-    // re-key); mobile gated to 1 (branch untouched). Multiplies the
-    // numeric alpha mirrors below (rung/chunk/seg/bloom) + the chase-stack
-    // haloA — see draw()'s `fade` note for the full why.
-    const fade = isMobile ? 1 : 1 - (1 - Math.min(1, p / FLOOR)) ** 2;
+    // re-key). RIBBON-MOBILE-ENTRY round: the mobile gate is REMOVED —
+    // mobile rides this IDENTICAL ramp (desktop tree unchanged).
+    // Multiplies the numeric alpha mirrors below (rung/chunk/seg/bloom) +
+    // the chase-stack haloA — see draw()'s `fade` note for the full why.
+    const fade = 1 - (1 - Math.min(1, p / FLOOR)) ** 2;
 
     // ---- shared geometry hoists (identical math to draw()'s METHOD A) ----
     const F = [];
@@ -2630,7 +2688,9 @@ void main() {
     // envelope — bubble entirely off-screen at the origin (S0*reach ≈ 106 px
     // <= |pathX0| = 120 px), tip-first boundary crossing, onsetS(1) === 1.0
     // exact -> settled state byte-identical (593 anchor included), C1 handoff.
-    const onsetS = isMobile ? 1 : Math.min(1, 0.22 + 0.78 * fade);
+    // RIBBON-MOBILE-ENTRY round: the mobile gate is REMOVED — mobile rides
+    // this IDENTICAL reach ramp (desktop tree unchanged).
+    const onsetS = Math.min(1, 0.22 + 0.78 * fade);
     // *fade (rekey2 FOLLOWUP): identical to draw()'s chase-stack halo.
     // *onsetS (bloom-onset rekey): identical to draw()'s chase-stack halo.
     const haloA = (0.55 + 0.45 * dfLead) * fade;
