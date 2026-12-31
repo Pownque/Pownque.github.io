@@ -44,9 +44,12 @@
 //     rejects the candidate (rejection sampling, up to 48 tries, then the
 //     cycle is skipped — a missed spawn is invisible, a crossed Earth is
 //     not).
-// (3) CADENCE — one streak at a time; interval randomized ~2-8s (avg ~5s);
-//     first spawn ~1-3s after load. TEST-PHASE setting (OWNER-DIRECTED
-//     2026-12-30; was ~20-60s / ~5-15s) — restore those values to revert.
+// (3) CADENCE — one streak at a time; END->START interval randomized
+//     ~3.2-13s (avg ~8.1s -> a star every ~10s observed incl. ~1.9s life —
+//     OWNER RULING ~17:26 ET 2026-12-31: "once every 10 seconds on average,
+//     with some variance"); supersedes the 12-30 TEST-PHASE ~2-8s setting,
+//     which superseded the original ~20-60s / ~5-15s defaults — that chain
+//     is the revert path. First spawn ~1-3s after load.
 //
 // FIDELITY ADDENDUM (owner 2026-12-31, verbatim: "Let's add more detail to
 // our shooting star effects Nothing over the top just more fidelity"; later
@@ -116,7 +119,7 @@
 // inset before a spawn is accepted" invariant is preserved exactly).
 //
 // COORDINATOR DEFAULTS (flagged for owner review at landing): streak
-// lifetime ~0.8-1.6s; thin bright head + fading tail (10-14 tapered capsule
+// lifetime ~1.6-2.2s (owner tune 12-31, two iterations — see LIFE_*); thin bright head + fading tail (10-14 tapered capsule
 // sub-segments, alpha ~ (1-s)^1.7 along the tail, low peak alpha 0.55
 // (+/-0.05 per star), head-segment boost); DIRECTION (owner 12-30 ~16:45, verbatim: "Currently
 // it seems as though the shooting stars are mostly going in the downward
@@ -223,17 +226,23 @@ const { avoid = '' } = Astro.props; // per-page avoidance selectors (comma-separ
 
     // ---- tunables (ALL iteration hooks live here; coordinator defaults
     // flagged for owner review in the header) ----
-    const INT_MIN = FAST ? 1200 : 2000;    // inter-streak interval ms
-    const INT_MAX = FAST ? 2800 : 8000;    // random avg ~5s (TEST PHASE, owner 12-30)
+    // Owner frequency ruling ~17:26 ET (msg 152567): "on average once every
+    // 10 seconds, with some variance" — read as the OBSERVED cycle (star to
+    // star): cycle = gap + life, E[life] = 1.9s -> E[gap] = 8.1s; 3200/13000
+    // keeps the old 0.4x/1.6x-of-avg variance style. FAST = test-only.
+    const INT_MIN = FAST ? 1200 : 3200;    // inter-streak interval ms (END->START gap)
+    const INT_MAX = FAST ? 2800 : 13000;   // avg ~8.1s gap -> ~10s observed cycle
     const FIRST_MIN = FAST ? 800 : 1000;   // first-spawn delay after load
     const FIRST_MAX = FAST ? 2000 : 3000;  // TEST PHASE: first streak lands ~1-3s
-    // Owner cadence ruling 2026-12-31 (~17:25 ET): stars must last longer —
-    // the old 800ms minimum faded out "really, really quick ... almost looks
-    // like a visual bug". Min 800->1400 (fade-out floor 200->350ms), max
-    // 1600->2000 ("a little bit longer"). Speed = path/life coupling is by
-    // design: heads drift ~30-40% slower. Interval constants UNTOUCHED
-    // (end->start gap — single-streak invariant holds at any lifetime).
-    const LIFE_MIN = 1400, LIFE_MAX = 2000; // streak lifetime ms
+    // Owner cadence rulings 2026-12-31: (~17:23 ET, msg 152539) stars must
+    // last longer — the old 800ms minimum faded out "really, really quick ...
+    // almost looks like a visual bug" -> 1400/2000; (~17:26 ET, msg 152567)
+    // "just a little bit more" on BOTH ends -> 1600/2200. Fade-out floor now
+    // 25% x 1.6s = 400ms. Speed = path/life coupling is by design: heads
+    // drift slower (fastest class up to 2x slower; avg ~37%). Interval ruled
+    // separately — see INT_MIN/INT_MAX. Single-streak invariant holds: the
+    // scheduler gap is END->START.
+    const LIFE_MIN = 1600, LIFE_MAX = 2200; // streak lifetime ms
     const PEAK_A = 0.55;                    // low peak alpha (subtle)
     const AM = 26;                          // avoidance margin px
     const VM = 10;                          // viewport inset margin px
