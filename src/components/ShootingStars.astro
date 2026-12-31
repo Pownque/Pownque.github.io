@@ -18,7 +18,8 @@
 // web GPU pipeline that we use for our other dynamic graphics to make sure
 // that the performance is good" — built on the RibbonWeave-proven WebGL2
 // pattern: instanced CPU-geometry upload + capsule-SDF shaders (the line
-// program is RibbonWeave's, verbatim), ONE additive instanced draw per
+// program was RibbonWeave's verbatim; the fidelity round 2026-12-31 derives
+// a star-specific variant from it — see FIDELITY ADDENDUM), ONE additive instanced draw per
 // frame while a streak is live. SILENT CANVAS2D FALLBACK via the same
 // throwaway-canvas WebGL2 probe (a canvas holds only one context type, so
 // the probe runs BEFORE the real canvas is committed; any failure -> the
@@ -47,10 +48,40 @@
 //     first spawn ~1-3s after load. TEST-PHASE setting (OWNER-DIRECTED
 //     2026-12-30; was ~20-60s / ~5-15s) — restore those values to revert.
 //
+// FIDELITY ADDENDUM (owner 2026-12-31, verbatim: "Let's add more detail to
+// our shooting star effects Nothing over the top just more fidelity"; later
+// re-emphasis: "detail, not distracting elements"). Baked into per-instance
+// attributes + a star-specific shader VARIANT derived from (no longer
+// verbatim) RibbonWeave's program — ONE additive instanced draw per frame
+// still holds (the head glow rides as one extra glow-flagged instance):
+// (1) head glow — wide low-alpha instance, radial smoothstep falloff in the
+//     fragment shader (no flat plateau — gradient-anti-banding rules);
+// (2) tail shimmer — per-sub-segment alpha jitter ~+/-6.5% at 2.4-3.8 Hz
+//     (per-segment phase/frequency spread, weighted weaker near the head);
+// (3) per-star variation — travel length/speed +/-10% (one physical knob:
+//     speed = length/lifetime and lifetime constants are frozen cadence),
+//     peak alpha +/-0.05, head/tail hue drift within the warm-white<->gold
+//     family, tail sub-segment count 10-14;
+// (4) lifecycle easing — smoothstep fade-in/out ramps (same ~12%/~25%
+//     windows, C1-smooth instead of linear);
+// (5) ignition — brief brightness rise at spawn (gentle Gaussian bump;
+//     the env x bump product peaks ~+10% at t~0.12 and
+//     settles within +2% by ~t=0.21 — no hard pop-in, and the
+//     rise rides the eased fade-in rather than fighting it);
+// (6) tail taper — width curve linear -> smoothstep-bowed (holds behind the
+//     head, fine point at the end); the (1-s)^1.7 alpha backbone is kept;
+// (7) micro-sparks DECLINED (brief default OFF; owner re-emphasis favors
+//     restraint — sparks are the "distracting elements" class).
+// Cadence constants (INT/FIRST), avoidance logic, spawn/viewport mechanics,
+// reduced-motion gate: UNTOUCHED. The length jitter is drawn inside
+// sampleTraj BEFORE footprint sampling, so the sampled footprint IS the
+// jittered footprint (the "full streak footprint sampled vs the viewport
+// inset before a spawn is accepted" invariant is preserved exactly).
+//
 // COORDINATOR DEFAULTS (flagged for owner review at landing): streak
-// lifetime ~0.8-1.6s; thin bright head + fading tail (12 tapered capsule
-// sub-segments, alpha ~ (1-s)^1.7 along the tail, low peak alpha 0.55,
-// head-segment boost); DIRECTION (owner 12-30 ~16:45, verbatim: "Currently
+// lifetime ~0.8-1.6s; thin bright head + fading tail (10-14 tapered capsule
+// sub-segments, alpha ~ (1-s)^1.7 along the tail, low peak alpha 0.55
+// (+/-0.05 per star), head-segment boost); DIRECTION (owner 12-30 ~16:45, verbatim: "Currently
 // it seems as though the shooting stars are mostly going in the downward
 // direction. I would like if they went left and right as well, but they
 // should avoid going in the upward direction. They should have a downward
@@ -158,13 +189,24 @@ const { avoid = '' } = Astro.props; // per-page avoidance selectors (comma-separ
     const FIRST_MIN = FAST ? 800 : 1000;   // first-spawn delay after load
     const FIRST_MAX = FAST ? 2000 : 3000;  // TEST PHASE: first streak lands ~1-3s
     const LIFE_MIN = 800, LIFE_MAX = 1600; // streak lifetime ms
-    const NSEG = 12;                        // tapered tail sub-segments
+    const NSEG_MIN = 10, NSEG_MAX = 14;     // per-star tail sub-segment count
     const PEAK_A = 0.55;                    // low peak alpha (subtle)
     const AM = 26;                          // avoidance margin px
     const VM = 10;                          // viewport inset margin px
     const HEAD_RGB = [255, 247, 226];       // warm white (WC family)
     const TAIL_RGB = [255, 238, 198];       // soft gold direction
     const rand = (a, b) => a + Math.random() * (b - a);
+    // ---- fidelity-round constants (2026-12-31; see header addendum) ----
+    const TAU = Math.PI * 2;
+    const LEN_JIT = 0.10;        // travel length/speed +/-10% per star
+    const A_JIT = 0.05;          // peak alpha +/-0.05 per star
+    const SH_AMP = 0.065;        // tail shimmer amplitude (+/-6.5%)
+    const SH_HZ_MIN = 2.4, SH_HZ_MAX = 3.8; // shimmer band ("a few Hz" max)
+    const IGN_AMP = 0.12, IGN_C = 0.08, IGN_S = 0.10; // ignition bump
+    const GLOW_HW = 4.2;         // head glow radius px (footprint-safe:
+                                 // VM inset 10px / AM margin 26px >> reach)
+    const GLOW_A = 0.145;        // glow alpha = GLOW_A * peakA * bright
+    const ss = (x) => { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); };
 
     // ---- avoidance selectors (per-page mount option) ----
     const avoidSel = (slot.dataset.avoid || '')
@@ -208,7 +250,12 @@ const { avoid = '' } = Astro.props; // per-page avoidance selectors (comma-separ
           const dev = (Math.random() < 0.5 ? -1 : 1) * 90 * Math.pow(Math.random(), 1.6);
           const ang = (90 + dev) * Math.PI / 180;
           const dx = Math.cos(ang), dy = Math.sin(ang);
-          const L = Math.max(140 * sc, Math.min(640, rand(0.28, 0.5) * minDim * sc));
+          // Fidelity round: per-star length/speed jitter (+/-10%) drawn
+          // BEFORE the footprint checks below, so the accepted streak's
+          // sampled footprint IS its drawn footprint (invariant preserved;
+          // rejection mechanics untouched). Speed = L/lifetime and lifetime
+          // constants are frozen cadence, so one knob delivers both.
+          const L = Math.max(140 * sc, Math.min(640, rand(0.28, 0.5) * minDim * sc * rand(1 - LEN_JIT, 1 + LEN_JIT)));
           const tailLen = Math.min(170 * sc, L * 0.65);
           const sx = rand(VM, vw - VM), sy = rand(VM, vh - VM);
           const x0 = sx - dx * tailLen, y0 = sy - dy * tailLen; // tail end at t=0
@@ -241,8 +288,14 @@ const { avoid = '' } = Astro.props; // per-page avoidance selectors (comma-separ
     };
 
     // ---- WebGL2 renderer (RibbonWeave-proven pattern: instanced
-    // CPU-geometry upload + capsule-SDF line program VERBATIM) ----
-    // GLSL (RibbonWeave.astro GL_VS_LINE / GL_FS_LINE, unmodified)
+    // CPU-geometry upload + capsule-SDF line program, star-specific
+    // VARIANT since the fidelity round — see GLSL note below) ----
+    // GLSL — STAR-SPECIFIC VARIANT derived from RibbonWeave.astro's
+    // GL_VS_LINE / GL_FS_LINE (no longer verbatim, per the fidelity brief):
+    // one extra instanced attribute aGlow (location 6) selects a radial
+    // smoothstep falloff for head-glow instances instead of the hard
+    // capsule edge — soft halo, no flat-alpha plateau (anti-banding).
+    // Capsule instances (aGlow = 0) shade EXACTLY as RibbonWeave's did.
     const GL_VS_LINE = `#version 300 es
 precision highp float;
 layout(location = 0) in vec2 aCorner;
@@ -251,12 +304,14 @@ layout(location = 2) in vec2 aP1;
 layout(location = 3) in float aHW;
 layout(location = 4) in vec3 aRGB;
 layout(location = 5) in float aA;
+layout(location = 6) in float aGlow;
 uniform vec2 uRes;
 out vec2 vPos;
 out vec2 vP0;
 out vec2 vP1;
 out float vHW;
 out vec4 vCol;
+out float vGlow;
 void main() {
   vec2 d = aP1 - aP0;
   float len = length(d);
@@ -268,6 +323,7 @@ void main() {
               + pn * (aCorner.y * (aHW + pad));
   vPos = pos; vP0 = aP0; vP1 = aP1; vHW = aHW;
   vCol = vec4(aRGB, aA);
+  vGlow = aGlow;
   gl_Position = vec4(pos.x / uRes.x * 2.0 - 1.0,
                      1.0 - pos.y / uRes.y * 2.0, 0.0, 1.0);
 }`;
@@ -278,6 +334,7 @@ in vec2 vP0;
 in vec2 vP1;
 in float vHW;
 in vec4 vCol;
+in float vGlow;
 out vec4 outColor;
 float segDist(vec2 p, vec2 a, vec2 b) {
   vec2 ab = b - a;
@@ -288,10 +345,16 @@ void main() {
   float d = segDist(vPos, vP0, vP1);
   float aa = 1.0;
   float cov = 1.0 - smoothstep(vHW - aa * 0.5, vHW + aa * 0.5, d);
-  float a = vCol.a * cov;
+  // Glow instances: radial smoothstep falloff (C1 at rim, zero derivative
+  // at center) instead of the flat-top capsule edge — a soft halo, never a
+  // plateau. Branchless mix; capsule path is byte-equivalent shading.
+  float g = 1.0 - smoothstep(0.0, vHW, d);
+  float a = vCol.a * mix(cov, g, step(0.5, vGlow));
   outColor = vec4(vCol.rgb * a, a);
 }`;
-    const GL_STRIDE = 36; // p0(2) p1(2) hw(1) rgb(3) a(1) — RibbonWeave's
+    // p0(2) p1(2) hw(1) rgb(3) a(1) glow(1) — RibbonWeave's layout plus the
+    // star-specific glow flag (the only stride/attribute delta).
+    const GL_STRIDE = 40;
     let GL_ACTIVE = false, gl = null, prog = null, uRes = null;
     let cornerBuf = null, segBuf = null, vao = null;
     let segData = null;
@@ -340,6 +403,9 @@ void main() {
       gl.enableVertexAttribArray(5);
       gl.vertexAttribPointer(5, 1, gl.FLOAT, false, GL_STRIDE, 32);
       gl.vertexAttribDivisor(5, 1);
+      gl.enableVertexAttribArray(6);
+      gl.vertexAttribPointer(6, 1, gl.FLOAT, false, GL_STRIDE, 36);
+      gl.vertexAttribDivisor(6, 1);
       gl.bindVertexArray(null);
       cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); }, false);
       return true;
@@ -385,6 +451,8 @@ void main() {
     // ---- streak state + draw ----
     let streak = null, rafId = 0, spawned = 0, hookLast = null;
     let draws = 0, drawLastMs = 0, drawMaxMs = 0; // test-hook instrumentation
+    const drawSamples = []; // per-frame draw wall-times (TESTHOOK only — the
+                            // production path stays allocation-free)
     const clearCanvas = () => {
       if (GL_ACTIVE) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -396,30 +464,63 @@ void main() {
       }
     };
     // Build the tapered sub-segment chain for the streak at time t (0..1).
-    // Pure f(streak, t) — no accumulated state.
+    // Pure f(streak, t) — no accumulated state. Fidelity round: eased
+    // envelope + ignition bump + per-segment shimmer + per-star taper/
+    // variation + one glow-flagged head instance (last entry, c[9] = 1).
     const buildChain = (st, t) => {
-      const env = Math.min(1, t / 0.12) * Math.min(1, (1 - t) / 0.25);
+      // Lifecycle easing: smoothstep ramps, SAME ~12%/~25% windows (C1 at
+      // both ramp ends — no hard cut, no linear kink at the boundaries).
+      const env = ss(t / 0.12) * ss((1 - t) / 0.25);
       if (env <= 0) return [];
+      // Ignition: brief brightness rise at spawn settling to steady (the
+      // Gaussian bump peaks ~+12% around t=0.08; envelope x bump product
+      // peaks ~+3% above the plain envelope — gentle, nothing over the top).
+      const ign = 1 + IGN_AMP * Math.exp(-Math.pow((t - IGN_C) / IGN_S, 2));
+      const bright = env * ign;
+      const tSec = t * st.life / 1000; // shimmer time base (elapsed s)
       const hx = st.sx + st.dx * st.L * t;
       const hy = st.sy + st.dy * st.L * t;
       const out = [];
-      for (let k = 0; k < NSEG; k++) {
-        const s0 = k / NSEG, s1 = (k + 1) / NSEG;
+      const nseg = st.nseg;
+      for (let k = 0; k < nseg; k++) {
+        const s0 = k / nseg, s1 = (k + 1) / nseg;
         const sm = (s0 + s1) / 2;
-        let a = PEAK_A * Math.pow(1 - sm, 1.7) * env;
-        let hw = 1.15 - 0.75 * sm; // thin head -> finer tail
+        // Alpha backbone kept: (1-s)^1.7. Width: smoothstep-bowed comet
+        // curve (holds behind the head, fine point at the end) replacing
+        // the linear 1.15 -> 0.40 ramp.
+        let a = st.peakA * Math.pow(1 - sm, 1.7) * bright;
+        let hw = 1.16 - 0.76 * ss(sm);
         if (k === 0) { a *= 1.3; hw = 1.25; } // bright head boost
+        // Tail shimmer: per-segment alpha jitter, amplitude weighted weaker
+        // near the head (head stays the steady point of light). Deterministic
+        // per-segment frequency spread (golden-ratio) + per-star phase.
+        const fk = SH_HZ_MIN + (SH_HZ_MAX - SH_HZ_MIN) * ((k * 0.6180339887) % 1);
+        const sh = 1 + SH_AMP * (0.35 + 0.65 * sm) *
+          Math.sin(TAU * fk * tSec + st.shPhase + k * 2.3999632297);
+        a *= sh;
         if (a <= 0.004) continue;
         out.push([
           hx - st.dx * st.tailLen * s0, hy - st.dy * st.tailLen * s0,
           hx - st.dx * st.tailLen * s1, hy - st.dy * st.tailLen * s1,
           hw,
-          (HEAD_RGB[0] + (TAIL_RGB[0] - HEAD_RGB[0]) * sm) / 255,
-          (HEAD_RGB[1] + (TAIL_RGB[1] - HEAD_RGB[1]) * sm) / 255,
-          (HEAD_RGB[2] + (TAIL_RGB[2] - HEAD_RGB[2]) * sm) / 255,
-          a,
+          (st.hr[0] + (st.tr[0] - st.hr[0]) * sm) / 255,
+          (st.hr[1] + (st.tr[1] - st.hr[1]) * sm) / 255,
+          (st.hr[2] + (st.tr[2] - st.hr[2]) * sm) / 255,
+          a, 0,
         ]);
       }
+      // Head glow: one wide low-alpha instance AT the head point (zero-
+      // length segment -> pure radial falloff, a point of light); the
+      // fragment shader gives glow-flagged instances a radial smoothstep
+      // falloff (no flat plateau — anti-banding rule 4). Reach hw+pad
+      // = 5.7px stays inside the 10px viewport inset / 26px avoidance
+      // margin, so the sampled-footprint invariant holds.
+      out.push([
+        hx, hy, hx, hy,
+        GLOW_HW,
+        st.hr[0] / 255, st.hr[1] / 255, st.hr[2] / 255,
+        GLOW_A * st.peakA * bright, 1,
+      ]);
       return out;
     };
     const drawFrame = (now) => {
@@ -434,7 +535,7 @@ void main() {
         gl.clearColor(0, 0, 0, 0);
         gl.clear(gl.COLOR_BUFFER_BIT);
         if (chain.length) {
-          const n = chain.length * 9;
+          const n = chain.length * 10;
           if (!segData || segData.length < n) segData = new Float32Array(n);
           let si = 0;
           for (const c of chain) for (const v of c) segData[si++] = v;
@@ -457,7 +558,23 @@ void main() {
           ctx.lineCap = 'round';
           for (const c of chain) {
             const a = c[8];
-            ctx.strokeStyle = `rgba(${Math.round(c[5] * 255)},${Math.round(c[6] * 255)},${Math.round(c[7] * 255)},${a})`;
+            const rgb = `${Math.round(c[5] * 255)},${Math.round(c[6] * 255)},${Math.round(c[7] * 255)}`;
+            if (c[9] > 0.5) {
+              // Head glow (fidelity round): radial-falloff disc — parity
+              // with the GL glow path (a hard-edged fat stroke here would
+              // read as a blob, not a halo).
+              const cx = (c[0] + c[2]) / 2, cy = (c[1] + c[3]) / 2;
+              const R = c[4] + 1.5;
+              const gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
+              gr.addColorStop(0, `rgba(${rgb},${a})`);
+              gr.addColorStop(1, `rgba(${rgb},0)`);
+              ctx.fillStyle = gr;
+              ctx.beginPath();
+              ctx.arc(cx, cy, R, 0, Math.PI * 2);
+              ctx.fill();
+              continue;
+            }
+            ctx.strokeStyle = `rgba(${rgb},${a})`;
             ctx.lineWidth = c[4] * 2;
             ctx.beginPath();
             ctx.moveTo(c[0], c[1]);
@@ -469,6 +586,7 @@ void main() {
       }
       const dt = performance.now() - t0;
       draws++; drawLastMs = dt; if (dt > drawMaxMs) drawMaxMs = dt;
+      if (TESTHOOK) drawSamples.push(dt);
     };
     const frame = (now) => {
       rafId = 0;
@@ -496,7 +614,24 @@ void main() {
       if (!visible) { schedule(rand(INT_MIN, INT_MAX)); return; } // off-screen pause
       const traj = sampleTraj(window.innerWidth, window.innerHeight);
       if (!traj) { schedule(rand(INT_MIN, INT_MAX)); return; } // skipped cycle
-      streak = Object.assign({ t0: performance.now(), life: rand(LIFE_MIN, LIFE_MAX) }, traj);
+      // Per-star variation (fidelity round): peak alpha +/-0.05, segment
+      // count 10-14, hue drift within the warm-white<->gold family (head
+      // stays whiter than tail by construction: u0 <= 0.30 < 0.75 <= u1),
+      // shimmer phase offset. Travel length/speed jitter is drawn inside
+      // sampleTraj (footprint-safe — see there).
+      const u0 = rand(0, 0.30), u1 = rand(0.75, 1.0);
+      const mixc = (u) => [
+        HEAD_RGB[0] + (TAIL_RGB[0] - HEAD_RGB[0]) * u,
+        HEAD_RGB[1] + (TAIL_RGB[1] - HEAD_RGB[1]) * u,
+        HEAD_RGB[2] + (TAIL_RGB[2] - HEAD_RGB[2]) * u,
+      ];
+      streak = Object.assign({
+        t0: performance.now(), life: rand(LIFE_MIN, LIFE_MAX),
+        peakA: PEAK_A + rand(-A_JIT, A_JIT),
+        nseg: NSEG_MIN + Math.floor(rand(0, NSEG_MAX - NSEG_MIN + 1)),
+        hr: mixc(u0), tr: mixc(u1),
+        shPhase: rand(0, TAU),
+      }, traj);
       spawned++;
       hookLast = traj;
       rafId = requestAnimationFrame(frame);
@@ -555,7 +690,8 @@ void main() {
         }),
         count: () => spawned,
         gl: () => GL_ACTIVE,
-        timing: () => ({ draws, lastMs: drawLastMs, maxMs: drawMaxMs }),
+        timing: () => ({ draws, lastMs: drawLastMs, maxMs: drawMaxMs,
+                          samples: drawSamples.slice() }),
       };
     }
 
