@@ -163,12 +163,12 @@ const isGroup = slug === 'stream-deck-utilities';
             <table class="evaltable">
               <thead><tr><th>Metric</th><th>triage-v1 baseline</th><th>triage-v2 (anchored scales)</th></tr></thead>
               <tbody>
-                <tr><td>Category accuracy</td><td>97.4%</td><td><strong>100%</strong></td></tr>
-                <tr><td>Priority exact</td><td>31.6%</td><td><strong>68.4%</strong></td></tr>
-                <tr><td>Priority within-1</td><td>86.8%</td><td><strong>100%</strong></td></tr>
-                <tr><td>KB hit-rate@3</td><td>96.0%</td><td><strong>96.0%</strong></td></tr>
-                <tr><td>P1 count (expected: 2)</td><td>12 &larr; inflation caught</td><td><strong>2</strong></td></tr>
-                <tr><td>Advice citation coverage</td><td>&mdash;</td><td><strong>96% (24/25)</strong></td></tr>
+                <tr><td>Category accuracy</td><td data-label="triage-v1 baseline">97.4%</td><td data-label="triage-v2 (anchored scales)"><strong>100%</strong></td></tr>
+                <tr><td>Priority exact</td><td data-label="triage-v1 baseline">31.6%</td><td data-label="triage-v2 (anchored scales)"><strong>68.4%</strong></td></tr>
+                <tr><td>Priority within-1</td><td data-label="triage-v1 baseline">86.8%</td><td data-label="triage-v2 (anchored scales)"><strong>100%</strong></td></tr>
+                <tr><td>KB hit-rate@3</td><td data-label="triage-v1 baseline">96.0%</td><td data-label="triage-v2 (anchored scales)"><strong>96.0%</strong></td></tr>
+                <tr><td>P1 count (expected: 2)</td><td data-label="triage-v1 baseline">12 &larr; inflation caught</td><td data-label="triage-v2 (anchored scales)"><strong>2</strong></td></tr>
+                <tr><td>Advice citation coverage</td><td data-label="triage-v1 baseline">&mdash;</td><td data-label="triage-v2 (anchored scales)"><strong>96% (24/25)</strong></td></tr>
               </tbody>
             </table>
             </div>
@@ -215,14 +215,14 @@ python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</
             <table class="evaltable">
               <thead><tr><th>Area</th><th>Number</th><th>Source</th></tr></thead>
               <tbody>
-                <tr><td>Decode (Basalt 0.7.2)</td><td><strong>444.8–552.8 tok/s</strong> across 195–4,605-token prompts</td><td>bench log</td></tr>
-                <tr><td>Time to first token</td><td>0.14–0.28 s</td><td>bench log</td></tr>
-                <tr><td>Context window</td><td>262K &rarr; <strong>512K live</strong> (n_ctx 524288): int8 KV 6.0 GiB elastic cap, 78.9% VRAM, 189K–374K-token prompts served with no refusals</td><td>live engine + bench</td></tr>
-                <tr><td>Engine migration</td><td>llama.cpp 183–223 → Basalt 0.6.2 349.7–392.5 → <strong>0.7.2 444.8–552.8 tok/s</strong>, identical methodology</td><td>bench logs</td></tr>
-                <tr><td>Undervolt validation</td><td>decode flat with P5 + CO &minus;10: 487&ndash;530 tok/s vs 513&ndash;553 baseline; 3h03m gaming + agent co-run: 122.3 GB drawn, GPU &le; 64 &deg;C, CPU &le; 60 &deg;C</td><td>CapFrameX readout</td></tr>
-                <tr><td>Model swap</td><td>one double-click; 54 s full chain; zero keystrokes; verified 3 ways</td><td>switch run log</td></tr>
-                <tr><td>Engine selection</td><td>15 research passes, 288 cited evidence rows, write-time integrity gate</td><td>research ledger</td></tr>
-                <tr><td>Tool-call reliability</td><td><strong>6/6</strong> structured JSON parsed and correct on every bench</td><td>bench log</td></tr>
+                <tr><td>Decode (Basalt 0.7.2)</td><td><strong>444.8–552.8 tok/s</strong> across 195–4,605-token prompts</td><td data-label="Source">bench log</td></tr>
+                <tr><td>Time to first token</td><td>0.14–0.28 s</td><td data-label="Source">bench log</td></tr>
+                <tr><td>Context window</td><td>262K &rarr; <strong>512K live</strong> (n_ctx 524288): int8 KV 6.0 GiB elastic cap, 78.9% VRAM, 189K–374K-token prompts served with no refusals</td><td data-label="Source">live engine + bench</td></tr>
+                <tr><td>Engine migration</td><td>llama.cpp 183–223 → Basalt 0.6.2 349.7–392.5 → <strong>0.7.2 444.8–552.8 tok/s</strong>, identical methodology</td><td data-label="Source">bench logs</td></tr>
+                <tr><td>Undervolt validation</td><td>decode flat with P5 + CO &minus;10: 487&ndash;530 tok/s vs 513&ndash;553 baseline; 3h03m gaming + agent co-run: 122.3 GB drawn, GPU &le; 64 &deg;C, CPU &le; 60 &deg;C</td><td data-label="Source">CapFrameX readout</td></tr>
+                <tr><td>Model swap</td><td>one double-click; 54 s full chain; zero keystrokes; verified 3 ways</td><td data-label="Source">switch run log</td></tr>
+                <tr><td>Engine selection</td><td>15 research passes, 288 cited evidence rows, write-time integrity gate</td><td data-label="Source">research ledger</td></tr>
+                <tr><td>Tool-call reliability</td><td><strong>6/6</strong> structured JSON parsed and correct on every bench</td><td data-label="Source">bench log</td></tr>
               </tbody>
             </table>
             </div>

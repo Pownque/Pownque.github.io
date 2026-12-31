@@ -659,6 +659,36 @@ h1,h2,h3{color:var(--text-bright)}
 .evaltable th,.evaltable td{border:1px solid var(--border);padding:8px 12px;text-align:left}
 .evaltable th{color:var(--gold-dim);background:var(--surface2);font-weight:500;font-family:var(--sans);font-size:12px}
 .evaltable td strong{color:var(--gold-dim)}
+/* ---- mobile stacked-card reflow for project-page eval tables (owner
+   2026-12-31). The Archimedes RESULTS table's Area/Source columns crushed to
+   ~61px at phone widths and broke words mid-syllable. Mechanism: .evaltable
+   is width:100%, so at phone widths a 3-col table COMPRESSES into the
+   viewport instead of overflowing — .tablewrap's overflow-x:auto never
+   triggers and the side columns squeeze to min-content. Fix: below the
+   project page's 1101px gate (the page's breakpoint family, [slug].astro
+   PPR block) each <tr> becomes a stacked card. First cell = card heading
+   (the existing th treatment: gold-dim / sans / surface2); cells carrying a
+   data-label get a small muted prefix label (this is what disambiguates the
+   triage-v1 / triage-v2 value columns, which CSS alone cannot label because
+   it cannot read the thead); the Source column (data-label="Source") renders
+   as a quieter muted tag. Semantic <table> markup is preserved — no div
+   restructure. The thead is HIDDEN on mobile: the per-cell data-label
+   prefixes replace the column headers (a thead row cannot align with
+   stacked cards). Gilded tokens only — no new colors. Desktop (>=1101px) is
+   untouched: this media block never applies there, so the dsec tables and
+   the desktop table rendering are pixel-identical. ---- */
+@media (max-width:1100px){
+  .evaltable{display:block}
+  .evaltable thead{display:none}
+  .evaltable tbody{display:block}
+  .evaltable tr{display:block;border:1px solid var(--border);border-radius:10px;margin:0 0 12px;background:var(--surface);overflow:hidden}
+  .evaltable tr:last-child{margin-bottom:0}
+  .evaltable td{display:block;border:none;padding:11px 14px;text-align:left}
+  .evaltable td:first-child{background:var(--surface2);color:var(--gold-dim);font-family:var(--sans);font-size:12.5px;font-weight:500}
+  .evaltable td:not(:first-child){border-top:1px solid var(--border)}
+  .evaltable td[data-label]::before{content:attr(data-label);display:block;color:var(--muted);font-family:var(--sans);font-size:11px;letter-spacing:0.05em;margin-bottom:4px}
+  .evaltable td[data-label="Source"]{color:var(--muted);font-size:12px}
+}
 .tablenote{color:var(--muted);font-size:13px;margin:0 0 8px;max-width:72ch}
 .shot{margin:0 0 8px}
 .shot img{max-width:100%;height:auto;border:1px solid var(--border);border-radius:12px;display:block}
