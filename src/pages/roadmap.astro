@@ -1579,24 +1579,21 @@ for (const p of placed) {
      day ... they were all worked on at different times so we can space them out
      a little bit or at least try to." Fanned entries (.rm-el-fan) carry an
      inline translateX that spreads a day's entries horizontally across its
-     span in chronological order. DESKTOP-ONLY concept — the owner constraint is
-     mobile (<=700px) UNTOUCHED, so: (1) on mobile the fan transform is killed
-     entirely, leaving the pre-fan stacked layout pixel-identical (tier
-     connectors intact); (2) on desktop the tier connector is suppressed for
-     fanned stacked entries — fanned entries are no longer vertically aligned,
-     so a left:50% connector would float misaligned between tiers. Grounding
-     (ledger vs order-based) + FAN_STEP tuning numbers in the round report. ---- */
-  @media (min-width: 701px) {
-    .rm-el-fan.rm-el-stacked::after {
-      display: none;
-    }
-  }
-  @media (max-width: 700px) {
-    .rm-el {
-      /* !important beats the inline translateX — mobile keeps the pre-fan
-         stacked-at-one-x layout (owner: mobile UNTOUCHED) */
-      transform: none !important;
-    }
+     span in chronological order. ALL-WIDTHS since owner directive 2026-12-31
+     ~00:23 ET ("the patch where we added, staggering to text elements ... is
+     missing on the mobile version") — the mobile-parity directive (15:37 ET,
+     "full parity to the ... desktop version") lifted the former desktop-only
+     constraint: the <=700px fan-kill rule (.rm-el{transform:none!important})
+     is REMOVED and the fan now applies at every width, portrait included. The
+     tier connector stays suppressed for fanned stacked entries at ALL widths —
+     fanned entries are no longer vertically aligned, so a left:50% connector
+     would float misaligned between tiers. FLAGGED for the owner: on a 390px
+     portrait viewport a large same-day group (DEC 29 = 6 entries, ~660px
+     spread) extends past the viewport edges and is read by scrolling the
+     track; smaller groups (2-3 entries) fit. Grounding (ledger vs order-based)
+     + FAN_STEP tuning numbers in the round report. ---- */
+  .rm-el-fan.rm-el-stacked::after {
+    display: none;
   }
 
   /* Milestone element — OPEN TEXT (owner 2026-12-27: "the cards are a bad
@@ -1908,6 +1905,62 @@ for (const p of placed) {
   @media (max-height: 700px) {
     .rm-el .rm-body {
       -webkit-line-clamp: 1;
+    }
+  }
+
+  /* ==================================================================
+     MOBILE-LANDSCAPE REGIME FIXES (round roadmap-mobile-defects-2026-12-31,
+     owner directive 2026-12-31 ~00:23/~00:28 ET). Gate = the same
+     phone-class landscape predicate as the navbar auto-hide (:global block
+     below): (max-width:1000px)+(orientation:landscape) — covers 844x390 /
+     926x428. Desktop >=1001px and mobile PORTRAIT never match.
+     ------------------------------------------------------------------
+     DEFECT A — Stream Deck device image cut off at the bottom edge on
+     landscape (owner: "put the stream deck display image on the other side
+     of the timeline on the top half and shrink the scale so that it fits").
+     The DEC 19 entry is BELOW the rail (text + 256px image hang below ->
+     overflow on a ~390px-tall viewport; top half above the rail empty).
+     The image is a separable .rm-el-visual div, so in this regime it lifts
+     ABOVE the rail into the empty top half and scales down. The anchor
+     top:calc(-40dvh - var(--rm-stem) + 8px) puts it 8px below the section
+     top at ANY viewport height: the -40dvh cancels the below-column's 40%
+     top offset (the rail sits at 40% and --rm-nav-h is 0 here, navbar
+     hidden), so the visual lands at (40dvh+stem) + (-40dvh-stem+8) = 8px.
+     SCOPED to the stream-deck asset ONLY: the other below-side visual
+     (Subscription Manager, DEC 11) shares its date column with an
+     ABOVE-rail entry (CMG Arena Auto-Accept), so lifting it would collide
+     with that entry — it stays in place and is flagged for the owner.
+     ------------------------------------------------------------------
+     DEFECT C — era labels (top-anchored via top:var(--rm-label-y)) crowd /
+     overlap the above-rail entry cards in the ~390px-tall landscape
+     viewport (owner: "move those timeline initiation markers from the top
+     to the bottom to fix the overlapping"). Per-regime flip, NOT per
+     label: EVERY era label re-anchors to the BOTTOM edge in this regime,
+     preserving the 10 vs 46 stagger (the same --rm-label-y offset, now
+     measured from the bottom). Verified live: no new collisions with
+     below-rail entries at any era-band start. Era-range visibility rules
+     untouched (the <=700px tier still hides the range).
+     ================================================================== */
+  @media (max-width: 1000px) and (orientation: landscape) {
+    .rm-col-below .rm-el-visual:has(img[src*="stream-deck"]) {
+      position: absolute;
+      top: calc(-40dvh - var(--rm-stem) + 8px);
+      left: 50%;
+      transform: translateX(-50%);
+      margin-top: 0;
+      width: auto;
+      max-width: 320px;
+      z-index: 3;
+    }
+    .rm-col-below .rm-el-visual:has(img[src*="stream-deck"]) img {
+      width: auto;
+      max-width: 320px;
+      max-height: 128px;
+      height: auto;
+    }
+    .rm-era-label {
+      top: auto;
+      bottom: var(--rm-label-y, 10px);
     }
   }
 </style>
