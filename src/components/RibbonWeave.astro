@@ -346,7 +346,8 @@
 // with instanced draw calls (one per pass) instead of per-stroke
 // ctx.stroke(); CA moves to a mesh-FBO + single composite shader pass
 // (warm/cool ghosts + neutral core), bloom/chase/spill to additive shader
-// passes, edge fades to destination-out shader bands. Pass order + blend
+// passes, edge fade to a destination-out shader band (top only — bottom
+// band removed 2026-12-31, bottom-mask round). Pass order + blend
 // semantics mirror draw() exactly; gradients interpolate straight-sRGB
 // (measured on both engines 2026-12-30). NOT pixel-identical (WebGL
 // rasterizes differently) — VISUAL equivalence is the gate; owner reviews
@@ -1634,14 +1635,21 @@
     }
     ctx.globalCompositeOperation = 'source-over';
 
-    // EDGE FADE (HeroLoop method): destination-out bands over the outer ~4%
-    // (top/bottom) dissolve any bloom cutoff at the canvas rectangle. (Was
+    // EDGE FADE (HeroLoop method): destination-out band over the outer ~4%
+    // (TOP only) dissolves any bloom cutoff at the canvas top rectangle. (Was
     // ~8% for the old rail-centred route; the full-height route now uses the
     // outer bands deliberately, so the fade shrank to just the cutoff softener
-    // and ON_MARGIN/BOT_MARGIN keep the mesh itself clear of it.) The
-    // left/right edges are the viewport window onto a wider timeline — the
-    // fabric is meant to run off-screen there (same as the text does), so
-    // no side bands.
+    // and ON_MARGIN keeps the mesh itself clear of it.) BOTTOM BAND REMOVED
+    // 2026-12-31 (bottom-mask round — owner ~03:33 ET: "Remove this mask
+    // across the entire bottom of the screen"): the bottom band erased the
+    // ribbon bloom's bottom reach across the bottom ~4% of the screen and its
+    // erase-start line read as a hard cutoff (the owner's red bar sat right at
+    // the band top). The screen's bottom edge is now the natural boundary —
+    // the bloom bleeds off-screen likewise (hero-style); the complaint was the
+    // mid-screen erase line, not the screen edge. The left/right edges are the
+    // viewport window onto a wider timeline — the fabric is meant to run
+    // off-screen there (same as the text does), so no side bands. IDENTICAL
+    // removal in drawGL() (shared-math contract).
     const band = Math.min(W, H) * 0.04;
     ctx.globalCompositeOperation = 'destination-out';
     const mk = (x0, y0, x1, y1) => {
@@ -1652,8 +1660,6 @@
     };
     ctx.fillStyle = mk(0, 0, 0, band);
     ctx.fillRect(0, 0, W, band);
-    ctx.fillStyle = mk(0, H, 0, H - band);
-    ctx.fillRect(0, H - band, W, band);
     ctx.globalCompositeOperation = 'source-over';
   };
 
@@ -1685,7 +1691,8 @@
 //   [strong] spectral spill: additive radial gradient at lead + 2*disp
 //   chase stack: 4 additive radial gradients (one quad each, same order)
 //   mesh bloom: additive capsule instances near the lead
-//   edge fade: 2 destination-out bands
+//   edge fade: 1 destination-out band (top only — bottom removed 2026-12-31,
+//     bottom-mask round; full notes in draw())
 //   PASS-1 chunks draw as TRIANGLE STRIPS (expanded ribbon with tangent-
 //   extended end caps, per-side coverage AA) so a chunk composites ONCE —
 //   matching Canvas2D's single stroke() per chunk (per-segment round caps
@@ -2535,7 +2542,9 @@ void main() {
     // bloomBase is a FLOAT index into SD; glSegPass takes an INSTANCE index
     // (it multiplies by the 36-byte stride) -> divide by 9.
     glSegPass(bloomBase / 9, bloomN);
-    // EDGE FADE: destination-out bands over the outer ~4% (top/bottom)
+    // EDGE FADE: destination-out band over the outer ~4% (TOP only — bottom
+    // band removed 2026-12-31, bottom-mask round; IDENTICAL removal to
+    // draw()'s; full notes there)
     const band = Math.min(W, H) * 0.04;
     gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA); // destination-out
     gl.useProgram(GLR.prog.fade);
@@ -2543,9 +2552,6 @@ void main() {
     gl.uniform2f(GLR.u.fadeRes, W, H);
     gl.uniform4f(GLR.u.fadeRect, 0, 0, W, band);
     gl.uniform2f(GLR.u.fadeRamp, 0, band);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    gl.uniform4f(GLR.u.fadeRect, 0, H - band, W, H);
-    gl.uniform2f(GLR.u.fadeRamp, H, H - band);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.disable(gl.BLEND);
   };
