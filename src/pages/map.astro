@@ -6,8 +6,27 @@
 // large text clickable[s]" — big, clean, obvious; no other furniture
 // (owner minimalism: no lede, no descriptions, just the two choices).
 //
+// TITLE EDIT 2026-12-31 ~02:30 ET (owner, verbatim): "Let's remove
+// Archimedes from this title. So it will just be infrastructure flowchart
+// and make the title even with the other title on the right side, timeline
+// roadmap." — LEFT title is now "Infrastructure Flowchart" (links and
+// hrefs unchanged).
+//
 // TYPO FLAG: the owner typed 'Infrasture' — rendered 'Infrastructure'
 // (correct spelling); flagged in the round report for veto.
+//
+// EARTH MASK PUSH 2026-12-31 ~02:45 ET (owner order after the demo proof,
+// verbatim): "Looks good, push it to the actual web page on the local build"
+// — the map-earth-demo's owner-confirmed mask settings (readout pasted
+// ~02:36: cut 77 / fade 30 / tilt 0.2 / position 25% / scrim 0) are now
+// painted on THIS page: Earth photo (/earth-map-preview.jpg) + radial limb
+// mask. Mechanism = the demo's inject() ported to the page script below
+// (same src-px limb-circle math, cover-scale, fixed attachment), load +
+// resize; any throw leaves the plain-black page (graceful fallback). The
+// 2026-12-29 PLAIN-BLACK block stays as the pre-script fallback + dither
+// kill. Asset lives in public/earth-map-preview.jpg (build-shipped — a
+// dist/ hand-drop would be wiped by `astro build`). Restore = delete the
+// Earth script + the public asset; the page reverts to plain black.
 //
 // DESIGN DECISIONS (flagged in the report):
 //   - Navbar KEPT above the split (site consistency + a way back; the
@@ -49,9 +68,11 @@ import Navbar from '../components/Navbar.astro';
 // text rects (.mg-text) — stars stay behind the content (z-index -1) and
 // never cross the link text, so readability is never compromised. The
 // homepage's Earth-limb avoidance is homepage-specific and does not apply
-// here (the map page paints no Earth image; the fitNav script + sr-only h1
-// are the only other furniture — the navbar is above the canvas in paint
-// order and the links are the readability-critical rects).
+// here. EARTH MASK PUSH 2026-12-31: the page paints an Earth background now
+// — the stars ride above it exactly as the confirmed demo did (canvas
+// z-index -1 sits over the body background, under the content); the fitNav
+// script + sr-only h1 are the only other furniture — the navbar is above
+// the canvas in paint order and the links are the readability-critical rects).
 import ShootingStars from '../components/ShootingStars.astro';
 ---
 
@@ -67,7 +88,7 @@ import ShootingStars from '../components/ShootingStars.astro';
   <main class="mg-gateway">
     <h1 class="mg-sr">map</h1>
     <a class="mg-half mg-left" href="/flowchart/">
-      <span class="mg-text">Archimedes Infrastructure Flowchart</span>
+      <span class="mg-text">Infrastructure Flowchart</span>
     </a>
     <a class="mg-half mg-right" href="/roadmap/">
       <span class="mg-text">Timeline Roadmap</span>
@@ -95,6 +116,72 @@ import ShootingStars from '../components/ShootingStars.astro';
         }
       } catch (err) {
         console.error('[map] fitNav failed (fallback 65px):', err);
+      }
+    })();
+  </script>
+
+  <script>
+    // EARTH MASK PUSH 2026-12-31 (~02:45 ET, owner-confirmed demo values:
+    // cut 77 / fade 30 / tilt 0.2 / position 25% / scrim 0 — the map-earth
+    // demo readout he pasted at ~02:36). Demo inject() ported: src-px
+    // limb-circle geometry, cover-scale, fixed attachment, load + resize.
+    // Any throw leaves the plain-black page (stylesheet fallback intact).
+    (function () {
+      try {
+        var SRC_W = 5568, SRC_H = 3712;                        // natural size of earth-map-preview.jpg
+        var LIMB_CX = 3025, LIMB_CY = 18676, LIMB_R = 17892;   // fitted limb circle, src px
+        var IMG = '/earth-map-preview.jpg';
+        var CUT = 77;        // src px above limb where black completes
+        var BAND = 30;       // src px fade band (low=steeper, high=softer)
+        var TILT_DEG = 0.2;  // +lean L / -lean R
+        var POS = 25;        // vertical image position, % of (vh - imgH)
+
+        function paint() {
+          // EARTH MASK LAYER-FIX 2026-12-31 ~04:25 ET (owner video 04:16: the live
+          // page's mask sits ~90px HIGHER than the demo's — "lifted vertically",
+          // haze band exposed). MECHANISM: the demo inject() gives the mask layer
+          // its OWN size '100% 100%' + position 'center top' (gradient coords ARE
+          // viewport coords); this port set ONE backgroundSize/Position pair and
+          // CSS CYCLES it across both layers — the radial-gradient layer inherited
+          // the image's imgW x imgH box at (0, offY), shifting the circle center by
+          // offY (= (vh-imgH)*0.25 = -90px at the owner's 2558x~1338 viewport) and
+          // lifting the whole mask/fade band that far. FIX = per-layer size/position
+          // (demo-exact) + clientWidth/Height as the dimension source (demo-exact;
+          // excludes scrollbars like the iframe regime). VALUES UNCHANGED — cut 77 /
+          // fade 30 / tilt 0.2 / pos 25 / scrim 0 stay the owner-confirmed set;
+          // placement regime only. Video-measured proof: exposed haze band
+          // (B=0.3-4.6/255) video y258-348 == |offY| = 90px; fade-ramp start 349
+          // demo vs 259 live; ramp + Earth pixel-identical in both (the image was
+          // always right — only the mask layer was misplaced).
+          var vw = (document.documentElement && document.documentElement.clientWidth) || window.innerWidth;
+          var vh = (document.documentElement && document.documentElement.clientHeight) || window.innerHeight;
+          var sc = Math.max(vw / SRC_W, vh / SRC_H);   // background-size: cover
+          var imgW = SRC_W * sc, imgH = SRC_H * sc;
+          var offX = (vw - imgW) / 2;
+          var offY = (vh - imgH) * (POS / 100);
+          var Cx = offX + LIMB_CX * sc, Cy = offY + LIMB_CY * sc;
+          var th = (TILT_DEG * Math.PI) / 180;
+          var dx = Cx - vw / 2, dy = Cy - vh / 2;
+          var Cxr = vw / 2 + dx * Math.cos(th) - dy * Math.sin(th);
+          var Cyr = vh / 2 + dx * Math.sin(th) + dy * Math.cos(th);
+          var r0 = Math.max(0, (LIMB_R + CUT - BAND) * sc);
+          var rK = Math.max(0, (LIMB_R + CUT) * sc);
+          var st = document.body.style;
+          st.backgroundImage =
+            'radial-gradient(circle at ' + Cxr.toFixed(1) + 'px ' + Cyr.toFixed(1) + 'px,' +
+            ' rgba(0,0,0,0) ' + r0.toFixed(1) + 'px, #000 ' + rK.toFixed(1) + 'px),' +
+            'url(' + IMG + ')';
+          // per-layer lists [mask, image] — mask box = full viewport at (0,0) so its
+          // gradient coords are viewport coords (demo inject() parity).
+          st.backgroundPosition = 'center top, 0 ' + offY.toFixed(1) + 'px';
+          st.backgroundSize = '100% 100%, ' + imgW.toFixed(1) + 'px ' + imgH.toFixed(1) + 'px';
+          st.backgroundRepeat = 'no-repeat';
+          st.backgroundAttachment = 'fixed';
+        }
+        paint();
+        window.addEventListener('resize', paint, { passive: true });
+      } catch (err) {
+        console.error('[map] earth mask failed (plain-black fallback):', err);
       }
     })();
   </script>
@@ -195,8 +282,30 @@ import ShootingStars from '../components/ShootingStars.astro';
      @media(min-width:1001px) (mobile-freeze); THIS round's spec
      verifies "background solid" at 390 too, so the block is
      unscoped — do NOT "sync" it into the siblings' desktop tier.
-     Restore = delete this block.
+     Restore = delete this block. EARTH MASK PUSH 2026-12-31 (~02:45 ET,
+     owner-confirmed demo values): the Earth script below OVERRIDES
+     background-image inline (inline beats stylesheet) — this block stays as
+     the pre-script/FOUC fallback + the dither kill; plain black returns if
+     the script throws.
      ================================================================== */
   body{background-image:none}
   #fade-dither{display:none!important}
+
+  /* NAVBAR SOLID — owner 2026-12-31 04:29:05 ET (verbatim): "One more thing
+     you didn't properly transfer from the demo. The header bar is supposed
+     to be the solid black color we use all across the website, and right
+     now it's transparent." — the demo inject()'s navbar rule ported
+     VERBATIM (reference/map-earth-demo.html, iter-9 line 153): the
+     site-wide navbar is transparent-at-top (global.css 6b: .navbar
+     {background:transparent}) and goes solid var(--bg) only past
+     scrollY>8 (.scrolled) — the map page never scrolls, so over the Earth
+     background the bar read transparent. The demo forced solid var(--bg)
+     at every scroll state; same rule, same !important (beats the 6b +
+     divider-round states at any specificity), VALUES UNTOUCHED. FLAGGED
+     for veto: the demo rule also pins border-bottom-color to --border
+     (oklch L .37) where the divider round made the site-wide bar
+     --divider (L .50) — the verbatim port keeps what the owner approved
+     in the demo; one-token swap if he prefers site parity. Restore =
+     delete this rule. */
+  .navbar{background:var(--bg)!important;border-bottom-color:var(--border)!important}
 </style>
