@@ -72,6 +72,43 @@
 //     head, fine point at the end); the (1-s)^1.7 alpha backbone is kept;
 // (7) micro-sparks DECLINED (brief default OFF; owner re-emphasis favors
 //     restraint — sparks are the "distracting elements" class).
+//
+// FIDELITY-2 ADDENDUM (owner 2026-12-31 16:19:27 + addendum 16:20:36 ET,
+// verbatim: "Let's add more vector points to the shooting star effect so
+// that there is less of a visible gap between its jointed connections.
+// Let's also add some slight color variation options so that different
+// shooting stars will be unique. Shooting stars are typically a blue-ish
+// haze or a orange-ish yellow haze and maybe even sometimes a mix. ... The
+// head of the star might have a little bit of a bloom effect as well, but
+// this will have to be subtle because the shooting stars we use are very
+// small" + "Also, I think the shooting stars will never come straight
+// down. So let's make sure when they are coming in the downward direction,
+// there's always some sort of sideways angle to them."):
+// (1) DENSITY / JOINT-COVERAGE — the fixed 10-14 sub-segment count left
+//     spacing (tailLen/nseg ≈ 7-17px) at 3-20x the local capsule width
+//     (2·hw ≈ 0.8-2.3px): joints read as beads and the a ≤ 0.004 dropout
+//     skipped whole tail-end segments -> visible gaps. Replaced by a
+//     spacing-driven boundary walk drawn INSIDE sampleTraj (footprint-safe
+//     invariant): each segment length = JOINT_M · local capsule full width,
+//     so spacing ≤ 0.92·width EVERYWHERE — consecutive capsules always
+//     overlap; count scales with tailLen (~29-137 instances/star incl. the
+//     glow, vs 11-15 before). ONE additive instanced draw still holds.
+// (2) HAZE COLOR FAMILIES — per-star family pick in the existing per-star
+//     block: warm/orange-yellow (the current warm-white<->gold family) /
+//     blue-ish (anchored to the LIVE --gold token, which RENDERS blue:
+//     oklch(0.5900 0.1841 255.46) = rgb(26,123,231), read at build time —
+//     mixed toward white for haze-level saturation, not neon) / MIX (warm
+//     head into cool blue tail). 40/40/20 weights; head stays whiter than
+//     tail by construction in every family.
+// (3) HEAD BLOOM — the existing glow measured NOT perceptible at production
+//     star scale (1x native captures, vision verdict); raised SLIGHTLY in
+//     two measured steps GLOW_HW 4.2->7.0 / GLOW_A 0.145->0.27 (reach
+//     8.5px still < VM inset 10px; radial smoothstep falloff untouched —
+//     anti-banding intact).
+// (4) DIRECTION FLOOR — dev magnitude floored at DIR_FLOOR=12deg (owner
+//     suggestion 8-15): dev = sign · (12 + 78 · u^1.6). L/R 50/50, the
+//     power-law downward-bias majority, dy > 0 never-upward, the K=1.6 knob
+//     role, and cadence are all preserved exactly.
 // Cadence constants (INT/FIRST), avoidance logic, spawn/viewport mechanics,
 // reduced-motion gate: UNTOUCHED. The length jitter is drawn inside
 // sampleTraj BEFORE footprint sampling, so the sampled footprint IS the
@@ -88,7 +125,9 @@
 // bias though because the idea is that they are going down towards the
 // planet below."): deviation from straight-down, sign 50/50 L/R, magnitude
 // 90*u^1.6 power-law (steep/down majority, near-horizontal tail; dy =
-// sin(ang) > 0 always; K = bias knob); travel length
+// sin(ang) > 0 always; K = bias knob); FIDELITY-2 floor: magnitude =
+// DIR_FLOOR + (90-DIR_FLOOR)*u^1.6 — never straight-down (owner addendum
+// 12-31 16:20:36, see FIDELITY-2 ADDENDUM above); travel length
 // scales with the viewport (~0.28-0.5 of min(vw,vh), clamped 140-640px);
 // palette from the site's warm-white/gilded direction — head warm white
 // rgb(255,247,226) drifting to soft gold rgb(255,238,198) at the tail
@@ -189,7 +228,6 @@ const { avoid = '' } = Astro.props; // per-page avoidance selectors (comma-separ
     const FIRST_MIN = FAST ? 800 : 1000;   // first-spawn delay after load
     const FIRST_MAX = FAST ? 2000 : 3000;  // TEST PHASE: first streak lands ~1-3s
     const LIFE_MIN = 800, LIFE_MAX = 1600; // streak lifetime ms
-    const NSEG_MIN = 10, NSEG_MAX = 14;     // per-star tail sub-segment count
     const PEAK_A = 0.55;                    // low peak alpha (subtle)
     const AM = 26;                          // avoidance margin px
     const VM = 10;                          // viewport inset margin px
@@ -203,10 +241,39 @@ const { avoid = '' } = Astro.props; // per-page avoidance selectors (comma-separ
     const SH_AMP = 0.065;        // tail shimmer amplitude (+/-6.5%)
     const SH_HZ_MIN = 2.4, SH_HZ_MAX = 3.8; // shimmer band ("a few Hz" max)
     const IGN_AMP = 0.12, IGN_C = 0.08, IGN_S = 0.10; // ignition bump
-    const GLOW_HW = 4.2;         // head glow radius px (footprint-safe:
-                                 // VM inset 10px / AM margin 26px >> reach)
-    const GLOW_A = 0.145;        // glow alpha = GLOW_A * peakA * bright
+    const GLOW_HW = 7.0;         // head glow radius px — fidelity-2: raised
+                                 // from 4.2 (1x production-scale captures:
+                                 // NOT perceptible at 4.2/0.145, MARGINAL at
+                                 // 6.0/0.22; owner wants "a little bit of a
+                                 // bloom ... subtle"). Footprint-safe: reach
+                                 // hw+pad = 8.5px < VM inset 10px / AM 26px.
+    const GLOW_A = 0.27;         // glow alpha = GLOW_A * peakA * bright
+                                 // (raised from 0.145 — same verdict chain)
+    // ---- fidelity-2 constants (owner 2026-12-31 16:19/16:20 ET; see
+    // header FIDELITY-2 ADDENDUM) ----
+    const JOINT_M = 0.92;        // joint-coverage invariant: segment spacing
+                                 // <= 0.92 * local capsule full width (8% AA
+                                 // margin) — consecutive capsules always
+                                 // overlap; the owner's "less of a visible
+                                 // gap between its jointed connections"
+    const DENS_JIT = 0.04;       // per-star density jitter (+/-4% of JOINT_M;
+                                 // spacing stays <= width: 0.92*1.04 = 0.957)
+    const DIR_FLOOR = 12;        // min sideways deviation from straight-down
+                                 // (deg — owner suggestion 8-15, chosen mid;
+                                 // addendum 16:20:36: "always some sort of
+                                 // sideways angle")
+    const BLUE_HEAD = [198, 222, 249]; // blue-ish haze family — anchored to
+    const BLUE_TAIL = [140, 189, 243]; // the LIVE --gold token (RENDERS
+                                       // blue, historical misnomer:
+                                       // oklch(0.5900 0.1841 255.46) =
+                                       // rgb(26,123,231), read at build time
+                                       // 2026-12-31); head = 75% white mix,
+                                       // tail = 50% white mix — haze-level
+                                       // saturation, not neon
     const ss = (x) => { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); };
+    const tailHW = (x) => 1.16 - 0.76 * ss(x); // taper width curve — shared:
+    // buildChain draws it per segment; sampleTraj's density walk measures
+    // it (one source of truth keeps spacing <= local width exact)
 
     // ---- avoidance selectors (per-page mount option) ----
     const avoidSel = (slot.dataset.avoid || '')
@@ -244,10 +311,20 @@ const { avoid = '' } = Astro.props; // per-page avoidance selectors (comma-separ
         for (let t = 0; t < 48; t++) {
           // DIRECTION (owner 12-30 ~16:45): left+right sweeps with a downward
           // bias (falling toward the planet below), never upward. Deviation
-          // from straight-down, sign 50/50 L/R, magnitude 90*u^1.6 power-law
-          // (steep/down majority, near-horizontal tail). ang in (0,180) =>
+          // from straight-down, sign 50/50 L/R, magnitude power-law (steep/
+          // down majority, near-horizontal tail). ang in (0,180) =>
           // dy = sin(ang) > 0 always. K=1.6 = bias knob (higher = steeper).
-          const dev = (Math.random() < 0.5 ? -1 : 1) * 90 * Math.pow(Math.random(), 1.6);
+          // FIDELITY-2 (owner addendum 12-31 16:20:36, verbatim: "I think
+          // the shooting stars will never come straight down. So let's make
+          // sure when they are coming in the downward direction, there's
+          // always some sort of sideways angle to them."): the u^1.6 law
+          // concentrated magnitudes toward 0 (u≈0 => EXACTLY straight-down);
+          // floor the magnitude at DIR_FLOOR so every streak carries a
+          // visible sideways lean. Preserved exactly: L/R sign 50/50, the
+          // power-law majority shape, dy > 0 never-upward (|dev| <= 90 =>
+          // ang in (0,180)), K=1.6 knob role, cadence untouched.
+          const dev = (Math.random() < 0.5 ? -1 : 1) *
+            (DIR_FLOOR + (90 - DIR_FLOOR) * Math.pow(Math.random(), 1.6));
           const ang = (90 + dev) * Math.PI / 180;
           const dx = Math.cos(ang), dy = Math.sin(ang);
           // Fidelity round: per-star length/speed jitter (+/-10%) drawn
@@ -270,7 +347,31 @@ const { avoid = '' } = Astro.props; // per-page avoidance selectors (comma-separ
               if (px >= r[0] && px <= r[2] && py >= r[1] && py <= r[3]) { hit = true; break; }
             }
           }
-          if (!hit) return { sx, sy, dx, dy, L, tailLen };
+          if (!hit) {
+            // FIDELITY-2 density walk (footprint-safe: drawn HERE inside
+            // sampleTraj from tailLen — the sampled footprint envelope is
+            // unchanged; every segment lies ON the sampled line). Spacing
+            // rule: each segment length = jm * (2 * local capsule width at
+            // its midpoint), jm <= JOINT_M*1.04 < 1 => consecutive capsules
+            // overlap at every point of the trail (the owner's jointed-
+            // connection gaps). Fixed-point on ds (3 iterations converge;
+            // hw varies slowly); last segment clamps to exactly 1.0.
+            // Measured: ~29 instances @ tailLen 35 ... ~137 @ 170 (vs 11-15
+            // before); tail-end dropout segments are now sub-pixel, so no
+            // visible gap where alpha -> 0.
+            const jm = JOINT_M * rand(1 - DENS_JIT, 1 + DENS_JIT);
+            const bnds = [0];
+            let s = 0;
+            while (s < 1 - 1e-9) {
+              let ds = jm * 2 * tailHW(s) / tailLen; // provisional (hw at start)
+              for (let it = 0; it < 3; it++) ds = jm * 2 * tailHW(s + ds / 2) / tailLen;
+              if (s + ds >= 1) ds = 1 - s;
+              s += ds;
+              bnds.push(s);
+            }
+            if (bnds[bnds.length - 1] < 1 - 1e-9) bnds.push(1);
+            return { sx, sy, dx, dy, L, tailLen, bnds };
+          }
         }
       }
       return null; // every candidate rejected at every scale — cycle skipped
@@ -481,15 +582,22 @@ void main() {
       const hx = st.sx + st.dx * st.L * t;
       const hy = st.sy + st.dy * st.L * t;
       const out = [];
-      const nseg = st.nseg;
-      for (let k = 0; k < nseg; k++) {
-        const s0 = k / nseg, s1 = (k + 1) / nseg;
+      // FIDELITY-2 density: spacing-driven boundaries (st.bnds — drawn
+      // inside sampleTraj, footprint-safe) replace the fixed 10-14 count:
+      // every segment length <= JOINT_M * local capsule width, so
+      // consecutive capsules overlap everywhere (no beaded joints). The
+      // per-segment alpha/width backbone, shimmer, head boost and dropout
+      // are UNCHANGED — denser sampling just makes their steps
+      // sub-perceptual (and the tail-end dropout zone sub-pixel).
+      const bnds = st.bnds;
+      for (let k = 0; k < bnds.length - 1; k++) {
+        const s0 = bnds[k], s1 = bnds[k + 1];
         const sm = (s0 + s1) / 2;
         // Alpha backbone kept: (1-s)^1.7. Width: smoothstep-bowed comet
         // curve (holds behind the head, fine point at the end) replacing
         // the linear 1.15 -> 0.40 ramp.
         let a = st.peakA * Math.pow(1 - sm, 1.7) * bright;
-        let hw = 1.16 - 0.76 * ss(sm);
+        let hw = tailHW(sm);
         if (k === 0) { a *= 1.3; hw = 1.25; } // bright head boost
         // Tail shimmer: per-segment alpha jitter, amplitude weighted weaker
         // near the head (head stays the steady point of light). Deterministic
@@ -513,8 +621,9 @@ void main() {
       // length segment -> pure radial falloff, a point of light); the
       // fragment shader gives glow-flagged instances a radial smoothstep
       // falloff (no flat plateau — anti-banding rule 4). Reach hw+pad
-      // = 5.7px stays inside the 10px viewport inset / 26px avoidance
-      // margin, so the sampled-footprint invariant holds.
+      // = 8.5px (fidelity-2 GLOW_HW 7.0) stays inside the 10px viewport
+      // inset / 26px avoidance margin, so the sampled-footprint
+      // invariant holds.
       out.push([
         hx, hy, hx, hy,
         GLOW_HW,
@@ -614,26 +723,34 @@ void main() {
       if (!visible) { schedule(rand(INT_MIN, INT_MAX)); return; } // off-screen pause
       const traj = sampleTraj(window.innerWidth, window.innerHeight);
       if (!traj) { schedule(rand(INT_MIN, INT_MAX)); return; } // skipped cycle
-      // Per-star variation (fidelity round): peak alpha +/-0.05, segment
-      // count 10-14, hue drift within the warm-white<->gold family (head
+      // Per-star variation (fidelity round + fidelity-2): peak alpha
+      // +/-0.05, HAZE FAMILY pick (owner 12-31 16:19, verbatim: "Shooting
+      // stars are typically a blue-ish haze or a orange-ish yellow haze and
+      // maybe even sometimes a mix"), hue drift within the family (head
       // stays whiter than tail by construction: u0 <= 0.30 < 0.75 <= u1),
-      // shimmer phase offset. Travel length/speed jitter is drawn inside
-      // sampleTraj (footprint-safe — see there).
+      // shimmer phase offset. Travel length/speed jitter AND the density
+      // walk (st.bnds) are drawn inside sampleTraj (footprint-safe — see
+      // there). Family weights: warm 40% / blue-ish 40% / mix 20% ("maybe
+      // even sometimes a mix" — mix is the rare one).
       const u0 = rand(0, 0.30), u1 = rand(0.75, 1.0);
+      const famR = Math.random();
+      const fam = famR < 0.40 ? 0 : famR < 0.80 ? 1 : 2; // 0 warm / 1 blue / 2 mix
+      const FH = fam === 1 ? BLUE_HEAD : HEAD_RGB;   // mix keeps the warm head
+      const FT = fam === 0 ? TAIL_RGB : BLUE_TAIL;   // blue + mix share the cool tail
       const mixc = (u) => [
-        HEAD_RGB[0] + (TAIL_RGB[0] - HEAD_RGB[0]) * u,
-        HEAD_RGB[1] + (TAIL_RGB[1] - HEAD_RGB[1]) * u,
-        HEAD_RGB[2] + (TAIL_RGB[2] - HEAD_RGB[2]) * u,
+        FH[0] + (FT[0] - FH[0]) * u,
+        FH[1] + (FT[1] - FH[1]) * u,
+        FH[2] + (FT[2] - FH[2]) * u,
       ];
       streak = Object.assign({
         t0: performance.now(), life: rand(LIFE_MIN, LIFE_MAX),
         peakA: PEAK_A + rand(-A_JIT, A_JIT),
-        nseg: NSEG_MIN + Math.floor(rand(0, NSEG_MAX - NSEG_MIN + 1)),
         hr: mixc(u0), tr: mixc(u1),
         shPhase: rand(0, TAU),
       }, traj);
       spawned++;
-      hookLast = traj;
+      hookLast = Object.assign({ fam, nsegs: streak.bnds.length - 1,
+                                 hr: streak.hr, tr: streak.tr }, traj);
       rafId = requestAnimationFrame(frame);
     };
 
