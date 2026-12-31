@@ -46,7 +46,10 @@
 //   - Divider REMOVED 2026-12-29 (owner order: "Remove the white bar that
 //     goes vertical up and down the middle") — the .mg-left border-right
 //     hairline is gone at every width. The <=700px row separator
-//     (border-bottom) STAYS: the order named the vertical bar only.
+//     (border-bottom) STAYS — as of 2026-12-31 ~17:40 ET that changed:
+//     owner order (mobile): "Remove the thin gray bar that divides the two
+//     button sections... This is on the mobile version." — the row
+//     separator rule is REMOVED; no divider exists at any width now.
 //   - Stacks vertically at <=700px (the site's established mobile tier,
 //     roadmap.astro). An sr-only h1 ("map") gives the page an accessible
 //     heading — same pattern as harness.astro's SR-only chart heading;
@@ -292,10 +295,14 @@ import ShootingStars from '../components/ShootingStars.astro';
     .mg-gateway {
       flex-direction: column;
     }
-    .mg-left {
-      border-bottom: 1px solid
-        color-mix(in oklch, var(--border) 55%, transparent);
-    }
+    /* ROW SEPARATOR REMOVED 2026-12-31 ~17:40 ET (owner order, mobile):
+       "Remove the thin gray bar that divides the two button sections
+       between the infrastructure flowchart and the timeline roadmap...
+       This is on the mobile version." The rule that used to live here:
+       .mg-left { border-bottom: 1px solid color-mix(in oklch,
+       var(--border) 55%, transparent); } — restore to bring it back.
+       With the 2026-12-29 vertical-bar removal, NO divider exists at
+       any width now. */
     .mg-half {
       padding: 40px 24px;
     }
