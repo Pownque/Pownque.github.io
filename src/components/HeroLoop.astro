@@ -411,11 +411,11 @@
   const PRE_J = new Array(NT);
   const BL_J = new Array(NT);
 
-  let w = 0, h = 0, dpr = 1, scale = 1;
+  let w = 0, h = 0, dpr = 1, scale = 1, slotW = 0, slotH = 0; // R15: slot dims hoisted for hazeRef (D1)
 
   const resize = () => {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const slotW = slot.clientWidth, slotH = slot.clientHeight;
+    slotW = slot.clientWidth; slotH = slot.clientHeight; // R15: assignment (hoisted above)
     if (!slotW || !slotH) return;
     // Revision 4: the canvas bleeds beyond the slot (CSS 156% desktop) so the
     // bloom reaches outside the old rectangle; the LOOP scale stays tied to
@@ -463,6 +463,34 @@
     // mobile-parity lift 2026-12-30 — mobile animates with desktop's
     // guarantees (header R10).
     const glowRef = Math.min(w, h);
+    // R15 D1 (owner addendum 2026-12-31 ~03:30 ET: "Make it smaller and more
+    // dynamic"; BUILD-SPEC D1 glowRef decoupling + addendum D3 shape
+    // acceptance): the LOBE-HAZE reach keys to the SLOT, not the bleed canvas.
+    // glowRef = min(w,h) rides the 200%x360% bleed canvas -> 1435 at the
+    // owner's actual 717x430 slot, vs the original max(w,h) on the 156%
+    // canvas ~1119 — the +28% structural inflation every R11/R12/R14
+    // coefficient cut fought. Coefficient: the spec's original-scale anchor
+    // (2.8 = 1207/430) FAILED the addendum's shape acceptance — vision read
+    // at 2.8 (before/after face1, owner regime): "centered circular wash ...
+    // does not trace the two individual loops" — the pools merge because the
+    // lobe centroids are only ~216px apart face-on. 1.5 makes each pool
+    // LOBE-SIZED (r 142-190px vs the ~246px lobe span): face-on the two
+    // pools track the hoops as an elongated double-lobed glow (extent ~596px
+    // = 2.1x the ~284px edge-on concentration at the knot — the rotation-
+    // reactive shaping the owner asked for), edge-on they merge at the knot.
+    // Lands -55% radius vs the pre-round haze (317-422px) and -47% vs the
+    // original (269-358px) — uniform across df (same 0.24+0.08df formula;
+    // only the basis ratio changes): "original or smaller" per D1, decisively
+    // below current per the addendum. glowRef ITSELF stays on the bleed
+    // canvas for haloR -> the hot warm-white core ONLY: the verification gate
+    // holds white-core size unchanged (owner flagged the PURPLE and reads the
+    // white bloom as already reduced — do not shrink it this round;
+    // follow-up dial), and D1's "halo/spheroid reach" clause is satisfied
+    // vacuously (the cool halo circles were replaced by spheroids in R13; the
+    // spheroids are removed below per owner addendum 1). R9 bleed canvas +
+    // edge-fade bands stay — the smaller reach only improves band-edge
+    // residual (haze reach x ~1015 vs band inner edge ~1263).
+    const hazeRef = Math.min(slotW, slotH) * 1.5;
     const swayX = w * 0.035 * Math.sin(phi * 0.5 + 0.7);
     const swayY = h * 0.030 * Math.cos(phi * 0.5);
     const wx = cx + swayX, wy = cy + swayY;
@@ -491,7 +519,7 @@
       const df = Math.max(0, Math.min(1, (lz + 1.2) / 2.4));
       const pulse = 0.88 + 0.12 * Math.sin(t3 * 0.8 + ph);
       const a = 0.042 * (0.35 + 0.65 * df) * pulse;
-      const r = glowRef * (0.24 + 0.08 * df) * 0.92; // R10 clearance-bounded ref; R11: reach -8% (owner: bloom too big)
+      const r = hazeRef * (0.24 + 0.08 * df) * 0.92; // R15 D1: slot-keyed ref (hazeRef above); R10/R11 coefficients kept
       const g = ctx.createRadialGradient(lx, ly, 0, lx, ly, r);
       g.addColorStop(0, `rgba(${GOLD[0]},${GOLD[1]},${GOLD[2]},${a})`);
       g.addColorStop(0.6, `rgba(${GOLD[0]},${GOLD[1]},${GOLD[2]},${a * 0.4})`);
@@ -510,92 +538,19 @@
     const haloA = 0.55 + 0.45 * dfc;
     const p1 = 0.92 + 0.08 * Math.sin(t3 * 1.7);
     ctx.globalCompositeOperation = 'lighter';
-    // --- REVISION 13: per-lobe reshaping cool/purple spheroid bloom (owner
-    // 12-30, verbatim: "the background purple bloom effect to not be a sphere
-    // necessarily all the time. It should definitely have sphere and
-    // circular-esque properties. However, it needs to reshape dynamically
-    // based on the rotation of the infinity symbol. For example, in the first
-    // image, you would expect to see two dynamically reshaping spheroids
-    // because there are two visible bands at this rotation. And in the second
-    // image, you would expect it to be more spheroid-esque as it is currently
-    // because the infinity symbol is concentrated into one kind of point.")
-    // GEOMETRY (grounded by sweeping the real projection, TILT=-0.42 FOV=4.0):
-    // the lemniscate spins about the vertical axis, so the two loop-half
-    // centroids separate as |cos(phi)| (~216px apart face-on) and coincide at
-    // the knot when edge-on (phi=+-pi/2, separation 0, spread2->0). cFace =
-    // |cos phi| is that concentration: 1 = two bands visible, 0 = concentrated
-    // to a point. Each half gets an elliptical cool glow at its projected
-    // centroid, oriented along the half's projected principal axis (covariance
-    // eigenvector of its 9 sampled points — theta rotates ~3deg->66deg across
-    // the spin). FACE-ON (cFace~1): two ELONGATED spheroids, one per visible
-    // band. EDGE-ON (cFace~0): centroids coincide AND the aspect blends to
-    // 1:1 -> ONE compact sphere-ish blob at the knot. Pure projection geometry,
-    // no new state; per-frame cost = 2 covariance solves + 2 elliptical fills
-    // (replaces the 2 chase-anchored cool circles — same fill count). R12 size
-    // discipline honored: the reshape is not a re-inflate. The hot warm-white
-    // chase core below is UNTOUCHED — the traveling light keeps its own halo.
-    const cFace = Math.abs(Math.cos(phi)); // concentration: 1 face-on, 0 edge-on
-    const lobeBloom = (t0, t1, ph) => {
-      const N = 9;
-      let lx = 0, ly = 0;
-      const PP = [];
-      for (let i = 0; i < N; i++) {
-        const p = project(pathP(t0 + ((t1 - t0) * i) / (N - 1)), phi, scale, cx, cy);
-        PP.push(p); lx += p[0]; ly += p[1];
-      }
-      lx /= N; ly /= N;
-      let sxx = 0, syy = 0, sxy = 0;
-      let rad = 0;
-      for (const p of PP) {
-        const dx = p[0] - lx, dy = p[1] - ly;
-        sxx += dx * dx; syy += dy * dy; sxy += dx * dy;
-        const d2 = dx * dx + dy * dy; if (d2 > rad) rad = d2;
-      }
-      sxx /= N; syy /= N; sxy /= N;
-      const theta = 0.5 * Math.atan2(2 * sxy, sxx - syy); // principal axis angle
-      const tr = sxx + syy, det = sxx * syy - sxy * sxy;
-      const disc = Math.sqrt(Math.max(0, tr * tr / 4 - det));
-      const spread1 = Math.sqrt(tr / 2 + disc);             // along principal axis
-      const spread2 = Math.sqrt(Math.max(0, tr / 2 - disc)); // perpendicular
-      const lobeRatio = spread1 > 0 ? Math.min(1, spread2 / spread1) : 1;
-      const ratio = 1 - cFace * (1 - lobeRatio); // edge-on -> 1 (circle), face-on -> band ratio
-      // Base is cFace-dependent: TIGHT face-on so the two spheroids hug their
-      // lobes and stay distinct (centroids are only ~215px apart — a big fixed
-      // base would merge them into one band); LARGER edge-on so the merged
-      // blob reads as a visible sphere. Stretch term shrinks with cFace too.
-      // REVISION 14 (owner 12-31 ~00:40, verbatim: "the purple bloom effect,
-      // I feel like it's still too strong... It needs to be reduced in
-      // intensity a bit, or at least in scale, more importantly, rather than
-      // intensity. The intensity seems fine. It's more so an overwhelming
-      // large scaling issue."): SIZE-ONLY cut, both scale coefficients -40%
-      // (R12's -35-37% is the accepted decisive precedent; R11's -8% was
-      // rejected). Grounding (12-31, live gradient probe + 4-regime captures):
-      // spheroid radii measured 105-123px pre-edit -> 63-74px post-edit at
-      // glowRef 1548. These are the only COOL/purple gradient surfaces; the
-      // wide purple mass in captures is the mesh wireframe (the figure
-      // itself) — left untouched, flagged for owner in the round report.
-      // UNTOUCHED: alphas (a, pulse), COOL stops, theta/ratio/cFace reshape
-      // formulas (R13 dynamism preserved exactly), glowRef/haloR, and the
-      // warm identity (hot core, GOLD lobe haze, wash, knot flare).
-      const base = glowRef * (0.017 + 0.028 * (1 - cFace));
-      const semiA = base + Math.sqrt(rad) * 0.33 * cFace; // semi-major along theta
-      const semiB = semiA * ratio;                                    // semi-minor
-      const pulse = 0.88 + 0.12 * Math.sin(t3 * 0.8 + ph);
-      const a = 0.038 * pulse;
-      ctx.save();
-      ctx.translate(lx, ly);
-      ctx.rotate(theta);
-      ctx.scale(1, ratio); // squash perpendicular -> ellipse, semi-major semiA along theta
-      const g2 = ctx.createRadialGradient(0, 0, 0, 0, 0, semiA);
-      g2.addColorStop(0, `rgba(${COOL[0]},${COOL[1]},${COOL[2]},${a})`);
-      g2.addColorStop(0.55, `rgba(${COOL[0]},${COOL[1]},${COOL[2]},${a * 0.45})`);
-      g2.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = g2;
-      ctx.fillRect(-semiA, -semiA, semiA * 2, semiA * 2);
-      ctx.restore();
-    };
-    lobeBloom(-Math.PI / 2, Math.PI / 2, 0);     // right half
-    lobeBloom(Math.PI / 2, Math.PI * 1.5, 2.1);  // left half
+    // --- R15 REMOVAL (owner addendum 2026-12-31 ~03:30 ET, verbatim: "Also
+    // there are two interior bloom effects that rotate with the hoops of the
+    // Infinity symbols I don't love the way they look ... remove those bloom
+    // effects inside the hoops in the next pass."): the REVISION 13 per-lobe
+    // reshaping cool/purple spheroid blooms are REMOVED ENTIRELY — both
+    // lobeBloom call sites, the covariance/orientation machinery (theta,
+    // spread1/spread2, ratio), the cFace concentration term, and the R14 base
+    // coefficients went with them. The interior hoops read clean; the
+    // background glow shaping is D3's surface now (the haze tracks the lobe
+    // centroids at hazeRef scale; the mesh bleed hugs the hoops). Removal
+    // accounting: R14 measured these at ~4-5% of purple mass (~45k of ~956k
+    // mesh px) — their removal is part of this round's baseline, NOT of D2's
+    // bleed cut. The hot warm-white chase core below is UNTOUCHED.
     const WC = [255, 244, 214]; // warm white — the "white bright part"
     const g2 = ctx.createRadialGradient(bx, by, 0, bx, by, haloR * 0.38 * p1); // R11: hot core UNCHANGED (owner flagged the bloom, not the symbol)
     g2.addColorStop(0, `rgba(${WC[0]},${WC[1]},${WC[2]},${0.11 * haloA})`);
@@ -804,15 +759,25 @@
 
     // 4) MESH BLOOM — extra wide additive stroke on segments near the chase:
     // light bleeds THROUGH the fabric instead of only brightening the lines.
+    // R15 D2 (BUILD-SPEC: "the lever no round has ever pulled" — the mesh is
+    // the dominant purple surface, ~956k px vs ~45k spheroid): bleed alpha
+    // -40% (0.09->0.054 segments, 0.08->0.048 rungs; R12's -35-37% is the
+    // accepted decisive precedent). Stroke WIDTH 2.8px untouched (R11: fabric
+    // bleed width is identity, not halo reach); CA fringe untouched
+    // (owner-approved subtle default). Wireframe lines + projection scale
+    // untouched (logo constraint). Owner addendum accounting: this cut is
+    // measured AFTER the spheroid removal above, so the before/after
+    // baseline stays honest (spheroids were ~4-5% of purple mass in R14's
+    // picture — that share is removed mass, not D2 cut mass).
     ctx.globalCompositeOperation = 'lighter';
     ctx.lineWidth = 2.8;
-    // A2: bloom alpha (b*0.09) and color depend only on j -> build each
+    // A2: bloom alpha (b*0.054, R15 D2) and color depend only on j -> build each
     // segment's exact style string once per frame (null = skip, b <= 0.03);
     // the NV-row loop reuses the cached string (10x fewer builds). B_J was
     // filled in the PASS 2 hoist (same boost values — same t, same tc).
     for (let j = 0; j < NT; j++) {
       const b = B_J[j];
-      BL_J[j] = b > 0.03 ? rgba(chaseLerp(Math.min(1, b * 1.5)), b * 0.09) : null;
+      BL_J[j] = b > 0.03 ? rgba(chaseLerp(Math.min(1, b * 1.5)), b * 0.054) : null; // R15 D2: -40%
     }
     for (let k = 0; k < NV; k++) {
       const row = pts[k];
@@ -829,7 +794,7 @@
     for (const rg of rungs) {
       const b = boost(rg[2], tc);
       if (b <= 0.03) continue;
-      ctx.strokeStyle = rgba(chaseLerp(Math.min(1, b * 1.5)), b * 0.08);
+      ctx.strokeStyle = rgba(chaseLerp(Math.min(1, b * 1.5)), b * 0.048); // R15 D2: -40%
       ctx.beginPath();
       ctx.moveTo(rg[0][0], rg[0][1]);
       ctx.lineTo(rg[1][0], rg[1][1]);
