@@ -177,8 +177,31 @@ import ShootingStars from '../components/ShootingStars.astro';
           // pre/post layer strings verified byte-identical; desktop layer
           // values recomputed identically (a carrier swap cannot move a box
           // that already equals the viewport).
-          var vw = (document.documentElement && document.documentElement.clientWidth) || window.innerWidth;
-          var vh = (document.documentElement && document.documentElement.clientHeight) || window.innerHeight;
+          var host = document.querySelector('.mg-earth');
+          if (!host) throw new Error('.mg-earth layer missing');
+          var st = host.style;
+          // PAINT-TO-MEASURED-BOX 2026-12-31 ~17:43 ET (owner msg 152860:
+          // bottom black band STILL on the iPhone after the pinned-layer
+          // round): dimensions now come from the layer div's OWN box — the
+          // exact area being painted — not documentElement. iOS Safari
+          // hides/shows its URL bar around scrolls WITHOUT firing window
+          // resize: the fixed layer's box grows (~8-12% of screen; owner
+          // screenshot: sharp horizontal cutoff) while the painted image
+          // keeps its older, shorter height -> plain-black body shows under
+          // the image. Owner's asks: (a) extend the image down with spare
+          // source detail — IMPOSSIBLE: the source is LANDSCAPE (5568x3712)
+          // and portrait cover-scale already consumes its FULL height
+          // (imgH == vh; the crop is horizontal only); (b) shift the image
+          // down so the bottom box dies — ADOPTED IN PERMANENT FORM: paint
+          // to the measured box + the ResizeObserver/visualViewport re-paint
+          // below = the image's bottom edge meets the screen's bottom edge
+          // in EVERY url-bar state, so a one-time shift can never regress
+          // when the bar toggles. Top black space stays BY DESIGN (owner:
+          // "larger black gap at the top ... okay ... looks natural").
+          // Desktop geometry UNCHANGED: no url-bar dynamics there, box ==
+          // documentElement dims (string-parity verified at 1920x1080).
+          var vw = host.clientWidth || (document.documentElement && document.documentElement.clientWidth) || window.innerWidth;
+          var vh = host.clientHeight || (document.documentElement && document.documentElement.clientHeight) || window.innerHeight;
           var sc = Math.max(vw / SRC_W, vh / SRC_H);   // background-size: cover
           var imgW = SRC_W * sc, imgH = SRC_H * sc;
           var offX = (vw - imgW) / 2;
@@ -190,9 +213,6 @@ import ShootingStars from '../components/ShootingStars.astro';
           var Cyr = vh / 2 + dx * Math.sin(th) + dy * Math.cos(th);
           var r0 = Math.max(0, (LIMB_R + CUT - BAND) * sc);
           var rK = Math.max(0, (LIMB_R + CUT) * sc);
-          var host = document.querySelector('.mg-earth');
-          if (!host) throw new Error('.mg-earth layer missing');
-          var st = host.style;
           st.backgroundImage =
             'radial-gradient(circle at ' + Cxr.toFixed(1) + 'px ' + Cyr.toFixed(1) + 'px,' +
             ' rgba(0,0,0,0) ' + r0.toFixed(1) + 'px, #000 ' + rK.toFixed(1) + 'px),' +
@@ -209,6 +229,20 @@ import ShootingStars from '../components/ShootingStars.astro';
         }
         paint();
         window.addEventListener('resize', paint, { passive: true });
+        // Re-paint whenever the layer's OWN box changes — iOS url-bar
+        // show/hide fires NO window resize event (the msg-152860 band
+        // mechanism); a ResizeObserver on the box sees it anyway. RO fires
+        // once on observe(), doubling as an initial paint. visualViewport
+        // resize + orientationchange are cheap backstops. host is re-queried
+        // here: the paint()-local variable is out of scope at this level.
+        var hostEl = document.querySelector('.mg-earth');
+        if (window.ResizeObserver && hostEl) {
+          try { new ResizeObserver(paint).observe(hostEl); } catch (e) { /* older browsers: resize listener above */ }
+        }
+        if (window.visualViewport && window.visualViewport.addEventListener) {
+          window.visualViewport.addEventListener('resize', paint, { passive: true });
+        }
+        window.addEventListener('orientationchange', paint, { passive: true });
       } catch (err) {
         console.error('[map] earth mask failed (plain-black fallback):', err);
       }
@@ -336,6 +370,17 @@ import ShootingStars from '../components/ShootingStars.astro';
      ================================================================== */
   body{background-image:none}
   #fade-dither{display:none!important}
+
+  /* MOBILE OVERSCROLL LOCK (owner msg 152860 follow-up, MOBILE ONLY): iOS
+     rubber-band overscroll shifts fixed layers mid-gesture and can expose
+     the plain-black body at a screen edge — a second candidate for the
+     bottom band. The map page is designed never to scroll, so killing the
+     elastic overshoot costs nothing; real scrolling still works on short
+     viewports (overscroll-behavior removes the bounce past the end, not
+     the scroll itself). Scoped to <=700px: desktop untouched. */
+  @media (max-width: 700px) {
+    html, body { overscroll-behavior: none; }
+  }
 
   /* NAVBAR SOLID — owner 2026-12-31 04:29:05 ET (verbatim): "One more thing
      you didn't properly transfer from the demo. The header bar is supposed
