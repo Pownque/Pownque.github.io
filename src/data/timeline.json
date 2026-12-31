@@ -301,15 +301,6 @@
     },
     {
       "type": "event",
-      "date": "2026-12-28",
-      "era": "daily-driver",
-      "tag": "infra",
-      "title": "Individual rows, the viewer never groups",
-      "body": "Every agent gets its own named row — no grouped fan-outs. Rows move with their origin session at transitions, showing in real time where the agent is and where it's going.",
-      "source": "STATE.md CURRENT 2026-12-28 ~23:46 bullet (individual-rows build verdict PASS; brief D:/AI/state/agent-row-individual-display-brief-2026-12-28.md; gates 269/269) + owner directive ~23:37 (verbatim: the viewer 'should be synced with the logic in a manner that accurately shows where the agent is and where it's going in real time')."
-    },
-    {
-      "type": "event",
       "date": "2026-12-29",
       "era": "daily-driver",
       "tag": "infra",
