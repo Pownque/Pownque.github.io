@@ -21,8 +21,10 @@
 // ~02:36: cut 77 / fade 30 / tilt 0.2 / position 25% / scrim 0) are now
 // painted on THIS page: Earth photo (/earth-map-preview.jpg) + radial limb
 // mask. Mechanism = the demo's inject() ported to the page script below
-// (same src-px limb-circle math, cover-scale, fixed attachment), load +
-// resize; any throw leaves the plain-black page (graceful fallback). The
+// (same src-px limb-circle math, cover-scale, viewport-pinned layer div —
+// the fixed-attachment carrier was replaced 2026-12-31 ~17:36 ET after an
+// iOS scroll glitch, see the GLITCH FIX note), load + resize; any throw
+// leaves the plain-black page (graceful fallback). The
 // 2026-12-29 PLAIN-BLACK block stays as the pre-script fallback + dither
 // kill. Asset lives in public/earth-map-preview.jpg (build-shipped — a
 // dist/ hand-drop would be wiped by `astro build`). Restore = delete the
@@ -82,6 +84,7 @@ import ShootingStars from '../components/ShootingStars.astro';
   url="https://pownque.github.io/map/"
 >
 
+  <div class="mg-earth" aria-hidden="true"></div>
   <ShootingStars avoid=".mg-text" />
   <Navbar />
 
@@ -153,6 +156,24 @@ import ShootingStars from '../components/ShootingStars.astro';
           // (B=0.3-4.6/255) video y258-348 == |offY| = 90px; fade-ramp start 349
           // demo vs 259 live; ramp + Earth pixel-identical in both (the image was
           // always right — only the mask layer was misplaced).
+          // EARTH SCROLL GLITCH FIX 2026-12-31 ~17:36 ET (owner msg 152730,
+          // phone screenshot ~17:35): "sometimes glitch out and not show the
+          // rest of the background image if I scroll down slightly on this
+          // page... black bit on the bottom" — owner offered lock-scroll (A)
+          // or extend-the-image (B); B chosen, mechanism-corrected: the black
+          // was NOT cut-off image detail (cover-scale fills the viewport
+          // exactly) — the port painted the layers on BODY with
+          // background-attachment:fixed, and iOS Safari does not honor fixed
+          // attachment: on scroll the layer boxes degrade toward the body-box
+          // regime and the mask's black ring (outside rK) slid into the
+          // visible rect = the bottom band. FIX = dedicated position:fixed
+          // inset:0 layer div (.mg-earth) carries the paint — element-level
+          // pinning works everywhere. GEOMETRY UNCHANGED: same vw/vh source,
+          // same cover-scale, same per-layer boxes, same owner-confirmed
+          // values (cut 77 / fade 30 / tilt 0.2 / pos 25 / scrim 0). Mobile
+          // pre/post layer strings verified byte-identical; desktop layer
+          // values recomputed identically (a carrier swap cannot move a box
+          // that already equals the viewport).
           var vw = (document.documentElement && document.documentElement.clientWidth) || window.innerWidth;
           var vh = (document.documentElement && document.documentElement.clientHeight) || window.innerHeight;
           var sc = Math.max(vw / SRC_W, vh / SRC_H);   // background-size: cover
@@ -166,7 +187,9 @@ import ShootingStars from '../components/ShootingStars.astro';
           var Cyr = vh / 2 + dx * Math.sin(th) + dy * Math.cos(th);
           var r0 = Math.max(0, (LIMB_R + CUT - BAND) * sc);
           var rK = Math.max(0, (LIMB_R + CUT) * sc);
-          var st = document.body.style;
+          var host = document.querySelector('.mg-earth');
+          if (!host) throw new Error('.mg-earth layer missing');
+          var st = host.style;
           st.backgroundImage =
             'radial-gradient(circle at ' + Cxr.toFixed(1) + 'px ' + Cyr.toFixed(1) + 'px,' +
             ' rgba(0,0,0,0) ' + r0.toFixed(1) + 'px, #000 ' + rK.toFixed(1) + 'px),' +
@@ -176,7 +199,10 @@ import ShootingStars from '../components/ShootingStars.astro';
           st.backgroundPosition = 'center top, 0 ' + offY.toFixed(1) + 'px';
           st.backgroundSize = '100% 100%, ' + imgW.toFixed(1) + 'px ' + imgH.toFixed(1) + 'px';
           st.backgroundRepeat = 'no-repeat';
-          st.backgroundAttachment = 'fixed';
+          // NO backgroundAttachment here anymore: the .mg-earth layer div is
+          // itself position:fixed inset:0 — element-level viewport pinning
+          // that every browser honors (iOS Safari ignores
+          // background-attachment:fixed — the glitch mechanism, see note).
         }
         paint();
         window.addEventListener('resize', paint, { passive: true });
@@ -199,6 +225,18 @@ import ShootingStars from '../components/ShootingStars.astro';
     min-height: calc(100dvh - var(--mg-nav-h, 65px));
     display: flex;
     align-items: stretch;
+  }
+
+  /* EARTH LAYER CARRIER (owner glitch report msg 152730, ~17:36 ET 2026-12-31):
+     viewport-pinned div carrying the Earth paint — see the GLITCH FIX note in
+     the earth script. z-index -2 = under the shooting-star canvas (-1, the
+     page-bound band) and over the plain-black body fallback. Decoration only:
+     pointer-events none + aria-hidden. */
+  .mg-earth {
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    pointer-events: none;
   }
 
   .mg-sr {
@@ -282,11 +320,12 @@ import ShootingStars from '../components/ShootingStars.astro';
      @media(min-width:1001px) (mobile-freeze); THIS round's spec
      verifies "background solid" at 390 too, so the block is
      unscoped — do NOT "sync" it into the siblings' desktop tier.
-     Restore = delete this block. EARTH MASK PUSH 2026-12-31 (~02:45 ET,
-     owner-confirmed demo values): the Earth script below OVERRIDES
-     background-image inline (inline beats stylesheet) — this block stays as
-     the pre-script/FOUC fallback + the dither kill; plain black returns if
-     the script throws.
+//     Restore = delete this block. EARTH MASK PUSH 2026-12-31 (~02:45 ET,
+//     owner-confirmed demo values): the Earth script paints onto the
+//     .mg-earth layer div (inline styles; since the ~17:36 ET GLITCH FIX the
+//     body itself is no longer touched) — this block stays as the pre-script/
+//     FOUC fallback + the dither kill; plain black returns if the script
+//     throws or the layer div is missing.
      ================================================================== */
   body{background-image:none}
   #fade-dither{display:none!important}
