@@ -141,6 +141,17 @@ import ShootingStars from '../components/ShootingStars.astro';
         var BAND = 30;       // src px fade band (low=steeper, high=softer)
         var TILT_DEG = 0.2;  // +lean L / -lean R
         var POS = 25;        // vertical image position, % of (vh - imgH)
+        var MOBILE_SHIFT_FRAC = 0.15; // downward shift, fraction of layer height —
+        // owner order 2026-12-31 ~17:46 ET (msg 152883 "Shift the image down",
+        // follow-up to msg 152860 option (b)): MOBILE ONLY (<=700px matchMedia).
+        // offY feeds BOTH layers (image position + limb-circle center Cy), so the
+        // whole composition drops: image bottom = screen bottom + 15% overflow
+        // (the stale-paint shortfall ~8-12% can no longer expose black even if a
+        // repaint lags), and the top black-space gap grows by the same amount —
+        // owner pre-approved: "larger black box gap at the top ... okay ...
+        // looks natural from the horizon and the black space." Desktop untouched
+        // (byte-parity verified). Stacks ON TOP of the paint-to-measured-box +
+        // ResizeObserver fix (aef79a0) — double insurance, not a replacement.
 
         function paint() {
           // EARTH MASK LAYER-FIX 2026-12-31 ~04:25 ET (owner video 04:16: the live
@@ -206,6 +217,10 @@ import ShootingStars from '../components/ShootingStars.astro';
           var imgW = SRC_W * sc, imgH = SRC_H * sc;
           var offX = (vw - imgW) / 2;
           var offY = (vh - imgH) * (POS / 100);
+          // MOBILE SHIFT-DOWN (owner msg 152883 ~17:46 ET): see MOBILE_SHIFT_FRAC.
+          if (window.matchMedia && window.matchMedia('(max-width: 700px)').matches) {
+            offY += vh * MOBILE_SHIFT_FRAC;
+          }
           var Cx = offX + LIMB_CX * sc, Cy = offY + LIMB_CY * sc;
           var th = (TILT_DEG * Math.PI) / 180;
           var dx = Cx - vw / 2, dy = Cy - vh / 2;
