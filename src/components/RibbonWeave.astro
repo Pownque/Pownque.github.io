@@ -1056,15 +1056,25 @@
     // scrollLeft=0 ONLY. At scrollLeft=0 the ribbon is FULLY STOWED
     // (extent=0): u1<=u0 drives the early-out below (canvas already
     // cleared) -> zero stub/bloom/mesh pixels anywhere on the canvas
-    // ("no idea the ribbon is there at all"). At the moment of the first
-    // scroll (any scrollLeft>0) the start stub appears INSTANTLY at its
-    // full former size — no fade-in, no gradual reveal, no stale frame.
-    // extent stays pure f(scrollLeft): the step is deterministic; exact
-    // unwind preserved (scroll back to 0 -> stowed again); for EVERY
-    // scrollLeft>0 the mapping is the identical expression as before
-    // (bit-identical doubles). drawGL() carries the identical change
-    // (shared-math contract: both renderers, one start behavior).
+    // ("no idea the ribbon is there at all"). SMOOTH-EMERGENCE REVISION
+    // (owner directive 2026-12-31 ~00:15 ET, revises the 12-30 fix): the
+    // 12-30 behavior made the stub appear INSTANTLY at its full size on the
+    // first scroll pixel — "it's just invisible and appears ... I wanted the
+    // effect to be off the screen initially and scroll onto the screen as the
+    // user starts scrolling smoothly, not rigidly and harshly like it does
+    // now." The head fraction now RAMPS 0 -> FLOOR over the first EMERGE_PX
+    // px of scrollLeft (expression below), so the ribbon WEAVES ONTO the
+    // screen with the scroll instead of popping in whole. extent stays pure
+    // f(scrollLeft): exact unwind preserved (scroll back to 0 -> stowed
+    // again); for scrollLeft >= EMERGE_PX the mapping is bit-identical to the
+    // old max(p, FLOOR) (smooth(1) = 1 exactly). drawGL() carries the
+    // identical change (shared-math contract: both renderers, one start
+    // behavior). MOBILE branch (isMobile) is UNTOUCHED — separate ~17:00 ET
+    // directive; its first-scroll full-window appearance is flagged in the
+    // round report, not changed here.
     const FLOOR = 0.05;
+    const EMERGE_PX = 240; // smooth-emergence window: px of scrollLeft over
+                           // which the head fraction ramps 0 -> FLOOR
     // visible u window from the viewport (x_content(u) = pathX0 + u*spanX is
     // monotonic in u; canvas x = content x - scrollLeft)
     const uVisMin = (track.scrollLeft - MARGIN - pathX0) / spanX;
@@ -1085,10 +1095,20 @@
     // harmonics. scrollLeft=0 still FULLY STOWS (extent=0 -> u1<=u0
     // early-out; START-SEQUENCE FIX preserved: the band appears instantly
     // at its full window-spanning size on the first scroll). extent stays
-    // pure f(scrollLeft); desktop (isMobile=false) keeps the identical sToU
-    // expression — bit-for-bit unchanged.
+    // pure f(scrollLeft); the mobile branch above is the unchanged twin —
+    // desktop (isMobile=false) carries the smooth-emergence ramp noted
+    // below (owner 2026-12-31 ~00:15 ET revision).
+    // SMOOTH EMERGENCE (owner directive 2026-12-31 ~00:15 ET — revises the
+    // 12-30 instant-appear start, full note above): the desktop head
+    // fraction ramps 0 -> FLOOR over the first EMERGE_PX px of scrollLeft
+    // via the shared `smooth` helper (smoothstep — zero slope at both ends,
+    // so the tip EASES onto the screen from the left and eases INTO the
+    // FLOOR plateau; no step, no pop). scrollLeft >= EMERGE_PX: smooth(1)
+    // = 1 exactly -> max(p, FLOOR), bit-identical to the pre-revision
+    // expression. scrollLeft = 0: the ternary still forces extent = 0
+    // (FULLY stowed). MOBILE branch (isMobile) UNTOUCHED.
     const extent = track.scrollLeft > 0
-      ? (isMobile ? Math.min(uVisMax, 1) : sToU(Math.max(p, FLOOR) * arcTotal))
+      ? (isMobile ? Math.min(uVisMax, 1) : sToU(Math.max(p, FLOOR * smooth(track.scrollLeft / EMERGE_PX)) * arcTotal))
       : 0; // drawn fabric spans u in [0, extent]
     const u0 = Math.max(0, uVisMin);
     const u1 = Math.min(extent, uVisMax);
@@ -2004,20 +2024,27 @@ void main() {
     const max = track.scrollWidth - track.clientWidth;
     const p = max > 0 ? Math.max(0, Math.min(1, track.scrollLeft / max)) : 0;
     const FLOOR = 0.05;
-    // START-SEQUENCE FIX (owner directive 2026-12-30 ~12:01 ET, GO ~15:40):
-    // identical change to draw()'s (shared-math contract — full note there):
+    const EMERGE_PX = 240; // smooth-emergence window — draw() twin, same constant
+    // START-SEQUENCE FIX (owner directive 2026-12-30 ~12:01 ET, GO ~15:40)
+    // + SMOOTH-EMERGENCE REVISION (owner directive 2026-12-31 ~00:15 ET):
+    // identical change to draw()'s (shared-math contract — full notes there):
     // scrollLeft=0 -> extent=0 -> u1<=u0 -> clearDefault() below: zero
-    // stub/bloom/mesh pixels anywhere; any scrollLeft>0 -> the start stub
-    // is instantly present at its full former size. Pure f(scrollLeft);
-    // bit-identical mapping for every scrollLeft>0.
+    // stub/bloom/mesh pixels anywhere; scrollLeft>0 -> the head fraction
+    // RAMPS 0 -> FLOOR over the first EMERGE_PX px (smoothstep via the
+    // shared `smooth` helper — zero slope at both ends), so the ribbon
+    // weaves onto the screen with the scroll instead of popping in at full
+    // size on the first pixel. Pure f(scrollLeft); exact unwind preserved;
+    // for scrollLeft >= EMERGE_PX bit-identical to the old max(p, FLOOR)
+    // (smooth(1) = 1 exactly). MOBILE branch (isMobile) UNTOUCHED.
     const uVisMin = (track.scrollLeft - MARGIN - pathX0) / spanX;
     const uVisMax = (track.scrollLeft + W + MARGIN - pathX0) / spanX;
     // MOBILE-VARIANT head mapping — IDENTICAL to draw()'s (shared-math
     // contract): mobile pins the head to the window's right edge (extent=
     // uVisMax capped at u=1) so the band spans the FULL window at every
-    // scrollLeft>0; desktop keeps the arc-length head sToU(max(p,FLOOR)).
+    // scrollLeft>0; desktop keeps the arc-length head sToU(max(p,
+    // FLOOR*smooth(scrollLeft/EMERGE_PX))) — the smooth-emergence ramp.
     const extent = track.scrollLeft > 0
-      ? (isMobile ? Math.min(uVisMax, 1) : sToU(Math.max(p, FLOOR) * arcTotal))
+      ? (isMobile ? Math.min(uVisMax, 1) : sToU(Math.max(p, FLOOR * smooth(track.scrollLeft / EMERGE_PX)) * arcTotal))
       : 0;
     const u0 = Math.max(0, uVisMin);
     const u1 = Math.min(extent, uVisMax);
