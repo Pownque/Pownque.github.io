@@ -358,7 +358,7 @@
       "date": "2026-12-29",
       "era": "daily-driver",
       "tag": "infra",
-      "title": "Every window opens minimized",
+      "title": "Every script opens minimized",
       "body": "Eleven script launchers now open as true minimized windows — verified hash-for-hash against the originals, graded PASS. Double-click discipline, quietly enforced.",
       "source": "STATE.md CURRENT 2026-12-29 ~02:57 bullet (minimized script windows LANDED + GRADED PASS: 11 style-7 SW_SHOWMINNOACTIVE .vbs wrappers; bat hashes verified vs D:/AI/state/backup-minimized-windows-2026-12-29/)."
     },
