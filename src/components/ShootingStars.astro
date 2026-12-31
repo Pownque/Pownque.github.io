@@ -28,11 +28,15 @@
 // fallback safety net only.
 //
 // MECHANICS (owner's three named constraints, grounded):
-// (1) SPAWN INSIDE THE CURRENT VIEWPORT — scroll-aware: the canvas is
-//     position:fixed inset:0, so spawn/travel coordinates are viewport
-//     coordinates at the user's CURRENT scroll; nothing is ever drawn
-//     outside the visible rect (the whole streak footprint is sampled
-//     against the viewport inset before a spawn is accepted).
+// (1) SPAWN BAND — PAGE-BOUND (owner directive ~17:27 ET 2026-12-31,
+//     SUPERSEDING the earlier "spawn inside the current viewport —
+//     scroll-aware" constraint): the canvas is an absolute 100vh band at
+//     the document origin, so spawn/travel coordinates are PAGE
+//     coordinates — stars ride the page and scroll away with content
+//     instead of sticking to the screen. The whole streak footprint is
+//     still sampled inside the band before a spawn is accepted, and when
+//     the band is scrolled out of view the IntersectionObserver pause
+//     (below) stops scheduling, so no stars are wasted off-screen.
 // (2) AVOIDANCE ZONE — per-page mount option `avoid` (comma-separated
 //     selectors). Homepage mounts avoid=".earth" (the Earth-limb img in
 //     Descent.astro — the "actual Earth picture at the bottom"); the map
@@ -149,14 +153,16 @@
 // - NO idle rAF: the scheduler is a setTimeout chain; rAF runs ONLY while
 //   a streak is live (~1s), then stops. Hidden tab -> the in-flight streak
 //   is aborted + cleared and scheduling pauses (resumes on visible).
-//   IntersectionObserver on the slot keeps the pause pattern (a fixed
+//   IntersectionObserver on the slot is LIVE behavior since the page-bound
+//   band change: scrolled past the 100vh band -> scheduling pauses
+//   (nothing wasted off-screen); back in view -> resumes.
 //   canvas always intersects; the wiring is kept for convention).
 // - prefers-reduced-motion = FULLY OFF: the scheduler never starts (and a
 //   live toggle stops it). This is an a11y gate at ALL widths — not a
 //   mobile-parity exception.
 // - MOBILE: the subtle effect is kept at every width (owner mobile-parity
 //   directive 2026-12-30 ~15:37 ET). Effect-not-layout: the canvas is
-//   fixed + pointer-events:none, so overflow stays 0 and layout is
+//   absolute band + pointer-events:none, so overflow stays 0 and layout is
 //   unchanged at 390/768/1080 (gates verify).
 //
 // TEST HATCHES (query param ?stars=): default = production behavior;
@@ -183,8 +189,16 @@ const { avoid = '' } = Astro.props; // per-page avoidance selectors (comma-separ
 
 <style>
   .ss-slot {
-    position: fixed;
-    inset: 0;
+    /* PAGE-BOUND BAND (owner directive ~17:27 ET 2026-12-31): the sky
+       lives at the TOP of the page and scrolls with content — superseding
+       the original fixed-inset viewport HUD that made stars stick to the
+       screen while scrolling ("bound to my screen position, not the
+       website position"). Band = first viewport at the document origin. */
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 100vh;
     z-index: -1; /* behind ALL content, in front of the page background —
                     ribbon/dither precedent (see header). */
     pointer-events: none;
@@ -301,14 +315,18 @@ const { avoid = '' } = Astro.props; // per-page avoidance selectors (comma-separ
         els.forEach((el) => {
           const r = el.getBoundingClientRect();
           if (r.width > 0 && r.height > 0) {
-            out.push([r.left - AM, r.top - AM, r.right + AM, r.bottom + AM]);
+            // PAGE coordinates (canvas-local = page: the band sits at the
+            // document origin) — rect + scroll keeps rejection correct at
+            // any scroll position.
+            out.push([r.left + window.scrollX - AM, r.top + window.scrollY - AM,
+                      r.right + window.scrollX + AM, r.bottom + window.scrollY + AM]);
           }
         });
       }
       return out;
     };
 
-    // ---- trajectory sampling: whole footprint inside the viewport
+    // ---- trajectory sampling: whole footprint inside the BAND (page coordinates)
     // (convex: both segment endpoints inside the inset rect => the whole
     // segment is) AND clear of every inflated avoidance rect.
     // SCALE LADDER (2026-12-30 verification finding): at constrained
@@ -736,7 +754,7 @@ void main() {
       if (rmq.matches) return; // live toggle -> stop for good
       if (document.hidden) { schedule(rand(INT_MIN, INT_MAX)); return; }
       if (!visible) { schedule(rand(INT_MIN, INT_MAX)); return; } // off-screen pause
-      const traj = sampleTraj(window.innerWidth, window.innerHeight);
+      const traj = sampleTraj(W, H); // band dims (canvas-local truth — W/H from resize())
       if (!traj) { schedule(rand(INT_MIN, INT_MAX)); return; } // skipped cycle
       // Per-star variation (fidelity round + fidelity-2): peak alpha
       // +/-0.05, HAZE FAMILY pick (owner 12-31 16:19, verbatim: "Shooting
