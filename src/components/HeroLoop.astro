@@ -501,7 +501,21 @@
     // meanDeltaWhenDiff up to ~60, maxDelta 255 (evidence:
     // homepage-hero-perf-A-2026-12-30/chrome-noise-micro-probe.json). The
     // full-canvas fills below stay until a clip variant is verified per engine.
-    const g1 = ctx.createRadialGradient(wx, wy, 0, wx, wy, Math.min(wx, w - wx, wy, h - wy) * 0.98);
+    // WASH-REDUCTION round (dial #6, owner ~03:57 ET: "the giant outer circular
+    // bloom is massive ... get this small like it was originally"): the g1
+    // formula is INVARIANT since 1739cbe — the perceived growth lived in the R9
+    // bleed canvas (432711a: 156%x156% -> 200%x360%): the radius basis
+    // min(wx, w-wx, wy, h-wy) rides the CANVAS edges, so at the owner regime
+    // (slot 717.4x430, canvas verified 1434.8x1548 centered on the slot) the
+    // wash radius inflated 2.23x — analytic full-phi sweep: original 285-324px
+    // (mean 301, visible diameter ~507-545px at the cool floor) -> current
+    // 654-703px (mean 672, visible ~1131-1184px). k = 0.44 restores the
+    // original footprint (restoration factor 301.2/671.7 = 0.4484, shipped 0.44
+    // to land <= original per the "overwhelming" read): post band 288-309px,
+    // mean 296 (-1.9% vs original). Alpha stops UNTOUCHED (size-only precedent
+    // R12/R14) — the alpha-vs-distance profile is identical to the original at
+    // the restored radius; sway/breath motion untouched (scale, do not remove).
+    const g1 = ctx.createRadialGradient(wx, wy, 0, wx, wy, Math.min(wx, w - wx, wy, h - wy) * 0.98 * 0.44);
     g1.addColorStop(0, `rgba(${GOLD[0]},${GOLD[1]},${GOLD[2]},${0.10 * breath})`);
     g1.addColorStop(0.5, `rgba(${GOLD[0]},${GOLD[1]},${GOLD[2]},${0.038 * breath})`);
     g1.addColorStop(1, 'rgba(0,0,0,0)');
