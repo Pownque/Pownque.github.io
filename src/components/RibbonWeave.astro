@@ -26,8 +26,17 @@
 // progress the page's blue .rm-progress-fill already reports. No time, no
 // Date, no random, no accumulated state anywhere in the draw path; samples
 // ride a GLOBAL u-grid so vertices are identical at any scroll (pixel-identical
-// redraws at the same position = exact unwind, diff-provable). Ambient
-// shimmer was NOT added for the baseline: any time-based layer would break
+// redraws at the same position = exact unwind, diff-provable).
+// ADDENDUM (MOTION-SMOOTH ROUND, owner DVR directive 2026-12-31 ~01:15 ET):
+// the emergence rate cap (capRise, constant-speed EMERGE_VU) is the single
+// bounded exception — a rate limiter on the desktop extent TARGET only, not
+// on drawn pixels: every rendered frame is still a pure function of
+// (extent, scroll state), the ramp runs only while extent < target and
+// stops at convergence (no idle rAF at rest), backward/stow/settled states
+// are exact snaps (byte-identical to the uncapped expression), and the
+// mobile + reduced-motion branches pass through verbatim. Grounding numbers
+// live at the capRise block in the wiring section.
+// Ambient shimmer was NOT added for the baseline: any time-based layer would break
 // the pixel-identity the owner asked for, and the gates demand no idle-rAF
 // when settled. Shimmer is a listed iteration hook (additive-only layer,
 // path state stays scroll-pure).
@@ -100,8 +109,10 @@
 // the mobile roadmap already keeps ("mobile (390px): keep the horizontal
 // experience"). Off-screen ->
 // IntersectionObserver pauses all redraw work. Scroll-driven redraw only,
-// rAF-coalesced — NO idle rAF: when the scroll settles, drawing stops (no
-// time loop exists anywhere). prefers-reduced-motion -> there is NO
+// rAF-coalesced — NO idle rAF: when the scroll settles AND the bounded
+// emergence ramp has converged, drawing stops (the ramp is the only
+// time-bound loop and it self-terminates — see capRise).
+// prefers-reduced-motion -> there is NO
 // autonomous animation to disable (every pixel is f(scroll)); the
 // scroll-bound redraw stays active because it is direct manipulation
 // through the user's own scroll — the same channel the page's own scroll
@@ -1099,17 +1110,23 @@
     // desktop (isMobile=false) carries the smooth-emergence ramp noted
     // below (owner 2026-12-31 ~00:15 ET revision).
     // SMOOTH EMERGENCE (owner directive 2026-12-31 ~00:15 ET — revises the
-    // 12-30 instant-appear start, full note above): the desktop head
-    // fraction ramps 0 -> FLOOR over the first EMERGE_PX px of scrollLeft
-    // via the shared `smooth` helper (smoothstep — zero slope at both ends,
-    // so the tip EASES onto the screen from the left and eases INTO the
-    // FLOOR plateau; no step, no pop). scrollLeft >= EMERGE_PX: smooth(1)
-    // = 1 exactly -> max(p, FLOOR), bit-identical to the pre-revision
-    // expression. scrollLeft = 0: the ternary still forces extent = 0
-    // (FULLY stowed). MOBILE branch (isMobile) UNTOUCHED.
-    const extent = track.scrollLeft > 0
+    // 12-30 instant-appear start, full note above) + MOTION-SMOOTH ROUND
+    // (owner DVR directive 2026-12-31 ~01:15 ET): the desktop head
+    // fraction TARGET ramps 0 -> FLOOR over the first EMERGE_PX px of
+    // scrollLeft via the shared `smooth` helper (smoothstep), and the
+    // risen extent follows that target through capRise() — a CONSTANT-
+    // speed rate cap (EMERGE_VU u/s) with a self-completing ramp, so a
+    // wheel flick can no longer dart the head and a scroll pause can no
+    // longer freeze it mid-rise (grounding + reasoning at the capRise
+    // block). scrollLeft >= EMERGE_PX: smooth(1) = 1 exactly ->
+    // max(p, FLOOR); settled extent = target exactly (bit-identical).
+    // scrollLeft = 0: capRise(0) returns 0 (FULLY stowed, state reset).
+    // MOBILE branch (isMobile) UNTOUCHED — capRise passes it through
+    // verbatim (shared-math contract: identical expression in both
+    // renderers).
+    const extent = capRise(track.scrollLeft > 0
       ? (isMobile ? Math.min(uVisMax, 1) : sToU(Math.max(p, FLOOR * smooth(track.scrollLeft / EMERGE_PX)) * arcTotal))
-      : 0; // drawn fabric spans u in [0, extent]
+      : 0, FLOOR); // drawn fabric spans u in [0, extent]
     const u0 = Math.max(0, uVisMin);
     const u1 = Math.min(extent, uVisMax);
     if (u1 <= u0) return; // nothing woven in view
@@ -2042,10 +2059,12 @@ void main() {
     // contract): mobile pins the head to the window's right edge (extent=
     // uVisMax capped at u=1) so the band spans the FULL window at every
     // scrollLeft>0; desktop keeps the arc-length head sToU(max(p,
-    // FLOOR*smooth(scrollLeft/EMERGE_PX))) — the smooth-emergence ramp.
-    const extent = track.scrollLeft > 0
+    // FLOOR*smooth(scrollLeft/EMERGE_PX))) — the smooth-emergence target
+    // — fed through the SAME capRise() constant-speed rate cap as draw()
+    // (MOTION-SMOOTH ROUND; identical expression, shared-math contract).
+    const extent = capRise(track.scrollLeft > 0
       ? (isMobile ? Math.min(uVisMax, 1) : sToU(Math.max(p, FLOOR * smooth(track.scrollLeft / EMERGE_PX)) * arcTotal))
-      : 0;
+      : 0, FLOOR);
     const u0 = Math.max(0, uVisMin);
     const u1 = Math.min(extent, uVisMax);
     const clearDefault = () => {
@@ -2430,14 +2449,83 @@ void main() {
     return;
   }
   const renderFrame = () => { if (GL_ACTIVE) drawGL(); else draw(); };
-  // ---- wiring: scroll-driven redraw ONLY (rAF-coalesced). No time loop
-  // exists — when the scroll settles, drawing stops. ----
+  // ---- wiring: scroll-driven redraw ONLY (rAF-coalesced). The emergence
+  // ramp (capRise below) is the sole bounded exception: it runs only while
+  // extent < target and stops the moment it converges — when the scroll
+  // settles AND emergence has completed, drawing stops. ----
   // R-parity 2026-12-30 (owner mobile-parity directive): the width gate is
   // REMOVED — the ribbon draws at every width. gateOK() stays as the single
   // choke point so the remaining safety checks (wired + IntersectionObserver
   // visibility) keep their exact call sites.
   const gateOK = () => true;
   let wired = false, visible = true, ticking = false, sized = false;
+
+  // ---- MOTION-SMOOTH ROUND (owner DVR directive 2026-12-31 ~01:15 ET,
+  // evidence: D:/AI/experience/ribbon-motion-smooth-2026-12-31/evidence/
+  // owner-dvr-ribbon-motion.mp4): CONSTANT-SPEED EMERGENCE.
+  // Grounding (DVR frame-by-frame + live-build settled curve) quantified
+  // the defect: extent is pure f(scrollLeft), so head screen velocity =
+  // d(extent)/d(scrollLeft) x scroll velocity. A mouse-wheel flick (~6000
+  // px/s in the capture) drove the head at up to ~4200 px/s — 16x the
+  // sweep-region pacing per scroll px (window slope FLOOR*smooth'/
+  // EMERGE_PX*spanX - 1 = 3.5 head-px per scroll px vs sweep spanX/max - 1
+  // = 0.22) — then FREEZE mid-rise whenever the scroll paused ("stops
+  // waits for the scroll to catch up"), then slid back at -3600..-3900
+  // px/s on the reverse. Fix = hybrid rate cap: the FORWARD rise of extent
+  // is capped at a CONSTANT arc-length speed EMERGE_VU (u/s — the full
+  // FLOOR window reveals in >= 1.0 s no matter how fast the scroll moved,
+  // and the rise SELF-COMPLETES on its own clock when the scroll pauses:
+  // the ramp rAF runs ONLY while extent < target, so the no-idle-rAF
+  // contract holds at rest). Backward motion, stow (scrollLeft=0) and
+  // settled tracking stay exact snaps — extent = target bit-identically
+  // once converged, sweep pacing untouched (the cap engages only while
+  // the rise originates below FLOOR or mid-glide). MOBILE (isMobile) and
+  // prefers-reduced-motion pass through verbatim: pure f(scrollLeft),
+  // byte-identical.
+  const EMERGE_VU = 0.05; // u/s constant rise cap: 0 -> FLOOR (0.05) in >= 1.0 s
+  const REDUCED_MQ = (typeof window.matchMedia === 'function')
+    ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  let emergU = 0;      // risen extent (u-space; desktop emergence branch only)
+  let gliding = false; // mid-glide: the rise is rate-capped
+  let emergLast = 0;   // performance.now() of the last advance (0 = re-arm)
+  let emergRAF = 0;    // ramp rAF id (0 = not running)
+  const rampStep = () => {
+    emergRAF = 0;
+    // hidden/gated: park the ramp (emergLast re-arms on the next resume);
+    // visible: render — draw/drawGL recompute the target and advance via
+    // capRise, which re-arms this ramp below while the rise is unfinished.
+    if (!wired || !visible || !gateOK()) { emergLast = 0; return; }
+    renderFrame();
+  };
+  const startRamp = () => { if (!emergRAF) emergRAF = requestAnimationFrame(rampStep); };
+  const capRise = (target, floorU) => {
+    if (isMobile || (REDUCED_MQ && REDUCED_MQ.matches)) {
+      // pass-through: mobile + reduced-motion keep pure f(scrollLeft)
+      emergU = target; gliding = false; emergLast = 0;
+      return target;
+    }
+    if (target <= 0) { // scrollLeft = 0: FULLY stowed (snap, exact unwind)
+      emergU = 0; gliding = false; emergLast = 0;
+      return 0;
+    }
+    if (target <= emergU) { // backward scroll: snap to target (byte-identical unwind)
+      emergU = target; gliding = false; emergLast = 0;
+      return target;
+    }
+    if (gliding || emergU < floorU) {
+      // forward rise from stowed/low state: CONSTANT-speed glide
+      const now = performance.now();
+      const dt = emergLast > 0 ? Math.min(0.05, (now - emergLast) / 1000) : 0;
+      emergLast = now;
+      emergU = Math.min(target, emergU + EMERGE_VU * dt);
+      if (emergU >= target) { gliding = false; emergLast = 0; }
+      else { gliding = true; startRamp(); } // self-completing: rises even when the scroll pauses
+      return emergU;
+    }
+    emergU = target; // sweep-region tracking: settled pacing untouched
+    emergLast = 0;
+    return target;
+  };
 
   const schedule = () => {
     if (!wired || !visible || !gateOK() || ticking) return;
