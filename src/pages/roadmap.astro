@@ -1834,7 +1834,16 @@ for (const p of placed) {
      removed ~23:59 ET). ---- */
   @media (max-width: 700px) {
     .rm {
-      --rm-el-w: 300px;
+      --rm-el-w: 276px; /* zoom-out pass (owner ~14:20 ET: "general zoom out
+                           of the roadmap in both portrait and landscape...
+                           too zoomed in in general, making everything squished
+                           in on mobile"): was 300px, ~8% structural step-down.
+                           Images scale proportionally (width:100% +
+                           height:auto true-aspect); per-image caps and
+                           repositioning DEFERRED to the owner's post-zoom-out
+                           critique round (Subscription Manager cutoff — the
+                           defect round flagged it at L1929-1932 — rides that
+                           round). Desktop >=1001px untouched. */
       --rm-stem: 16px;
       --rm-tier-gap: 8px;
     }
@@ -1850,28 +1859,28 @@ for (const p of placed) {
       gap: 4px;
     }
     .rm-title {
-      font-size: 14px;
+      font-size: 13px;
     }
     .rm-body {
-      font-size: 11.5px;
+      font-size: 11px;
     }
     .rm-era-label {
-      max-width: 220px;
+      max-width: 200px;
     }
     .rm-era-label-title {
-      font-size: 10.5px;
+      font-size: 10px;
     }
     .rm-era-label-range {
       display: none;
     }
     .rm-intro h1 {
-      font-size: 27px;
+      font-size: 25px;
     }
     .rm-sub {
-      font-size: 14.5px;
+      font-size: 13.5px;
     }
     .rm-today-text {
-      width: 260px;
+      width: 240px;
     }
   }
 
@@ -1942,6 +1951,41 @@ for (const p of placed) {
      untouched (the <=700px tier still hides the range).
      ================================================================== */
   @media (max-width: 1000px) and (orientation: landscape) {
+    /* MOBILE ZOOM-OUT first pass (owner directive 2026-12-31 ~14:20 ET,
+       verbatim: "let's just do a general zoom out of the roadmap in both
+       portrait and landscape orientation. I think it just may be a little
+       bit too zoomed in in general, making everything squished in on
+       mobile."). SCALE CORRECTION: phone-class landscape (701-1000px wide)
+       never matches the <=700px portrait tier, so this regime inherited
+       DESKTOP-scale type/widths on a ~390px-tall viewport — the dominant
+       cause of the landscape "too zoomed in / squished" read. Mirror the
+       portrait tier's mobile scale here (slightly tighter stem/gap for the
+       short viewport). Pairs with the portrait tier's same-pass ~8%
+       structural step-down; images scale proportionally. Per-image caps
+       and repositioning DEFERRED to the owner's post-zoom-out critique. */
+    .rm {
+      --rm-el-w: 276px;
+      --rm-stem: 14px;
+      --rm-tier-gap: 7px;
+    }
+    .rm-title {
+      font-size: 13px;
+    }
+    .rm-body {
+      font-size: 11px;
+    }
+    .rm-era-label-title {
+      font-size: 10px;
+    }
+    .rm-intro h1 {
+      font-size: 24px;
+    }
+    .rm-sub {
+      font-size: 13px;
+    }
+    .rm-today-text {
+      width: 240px;
+    }
     .rm-col-below .rm-el-visual:has(img[src*="stream-deck"]) {
       position: absolute;
       top: calc(-40dvh - var(--rm-stem) + 8px);
