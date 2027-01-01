@@ -63,9 +63,16 @@ const VISUALS: Record<string, { src: string; alt: string; w: number; h: number; 
     // Flush visual. The legacy .glow-bloom hover system was REMOVED
     // 2026-12-26 (glow rework round — owner: "remove the old glow effects");
     // the hero carries no glow layer this round (see hero-ring CSS note).
+    // 2027-01-01 page-pass (round 1/7): alt/caption DE-VERSIONED — this render
+    // embeds 0.7.2-era content (header "Basalt 0.7.2 @ c696074a · 512K context",
+    // bench rows 444.8-552.8, scheduler snapshot done=41) while the body now
+    // leads on Basalt 0.11.0. Image regeneration = flagged judgment item: no
+    // surviving recipe script (compose-archimedes-hero.py covers the homepage
+    // cluster, not this standalone variant); new render pass needs owner
+    // visual verdict. Until then the copy stays version-agnostic.
     src: '/assets/archimedes-tui-hero.webp', w: 3200, h: 1800,
-    alt: 'Archimedes harness console in the gilded TUI style: idle-gated scheduler status and Basalt 0.7.2 benchmark rows at the live 512K context, with the Hermes caduceus emblem',
-    caption: "The harness console in its gilded TUI style — scheduler status, Basalt 0.7.2 bench rows, and the Hermes caduceus banner from the CLI's own art. Every number below comes from the same receipts.",
+    alt: 'Archimedes harness console in the gilded TUI style: idle-gated scheduler status and benchmark rows, with the Hermes caduceus emblem',
+    caption: "The harness console in its gilded TUI style — scheduler status, benchmark rows, and the Hermes caduceus banner from the CLI's own art.",
   },
   'hermes-tui-patch-pack': {
     // Live terminal capture (owner 2026-12-30): the patched AgentTrackerPane
@@ -215,10 +222,10 @@ python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</
             <table class="evaltable">
               <thead><tr><th>Area</th><th>Number</th><th>Source</th></tr></thead>
               <tbody>
-                <tr><td>Decode (Basalt 0.7.2)</td><td><strong>444.8–552.8 tok/s</strong> across 195–4,605-token prompts</td><td data-label="Source">bench log</td></tr>
+                <tr><td>Decode (Basalt 0.11.0)</td><td><strong>408.3–664.0 tok/s</strong> across 195–4,605-token prompts (3-run median)</td><td data-label="Source">bench run, 2026-12-24</td></tr>
                 <tr><td>Time to first token</td><td>0.14–0.28 s</td><td data-label="Source">bench log</td></tr>
                 <tr><td>Context window</td><td>262K &rarr; <strong>512K live</strong> (n_ctx 524288): int8 KV 6.0 GiB elastic cap, 78.9% VRAM, 189K–374K-token prompts served with no refusals</td><td data-label="Source">live engine + bench</td></tr>
-                <tr><td>Engine migration</td><td>llama.cpp 183–223 → Basalt 0.6.2 349.7–392.5 → <strong>0.7.2 444.8–552.8 tok/s</strong>, identical methodology</td><td data-label="Source">bench logs</td></tr>
+                <tr><td>Engine migration</td><td>llama.cpp 183–223 → Basalt 0.6.2 349.7–392.5 → 0.7.2 444.8–552.8 → <strong>0.11.0 408.3–664.0 tok/s</strong></td><td data-label="Source">bench logs</td></tr>
                 <tr><td>Undervolt validation</td><td>decode flat with P5 + CO &minus;10: 487&ndash;530 tok/s vs 513&ndash;553 baseline; 3h03m gaming + agent co-run: 122.3 GB drawn, GPU &le; 64 &deg;C, CPU &le; 60 &deg;C</td><td data-label="Source">CapFrameX readout</td></tr>
                 <tr><td>Model swap</td><td>one double-click; 54 s full chain; zero keystrokes; verified 3 ways</td><td data-label="Source">switch run log</td></tr>
                 <tr><td>Engine selection</td><td>15 research passes, 288 cited evidence rows, write-time integrity gate</td><td data-label="Source">research ledger</td></tr>
@@ -459,7 +466,7 @@ python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</
                     carries only facts stated on this page. */}
                 <svg class="dg" viewBox="0 0 600 480" width="600" height="480" role="img" aria-label="Stack diagram of the harness's five layers: Engine, Agent framework, Ops, Input/output, and Discipline, each with its key components.">
                   <rect class="dg-plate" x="20" y="12" width="560" height="76" rx="10"/><rect class="dg-accent" x="20" y="12" width="4" height="76" rx="2"/>
-                  <text class="dg-m" x="44" y="42">ENGINE</text><text class="dg-s" x="44" y="66">Basalt 0.7.2 · Qwen4-35B-A3B · 512K live · int8 KV 6.0 GiB cap</text>
+                  <text class="dg-m" x="44" y="42">ENGINE</text><text class="dg-s" x="44" y="66">Basalt 0.11.0 · Qwen4-35B-A3B · 512K live · int8 KV 6.0 GiB cap</text>
                   <rect class="dg-plate" x="20" y="104" width="560" height="76" rx="10"/><rect class="dg-accent" x="20" y="104" width="4" height="76" rx="2"/>
                   <text class="dg-m" x="44" y="134">AGENT FRAMEWORK</text><text class="dg-s" x="44" y="158">Hermes Agent 1.0.6 · gateway · sessions · tools · cron · memory</text>
                   <rect class="dg-plate" x="20" y="196" width="560" height="76" rx="10"/><rect class="dg-accent" x="20" y="196" width="4" height="76" rx="2"/>
@@ -505,32 +512,35 @@ python triage.py serve --open         # dashboard at 127.0.0.1:8766 (tab-tied)</
               <h2 class="dsec-title">results &mdash; measured, from the harness&rsquo;s own logs</h2>
               <figure class="dsec-wide-media">
                 {/* TOK/S TREND — the engine-migration row of the results table:
-                    llama.cpp 183-223, Basalt 0.6.2 349.7-392.5, 0.7.2 444.8-552.8.
-                    x-scale: 0.95px per tok/s over a 0-600 axis. */}
-                <svg class="dg dg-wide" viewBox="0 0 800 290" width="800" height="290" role="img" aria-label="Range chart of decode throughput per engine: llama.cpp 183 to 223 tokens per second, Basalt 0.6.2 349.7 to 392.5, Basalt 0.7.2 444.8 to 552.8.">
+                    llama.cpp 183-223, Basalt 0.6.2 349.7-392.5, 0.7.2 444.8-552.8,
+                    0.11.0 408.3-664.0. x-scale: 0.76px per tok/s over a 0-750 axis. */}
+                <svg class="dg dg-wide" viewBox="0 0 800 290" width="800" height="290" role="img" aria-label="Range chart of decode throughput per engine: llama.cpp 183 to 223 tokens per second, Basalt 0.6.2 349.7 to 392.5, Basalt 0.7.2 444.8 to 552.8, Basalt 0.11.0 408.3 to 664.0.">
                   <line class="dg-grid" x1="170" y1="30" x2="170" y2="230"/><text class="dg-mut" x="170" y="252" text-anchor="middle">0</text>
-                  <line class="dg-grid" x1="312.5" y1="30" x2="312.5" y2="230"/><text class="dg-mut" x="312.5" y="252" text-anchor="middle">150</text>
-                  <line class="dg-grid" x1="455" y1="30" x2="455" y2="230"/><text class="dg-mut" x="455" y="252" text-anchor="middle">300</text>
-                  <line class="dg-grid" x1="597.5" y1="30" x2="597.5" y2="230"/><text class="dg-mut" x="597.5" y="252" text-anchor="middle">450</text>
-                  <line class="dg-axis" x1="740" y1="30" x2="740" y2="230"/><text class="dg-mut" x="740" y="252" text-anchor="middle">600</text>
-                  <text class="dg-s" x="158" y="75" text-anchor="end">llama.cpp</text>
-                  <rect class="dg-bar1" x="344" y="56" width="38" height="28" rx="6"/><text class="dg-val" x="392" y="75">183–223</text>
-                  <text class="dg-s" x="158" y="137" text-anchor="end">Basalt 0.6.2</text>
-                  <rect class="dg-bar2 dg-bar2-mid" x="502" y="118" width="41" height="28" rx="6"/><text class="dg-val" x="553" y="137">349.7–392.5</text>
-                  <text class="dg-s" x="158" y="199" text-anchor="end">Basalt 0.7.2</text>
-                  <rect class="dg-bar2" x="593" y="180" width="102" height="28" rx="6"/><text class="dg-val" x="705" y="199">444.8–552.8</text>
+                  <line class="dg-grid" x1="284" y1="30" x2="284" y2="230"/><text class="dg-mut" x="284" y="252" text-anchor="middle">150</text>
+                  <line class="dg-grid" x1="398" y1="30" x2="398" y2="230"/><text class="dg-mut" x="398" y="252" text-anchor="middle">300</text>
+                  <line class="dg-grid" x1="512" y1="30" x2="512" y2="230"/><text class="dg-mut" x="512" y="252" text-anchor="middle">450</text>
+                  <line class="dg-grid" x1="626" y1="30" x2="626" y2="230"/><text class="dg-mut" x="626" y="252" text-anchor="middle">600</text>
+                  <line class="dg-axis" x1="740" y1="30" x2="740" y2="230"/><text class="dg-mut" x="740" y="252" text-anchor="middle">750</text>
+                  <text class="dg-s" x="158" y="60" text-anchor="end">llama.cpp</text>
+                  <rect class="dg-bar1" x="309" y="41" width="30" height="28" rx="6"/><text class="dg-val" x="349" y="60">183–223</text>
+                  <text class="dg-s" x="158" y="110" text-anchor="end">Basalt 0.6.2</text>
+                  <rect class="dg-bar2 dg-bar2-mid" x="436" y="91" width="33" height="28" rx="6"/><text class="dg-val" x="479" y="110">349.7–392.5</text>
+                  <text class="dg-s" x="158" y="160" text-anchor="end">Basalt 0.7.2</text>
+                  <rect class="dg-bar2" x="508" y="141" width="82" height="28" rx="6"/><text class="dg-val" x="600" y="160">444.8–552.8</text>
+                  <text class="dg-s" x="158" y="210" text-anchor="end">Basalt 0.11.0</text>
+                  <rect class="dg-bar2" x="480" y="191" width="194" height="28" rx="6"/><text class="dg-val" x="684" y="210">408.3–664.0</text>
                   <text class="dg-mut" x="455" y="278" text-anchor="middle">decode tok/s — identical methodology, house prompts across engines</text>
                 </svg>
-                <figcaption class="dg-src">Data: engine-migration row of the results table below &mdash; identical methodology across engines.</figcaption>
+                <figcaption class="dg-src">Data: engine-migration row of the results table below &mdash; identical house prompts (195&ndash;4,605 tokens), client-side decode; the 0.11.0 bar is a 3-run median (bench_v2, 2026-12-24).</figcaption>
               </figure>
               <div class="tablewrap">
               <table class="evaltable">
                 <thead><tr><th>Area</th><th>Number</th><th>Source</th></tr></thead>
                 <tbody>
-                  <tr><td>Decode (Basalt 0.7.2)</td><td><strong>444.8–552.8 tok/s</strong> across 195–4,605-token prompts</td><td>bench log</td></tr>
+                  <tr><td>Decode (Basalt 0.11.0)</td><td><strong>408.3–664.0 tok/s</strong> across 195–4,605-token prompts (3-run median)</td><td>bench run, 2026-12-24</td></tr>
                   <tr><td>Time to first token</td><td>0.14–0.28 s</td><td>bench log</td></tr>
                   <tr><td>Context window</td><td>262K &rarr; <strong>512K live</strong> (n_ctx 524288): int8 KV 6.0 GiB elastic cap, 78.9% VRAM, 189K–374K-token prompts served with no refusals</td><td>live engine + bench</td></tr>
-                  <tr><td>Engine migration</td><td>llama.cpp 183–223 → Basalt 0.6.2 349.7–392.5 → <strong>0.7.2 444.8–552.8 tok/s</strong>, identical methodology</td><td>bench logs</td></tr>
+                  <tr><td>Engine migration</td><td>llama.cpp 183–223 → Basalt 0.6.2 349.7–392.5 → 0.7.2 444.8–552.8 → <strong>0.11.0 408.3–664.0 tok/s</strong></td><td>bench logs</td></tr>
                   <tr><td>Undervolt validation</td><td>decode flat with P5 + CO &minus;10: 487&ndash;530 tok/s vs 513&ndash;553 baseline; 3h03m gaming + agent co-run: 122.3 GB drawn, GPU &le; 64 &deg;C, CPU &le; 60 &deg;C</td><td>CapFrameX readout</td></tr>
                   <tr><td>Model swap</td><td>one double-click; 54 s full chain; zero keystrokes; verified 3 ways</td><td>switch run log</td></tr>
                   <tr><td>Engine selection</td><td>15 research passes, 288 cited evidence rows, write-time integrity gate</td><td>research ledger</td></tr>

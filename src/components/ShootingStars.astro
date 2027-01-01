@@ -122,6 +122,38 @@
 // jittered footprint (the "full streak footprint sampled vs the viewport
 // inset before a spawn is accepted" invariant is preserved exactly).
 //
+// ORIGIN ADDENDUM (owner 2027-01-01, map page, verbatim): "let's have its
+// origin be in the black area at the top of the screen. The shooting stars
+// are allowed to go down into the Earth, but they shouldn't start above the
+// actual blue Earth. Have them start in the black space at the top as their
+// origin point." Mechanism: opt-in per-page prop `skyMaxVar` (CSS custom
+// property holding a px ceiling); the spawn POINT sy is capped to
+// [VM, ceiling] while TRAVEL below the ceiling is unrestricted — the
+// footprint/avoidance/scale-ladder machinery is untouched, so a star may
+// still descend into the Earth. The map page's Earth script publishes the
+// ceiling at every paint (worst-case limb-arc top, black-completes edge,
+// minus an 8px fade margin); a missing/invalid value degrades to the
+// previous full-band spawn. Homepage passes no prop -> byte-identical.
+//
+// VARIANTS ADDENDUM (owner 2027-01-01 ~13:40 ET, verbatim: "Let's add a
+// couple more interesting color variations to the shooting stars / No new
+// colors though for now just a few more variations"): THREE new per-star
+// rungs on palette-internal axes — NO new hues (every RGB path untouched;
+// a hue-temperature shift would count as a new color under the constraint,
+// so none was added). (1) INTENSITY TIERS — per-star peak-alpha multiplier
+// (ember 0.74x / standard / flare 1.20x, 30/55/15): one coherent knob —
+// tail backbone, head boost and head glow all scale with peakA.
+// (2) HAZE-DENSITY TIERS — per-star tail alpha-decay exponent (wisp 2.05 /
+// standard 1.7 / full 1.45, 30/45/25): the tail reads thinner or fuller;
+// alpha distribution only — geometry/footprint/joint-coverage untouched.
+// (3) DESCENT-SHAPE TIERS — per-star direction power-law exponent
+// (standard u^1.6 steep majority / glider u^0.85 shallower skimming
+// descents, 70/30): both tiers keep every fidelity-2 direction invariant —
+// dev >= DIR_FLOOR (never straight-down), |dev| <= 90 (dy > 0
+// never-upward), L/R 50/50, downward-bias majority (70% standard tier).
+// Cadence, family pick, hue drift, length jitter, density walk, avoidance,
+// origin ceiling, scale ladder: UNTOUCHED. No prop/mount changes.
+//
 // COORDINATOR DEFAULTS (flagged for owner review at landing): streak
 // lifetime ~1.6-2.2s (owner tune 12-31, two iterations — see LIFE_*); thin bright head + fading tail (10-14 tapered capsule
 // sub-segments, alpha ~ (1-s)^1.7 along the tail, low peak alpha 0.55
@@ -180,10 +212,15 @@
 //
 // REVERT: delete the mount line from the page (index.astro / map.astro)
 // or delete this component. Per-page backups: *.bak-shootingstars-*.
-const { avoid = '' } = Astro.props; // per-page avoidance selectors (comma-separated)
+// Astro passes component attributes LITERALLY (no kebab->camel conversion):
+// the map mount writes sky-max-var="--mg-sky-max", which arrives as
+// props['sky-max-var']. Read both forms so either spelling works.
+const _p = Astro.props;
+const avoid = _p.avoid || '';                               // per-page avoidance selectors (comma-separated)
+const skyMaxVar = _p.skyMaxVar || _p['sky-max-var'] || '';  // optional CSS-var spawn ceiling (px)
 ---
 
-<div class="ss-slot" aria-hidden="true" data-avoid={avoid}>
+<div class="ss-slot" aria-hidden="true" data-avoid={avoid} data-sky-max-var={skyMaxVar}>
   <canvas class="ss-canvas"></canvas>
 </div>
 
@@ -291,6 +328,25 @@ const { avoid = '' } = Astro.props; // per-page avoidance selectors (comma-separ
                                  // (deg — owner suggestion 8-15, chosen mid;
                                  // addendum 16:20:36: "always some sort of
                                  // sideways angle")
+    // ---- VARIANT RUNGS (2027-01-01; see header VARIANTS ADDENDUM) ----
+    // Palette-internal axes only — NO new hues (no RGB path changes).
+    const INT_TIERS = [           // (1) intensity: peak-alpha multiplier
+      { m: 0.74, w: 0.30 },      // ember — dimmer streaks
+      { m: 1.00, w: 0.55 },      // standard
+      { m: 1.20, w: 0.15 },      // flare — brighter streaks
+    ];
+    const AEXP_TIERS = [          // (2) haze density: tail alpha-decay exp
+      { e: 2.05, w: 0.30 },      // wisp — faster fade, thinner haze
+      { e: 1.70, w: 0.45 },      // standard (the frozen backbone exponent)
+      { e: 1.45, w: 0.25 },      // full — holds fuller, denser haze
+    ];
+    const GLIDER_P = 0.30;       // (3) descent shape: glider-tier share
+    const GLIDER_K = 0.85;       // glider power exponent (standard: 1.6)
+    const pickW = (tiers) => {   // weighted tier pick (cumulative weights)
+      let r = Math.random();
+      for (const t of tiers) { if ((r -= t.w) <= 0) return t; }
+      return tiers[tiers.length - 1];
+    };
     const BLUE_HEAD = [198, 222, 249]; // blue-ish haze family — anchored to
     const BLUE_TAIL = [140, 189, 243]; // the LIVE --gold token (RENDERS
                                        // blue, historical misnomer:
@@ -326,6 +382,23 @@ const { avoid = '' } = Astro.props; // per-page avoidance selectors (comma-separ
       return out;
     };
 
+    // ---- ORIGIN CEILING (ORIGIN ADDENDUM, owner 2027-01-01): opt-in
+    // per-page CSS-var spawn cap (prop skyMaxVar -> data-sky-max-var).
+    // The var carries the page's black-sky ceiling in px (map: the Earth
+    // script publishes its worst-case limb-arc top). Missing / invalid /
+    // degenerate (<= 2*VM) -> 0 = no restriction (previous full-band
+    // spawn behavior — the homepage passes no prop and is unaffected). ----
+    const skyMaxVarName = (slot.dataset.skyMaxVar || '').trim();
+    const getSkyMax = () => {
+      if (!skyMaxVarName) return 0;
+      let px = NaN;
+      try {
+        px = parseFloat(getComputedStyle(document.documentElement)
+          .getPropertyValue(skyMaxVarName));
+      } catch (e) { px = NaN; }
+      return (isFinite(px) && px > VM * 2) ? px : 0;
+    };
+
     // ---- trajectory sampling: whole footprint inside the BAND (page coordinates)
     // (convex: both segment endpoints inside the inset rect => the whole
     // segment is) AND clear of every inflated avoidance rect.
@@ -340,13 +413,24 @@ const { avoid = '' } = Astro.props; // per-page avoidance selectors (comma-separ
     const sampleTraj = (vw, vh) => {
       const rects = getAvoidRects();
       const minDim = Math.min(vw, vh);
+      // DESCENT-SHAPE RUNG (once per spawn — VARIANTS ADDENDUM (3)): the
+      // glider tier flattens the deviation power-law (shallower, skimming
+      // descents); the standard tier keeps the u^1.6 steep-majority law.
+      // Drawn BEFORE the candidate loop so every candidate of one spawn
+      // shares the tier (per-star semantics; footprint-safe — the checks
+      // below run on the drawn direction).
+      const devK = Math.random() < GLIDER_P ? GLIDER_K : 1.6;
+      // ORIGIN CEILING (read fresh per spawn — resize/url-bar re-paints
+      // take effect on the next star without extra wiring):
+      const skyCap = getSkyMax();
+      const syHi = skyCap > 0 ? Math.min(skyCap, vh - VM) : vh - VM;
       for (const sc of SCALES) {
         for (let t = 0; t < 48; t++) {
           // DIRECTION (owner 12-30 ~16:45): left+right sweeps with a downward
           // bias (falling toward the planet below), never upward. Deviation
           // from straight-down, sign 50/50 L/R, magnitude power-law (steep/
           // down majority, near-horizontal tail). ang in (0,180) =>
-          // dy = sin(ang) > 0 always. K=1.6 = bias knob (higher = steeper).
+          // dy = sin(ang) > 0 always. K = bias knob (higher = steeper).
           // FIDELITY-2 (owner addendum 12-31 16:20:36, verbatim: "I think
           // the shooting stars will never come straight down. So let's make
           // sure when they are coming in the downward direction, there's
@@ -355,9 +439,12 @@ const { avoid = '' } = Astro.props; // per-page avoidance selectors (comma-separ
           // floor the magnitude at DIR_FLOOR so every streak carries a
           // visible sideways lean. Preserved exactly: L/R sign 50/50, the
           // power-law majority shape, dy > 0 never-upward (|dev| <= 90 =>
-          // ang in (0,180)), K=1.6 knob role, cadence untouched.
+          // ang in (0,180)), cadence untouched. VARIANTS (2027-01-01,
+          // header addendum (3)): K is now a per-star tier pick — standard
+          // 1.6 (70%, the frozen law) / glider 0.85 (30%, shallower skimming
+          // descents); every invariant above holds in BOTH tiers.
           const dev = (Math.random() < 0.5 ? -1 : 1) *
-            (DIR_FLOOR + (90 - DIR_FLOOR) * Math.pow(Math.random(), 1.6));
+            (DIR_FLOOR + (90 - DIR_FLOOR) * Math.pow(Math.random(), devK));
           const ang = (90 + dev) * Math.PI / 180;
           const dx = Math.cos(ang), dy = Math.sin(ang);
           // Fidelity round: per-star length/speed jitter (+/-10%) drawn
@@ -367,7 +454,11 @@ const { avoid = '' } = Astro.props; // per-page avoidance selectors (comma-separ
           // constants are frozen cadence, so one knob delivers both.
           const L = Math.max(140 * sc, Math.min(640, rand(0.28, 0.5) * minDim * sc * rand(1 - LEN_JIT, 1 + LEN_JIT)));
           const tailLen = Math.min(170 * sc, L * 0.65);
-          const sx = rand(VM, vw - VM), sy = rand(VM, vh - VM);
+          // ORIGIN CEILING (owner 2027-01-01): the spawn POINT is capped to
+          // the black sky; TRAVEL below it is unrestricted ("allowed to go
+          // down into the Earth"). syHi falls back to the full band when no
+          // ceiling is published (skyCap = 0).
+          const sx = rand(VM, vw - VM), sy = rand(VM, syHi);
           const x0 = sx - dx * tailLen, y0 = sy - dy * tailLen; // tail end at t=0
           const x1 = sx + dx * L, y1 = sy + dy * L;             // head end at t=1
           if (Math.min(x0, x1) < VM || Math.max(x0, x1) > vw - VM) continue;
@@ -403,7 +494,7 @@ const { avoid = '' } = Astro.props; // per-page avoidance selectors (comma-separ
               bnds.push(s);
             }
             if (bnds[bnds.length - 1] < 1 - 1e-9) bnds.push(1);
-            return { sx, sy, dx, dy, L, tailLen, bnds };
+            return { sx, sy, dx, dy, L, tailLen, bnds, devK };
           }
         }
       }
@@ -626,10 +717,12 @@ void main() {
       for (let k = 0; k < bnds.length - 1; k++) {
         const s0 = bnds[k], s1 = bnds[k + 1];
         const sm = (s0 + s1) / 2;
-        // Alpha backbone kept: (1-s)^1.7. Width: smoothstep-bowed comet
-        // curve (holds behind the head, fine point at the end) replacing
-        // the linear 1.15 -> 0.40 ramp.
-        let a = st.peakA * Math.pow(1 - sm, 1.7) * bright;
+        // Alpha backbone kept: (1-s)^st.aExp — VARIANTS (2027-01-01): the
+        // exponent is a per-star haze-density tier (wisp 2.05 / standard
+        // 1.7 / full 1.45); standard reproduces the frozen 1.7 law exactly.
+        // Width: smoothstep-bowed comet curve (holds behind the head, fine
+        // point at the end) replacing the linear 1.15 -> 0.40 ramp.
+        let a = st.peakA * Math.pow(1 - sm, st.aExp) * bright;
         let hw = tailHW(sm);
         if (k === 0) { a *= 1.3; hw = 1.25; } // bright head boost
         // Tail shimmer: per-segment alpha jitter, amplitude weighted weaker
@@ -764,8 +857,14 @@ void main() {
       // shimmer phase offset. Travel length/speed jitter AND the density
       // walk (st.bnds) are drawn inside sampleTraj (footprint-safe — see
       // there). Family weights: warm 40% / blue-ish 40% / mix 20% ("maybe
-      // even sometimes a mix" — mix is the rare one).
+      // even sometimes a mix" — mix is the rare one). VARIANT RUNGS
+      // (2027-01-01, header addendum): intensity tier (peakA multiplier) +
+      // haze-density tier (tail alpha-decay exponent) picked here; the
+      // descent-shape tier rides inside sampleTraj (devK). Family pick,
+      // hue drift and all RGB paths UNCHANGED — no new hues.
       const u0 = rand(0, 0.30), u1 = rand(0.75, 1.0);
+      const intT = pickW(INT_TIERS);
+      const aexpT = pickW(AEXP_TIERS);
       const famR = Math.random();
       const fam = famR < 0.40 ? 0 : famR < 0.80 ? 1 : 2; // 0 warm / 1 blue / 2 mix
       const FH = fam === 1 ? BLUE_HEAD : HEAD_RGB;   // mix keeps the warm head
@@ -777,13 +876,15 @@ void main() {
       ];
       streak = Object.assign({
         t0: performance.now(), life: rand(LIFE_MIN, LIFE_MAX),
-        peakA: PEAK_A + rand(-A_JIT, A_JIT),
+        peakA: (PEAK_A + rand(-A_JIT, A_JIT)) * intT.m,
+        aExp: aexpT.e,
         hr: mixc(u0), tr: mixc(u1),
         shPhase: rand(0, TAU),
       }, traj);
       spawned++;
       hookLast = Object.assign({ fam, nsegs: streak.bnds.length - 1,
-                                 hr: streak.hr, tr: streak.tr }, traj);
+                                 hr: streak.hr, tr: streak.tr,
+                                 intM: intT.m, aExp: aexpT.e }, traj);
       rafId = requestAnimationFrame(frame);
     };
 

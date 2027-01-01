@@ -30,7 +30,16 @@
 //     the ↺ loop annotation — chart content, not page furniture), and the
 //     transient portrait rotate hint (absolute overlay, zero layout space,
 //     portrait ≤1000px only — the vehicle for the owner-approved "turn
-//     their phone" mobile answer).
+//     their phone" mobile answer). HINT REMOVED + SUPERSEDED 2027-01-01
+//     (portrait-mobile round, owner verbatim: "This flowchart isn't mobile
+//     friendly currently... Can we make another version of this same
+//     flowchart that is portrait friendly for mobile and have it be used in
+//     the portrait mode? And if the user rotates to the landscape mode, it
+//     will show it like it does now. This is a mobile-only fix."): the hint
+//     is gone; HarnessFlow.astro now carries a second presentation (the
+//     portrait reflow SVG) for phone portrait, and the no-scroll column
+//     below is lifted in that tier only (vertical page scroll IS the flow
+//     there). Landscape/desktop pixels unchanged.
 //
 // ZOOM BUILD (owner picks, verbatim 2026-12-28 ~00:08 ET: "1. one chart
 // 2. touch pinch. horizontal flowchart only for now. mobile users can just
@@ -94,6 +103,23 @@ import HarnessFlow from '../components/HarnessFlow.astro';
     flex-direction: column;
     overflow: hidden;
     padding: 0;
+  }
+
+  /* PORTRAIT MOBILE VARIANT (round 2027-01-01, MOBILE ONLY): the no-scroll
+     full-bleed column is a landscape/desktop behavior (owner pick 5). In
+     phone portrait the chart is the vertical reflow in HarnessFlow.astro —
+     taller than the viewport by design — so the page SCROLLS there: the
+     column becomes auto-height (min = one viewport, so a short chart never
+     floats) and the clip lifts. Same breakpoint tier as the component's
+     portrait rules (max-width 1000px + orientation portrait); landscape +
+     desktop keep the fixed column pixel-identical. */
+  @media (max-width: 1000px) and (orientation: portrait) {
+    .hf-page {
+      height: auto;
+      min-height: calc(100vh - var(--nav-h, 65px));
+      min-height: calc(100dvh - var(--nav-h, 65px));
+      overflow: visible;
+    }
   }
 
 </style>

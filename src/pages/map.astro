@@ -78,6 +78,17 @@ import Navbar from '../components/Navbar.astro';
 // z-index -1 sits over the body background, under the content); the fitNav
 // script + sr-only h1 are the only other furniture — the navbar is above
 // the canvas in paint order and the links are the readability-critical rects).
+// STAR ORIGIN CAP 2027-01-01 (owner, verbatim): "let's have its origin be
+// in the black area at the top of the screen. The shooting stars are
+// allowed to go down into the Earth, but they shouldn't start above the
+// actual blue Earth. Have them start in the black space at the top as
+// their origin point." — the mount passes sky-max-var="--mg-sky-max"; the
+// Earth script below publishes that var at every paint (worst-case
+// limb-arc top = the black-completes edge, minus 8px), and the component
+// caps its spawn POINT to the black sky while travel stays unrestricted
+// (descent into the Earth allowed). The .mg-text readability avoidance is
+// KEPT (standing constraint) — steep descents thread the gap between the
+// two titles and the screen edges; flagged in the round log for veto.
 import ShootingStars from '../components/ShootingStars.astro';
 ---
 
@@ -88,7 +99,7 @@ import ShootingStars from '../components/ShootingStars.astro';
 >
 
   <div class="mg-earth" aria-hidden="true"></div>
-  <ShootingStars avoid=".mg-text" />
+  <ShootingStars avoid=".mg-text" sky-max-var="--mg-sky-max" />
   <Navbar />
 
   <main class="mg-gateway">
@@ -134,11 +145,24 @@ import ShootingStars from '../components/ShootingStars.astro';
     // Any throw leaves the plain-black page (stylesheet fallback intact).
     (function () {
       try {
-        var SRC_W = 5568, SRC_H = 3712;                        // natural size of earth-map-preview.jpg
-        var LIMB_CX = 3025, LIMB_CY = 18676, LIMB_R = 17892;   // fitted limb circle, src px
+        // RESIZE 2027-01-01 (map-image-preload round): the asset was re-encoded
+        // 5568x3712 -> 3840x2560 — an EXACT 20/29 scale (5568*20/29 = 3840,
+        // 3712*20/29 = 2560). Identity-gated before swap: max 2/255 pixel diff
+        // at every real display scale (owner 2558 / 1080p / mobile cover widths)
+        // + vision read "indistinguishable" at 2x zoom on the limb arc; original
+        // kept at public/earth-map-preview.jpg.bak-preload-20270101. EVERY
+        // source-px constant below scales by the SAME 20/29 factor, and the
+        // cover-scale math is invariant under uniform scaling: sc' = sc*29/20,
+        // so every painted product (imgW/imgH, Cx, Cy, r0, rK, --mg-sky-max) is
+        // unchanged -> the limb geometry paints pixel-identically; the only
+        // delta is the image resample itself (the gated one). Derivations
+        // (original x 20/29; CY is exact, the rest round to 4 decimals —
+        // residual error ~5e-6 src px, invisible at any toFixed(1) output):
+        var SRC_W = 3840, SRC_H = 2560;                        // natural size of earth-map-preview.jpg (post-resize)
+        var LIMB_CX = 2086.2069, LIMB_CY = 12880, LIMB_R = 12339.3103;   // fitted limb circle, src px (3025 / 18676 / 17892 x 20/29)
         var IMG = '/earth-map-preview.jpg';
-        var CUT = 77;        // src px above limb where black completes
-        var BAND = 30;       // src px fade band (low=steeper, high=softer)
+        var CUT = 53.1034;     // src px above limb where black completes (77 x 20/29)
+        var BAND = 20.6897;    // src px fade band (30 x 20/29; low=steeper, high=softer)
         var TILT_DEG = 0.2;  // +lean L / -lean R
         var POS = 25;        // vertical image position, % of (vh - imgH)
         var MOBILE_SHIFT_FRAC = 0.15; // downward shift, fraction of layer height —
@@ -228,6 +252,21 @@ import ShootingStars from '../components/ShootingStars.astro';
           var Cyr = vh / 2 + dx * Math.sin(th) + dy * Math.cos(th);
           var r0 = Math.max(0, (LIMB_R + CUT - BAND) * sc);
           var rK = Math.max(0, (LIMB_R + CUT) * sc);
+          // STAR ORIGIN CEILING (owner 2027-01-01, see the mount comment):
+          // publish the topmost point of the black-completes limb arc
+          // (radius rK — outside it the mask is fully black) across the
+          // viewport as --mg-sky-max, so ShootingStars caps its spawn point
+          // to the black sky. The arc's highest point sits at x = Cxr
+          // (clamped into the viewport); 8px margin keeps the spawn clear
+          // of the fade band (BAND*sc ~ 8-14px). Recomputed at every paint
+          // (resize / ResizeObserver / visualViewport / orientationchange
+          // all re-run paint) — the component reads the var fresh per
+          // spawn. If this script ever throws before here, the var is
+          // never set and the component degrades to full-band spawning.
+          var xW = Math.min(Math.max(Cxr, 0), vw);
+          var skyY = Cyr - Math.sqrt(Math.max(0, rK * rK - (xW - Cxr) * (xW - Cxr)));
+          document.documentElement.style.setProperty('--mg-sky-max',
+            Math.max(0, Math.round(skyY - 8)) + 'px');
           st.backgroundImage =
             'radial-gradient(circle at ' + Cxr.toFixed(1) + 'px ' + Cyr.toFixed(1) + 'px,' +
             ' rgba(0,0,0,0) ' + r0.toFixed(1) + 'px, #000 ' + rK.toFixed(1) + 'px),' +

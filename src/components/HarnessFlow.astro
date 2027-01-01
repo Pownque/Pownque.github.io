@@ -21,7 +21,14 @@
 //      removed by the full-bleed pass — the chart-internal block carries it).
 //   2. HORIZONTAL at ALL widths — no stacked tier; fit-to-viewport scaling
 //      handles small screens; mobile = pinch zoom + rotate to landscape (a
-//      subtle one-line portrait hint sits in the stage).
+//      subtle one-line portrait hint sits in the stage). SUPERSEDED
+//      2027-01-01 (portrait-mobile round, owner verbatim: "This flowchart
+//      isn't mobile friendly currently... Can we make another version of
+//      this same flowchart that is portrait friendly for mobile"): the
+//      rotate hint is REMOVED and a second PRESENTATION of the same content
+//      (the .hf-chart-portrait SVG below) renders for phone portrait; the
+//      landscape chart + hint-tier breakpoint logic above is unchanged for
+//      landscape/desktop. See the PORTRAIT MOBILE VARIANT blocks.
 //   3. /harness is now a SMALL-JS page: this vanilla <script> island
 //      (Astro-bundled, Navbar.astro precedent, ~4 kB raw, no framework, no
 //      hydration). The rest of the site stays zero-JS.
@@ -235,6 +242,200 @@ const chainLinks = [
   'M1498.38,768 L1498.38,772 L1191.02,772 L1191.02,774',   // STATE.md -> child ledger (wrap)
   'M1335.66,807 L1351.48,807',                       // child ledger -> adopter flag
 ];
+
+// ============================================================================
+// PORTRAIT MOBILE VARIANT (round 2027-01-01) — owner verbatim: "Can we make
+// another version of this same flowchart that is portrait friendly for mobile
+// and have it be used in the portrait mode? And if the user rotates to the
+// landscape mode, it will show it like it does now. This is a mobile-only
+// fix." ONE source of content truth (the arrays above), TWO presentations:
+// the landscape chart (viewBox 2034x1090, untouched) + this portrait map
+// (viewBox 390 wide, vertical reflow). The portrait SVG is display:none at
+// every width EXCEPT @media (max-width:1000px) and (orientation:portrait) —
+// landscape/desktop pixels are unchanged by construction.
+//
+// Layout: the same reading order as the landscape chart, top to bottom —
+// loopnote, the three tied-in channels (each with its full edge label as a
+// caption under the card — NO per-card arrows: stacked channel arrows would
+// read as a chain, and "crossing arrows lose meaning when stacked" is the
+// spec's named defect), Owner, the directs->workstation arrow, the
+// workstation container (Hermes -> Basalt -> Qwen vertical + glue note),
+// Results delivery, the five handler cards (tied off a left rail from the
+// workstation bottom edge, like the landscape fan-out), discipline band.
+// Edge labels are rendered at 12px+ (the named defect: tiny gray labels
+// unreadable at phone scale). Vertical page scroll is the flow (the
+// landscape chart's no-scroll full-bleed is a landscape/desktop behavior).
+// ============================================================================
+const PW = 390;            // portrait viewBox width
+const PMARG = 14;          // side margin
+const PCARD = PW - PMARG * 2;   // full-width card (362)
+const PIND = 56;           // indented x for results + handler cards (rail lane)
+const PINNER = 12;         // card inner padding
+const PNAME = 15;          // node name font px
+const PSUB = 11.5;         // node sub font px
+const PEDGE = 12;          // edge label font px (ENLARGED — named defect)
+const PLH_N = 19, PLH_S = 15;   // name / sub line heights
+const PEDGE_LH = 15;       // edge label line height
+
+// greedy word-wrap at an estimated char width; emFactor defaults to 0.54
+// (sans avg) — mono/uppercase strings pass a wider factor (0.66-0.78).
+// Verified visually at 390px — the SVG root clips, so a bad estimate shows
+// up as clipped text in the capture, never as page overflow.
+const pwrap = (text, fontSize, innerW, emFactor = 0.54) => {
+  const maxChars = Math.max(8, Math.floor(innerW / (fontSize * emFactor)));
+  const words = text.split(' ');
+  const lines = [];
+  let cur = '';
+  for (const w of words) {
+    if (!cur) { cur = w; continue; }
+    if ((cur.length + 1 + w.length) <= maxChars) cur += ' ' + w;
+    else { lines.push(cur); cur = w; }
+  }
+  if (cur) lines.push(cur);
+  return lines;
+};
+
+// node lookup by name — the portrait map pulls words from the SAME arrays
+const pnode = (name) => nodes.find((n) => n.name === name);
+const pedge = (frag) => edges.find((e) => e.label && e.label.join(' ').includes(frag));
+
+// portrait sub-text lines (shared by height math + template — one wrap pass)
+const pSubLines = (n, innerW = PCARD - PINNER * 2) => pwrap(n.sub.join(' '), PSUB, innerW);
+// portrait card heights: name + wrapped subs; innerW = the text wrap width
+const pcardH = (n, innerW = PCARD - PINNER * 2) =>
+  14 + PLH_N + 4 + pSubLines(n, innerW).length * PLH_S + 12;
+
+// --- portrait y-cursor layout ---
+let py = 16;
+const pitems = [];   // render list, in document order
+
+// 1 · loopnote (context block first — it explains the whole chart)
+const ploop = [
+  '↺ the operating loop — one cycle, run around the clock:',
+  '① owner directs · ② agent proposes & dispatches ·',
+  '③ verify & measure · ④ state handoff — unattended work',
+  'runs only when no interactive session needs the engine —',
+  'and the state handoff file carries context from one session',
+  'to the next. Then the loop picks up again.',
+];
+// re-wrapped from the SAME landscape words (one source of truth); the wide
+// glyphs (①-④ · — ↺) run wider than the 0.54em sans estimate, so the loopnote
+// wraps at a conservative 0.62 factor — clipping at the SVG root is the only
+// failure mode, and this keeps a margin against it
+const ploopLines = pwrap(ploop.join(' '), 11.5, PCARD, 0.62);
+const ploopH = ploopLines.length * PEDGE_LH + 10;
+pitems.push({ kind: 'loopnote', y: py, h: ploopH, lines: ploopLines });
+py += ploopH + 14;
+
+// 2 · three tied-in channels with edge-label captions. The landscape chart
+// puts the channel row ABOVE the main row — same vertical order here. Each
+// caption carries its connection text; NO per-card arrows (stacked cards +
+// caption + the single Owner->workstation arrow keep the semantics without
+// crossing lines — "crossing arrows lose meaning when stacked" is the
+// spec's named defect). Ops loop keeps its dash/bidirectional flag on the
+// caption row marker.
+const pChannelEdge = {
+  Phone: 'tailnet-only tunnel',
+  'Voice / STT': 'push-to-talk in',
+  'Ops loop': 'idle-gated',
+};
+for (const cname of ['Phone', 'Voice / STT', 'Ops loop']) {
+  const n = pnode(cname);
+  const h = pcardH(n);
+  const e = pedge(pChannelEdge[cname]);
+  const capLines = pwrap(e.label.join(' '), PEDGE, PCARD - 24);
+  const capH = capLines.length * PEDGE_LH + 6;
+  pitems.push({ kind: 'node', n, y: py, h, cap: capLines, dash: cname === 'Ops loop', both: cname === 'Ops loop' });
+  py += h + 4 + capH + 10;
+}
+
+// 3 · Owner card (the main row head — the landscape main row starts at Owner)
+const pOwner = pnode('Owner');
+const pOwnerH = pcardH(pOwner);
+pitems.push({ kind: 'node', n: pOwner, y: py, h: pOwnerH });
+py += pOwnerH;
+
+// 4 · edge: directs · delegates (Owner -> workstation container)
+const pGapEdge = (frag) => {
+  const e = pedge(frag);
+  const lines = pwrap(e.label.join(' '), PEDGE, PCARD - 24);
+  const gap = 18 + lines.length * PEDGE_LH + 12;
+  pitems.push({ kind: 'edge', e, y: py, h: gap, lines });
+  py += gap;
+};
+pGapEdge('directs · delegates');
+
+// 5 · workstation container: title + Hermes -> Basalt -> Qwen + glue note
+const pWs = [pnode('Hermes Agent 1.0.7'), pnode('Basalt 0.11.0'), pnode('Qwen4-35B-A3B · 262K')];
+const pWsEdges = [pedge('local inference API'), pedge('serves')];
+const pWsTop = py;
+const pWsInner = PCARD - 24;                    // container inner width (12px pads)
+const pWsTitleLines = pwrap('one dedicated workstation · windows · rtx 5090', 12, pWsInner, 0.66);
+const pWsTitleH = 12 + pWsTitleLines.length * 15 + 8;
+let pWy = pWsTop + pWsTitleH;                   // y cursor inside the container
+for (let i = 0; i < pWs.length; i++) {
+  const n = pWs[i];
+  const lines = pwrap(n.sub.join(' '), PSUB, pWsInner - PINNER * 2);
+  const h = 12 + PLH_N + 4 + lines.length * PLH_S + 10;
+  pitems.push({ kind: 'wsnode', n, y: pWy, h, lines });
+  pWy += h;
+  if (i < pWsEdges.length) {
+    const e = pWsEdges[i];
+    const elines = pwrap(e.label.join(' '), PEDGE, pWsInner - 24);
+    const gap = 14 + elines.length * PEDGE_LH + 10;
+    pitems.push({ kind: 'wsedge', e, y: pWy, h: gap, lines: elines });
+    pWy += gap;
+  }
+}
+const pGlueH = 26;
+pitems.push({ kind: 'glue', y: pWy, h: pGlueH });
+pWy += pGlueH;
+const pWsBottom = pWy;
+py = pWy;
+// ws container rect spans pWsTop..pWsBottom (template draws it from these)
+
+// 6 · edge: results delivered out
+pGapEdge('results delivered out');
+
+// 7 · Results delivery card (indented — the left rail lane stays clear)
+const pResults = pnode('Results delivery');
+const pResultsH = pcardH(pResults, PW - PIND - PMARG - PINNER * 2);
+pitems.push({ kind: 'node', n: pResults, y: py, h: pResultsH, ind: true });
+py += pResultsH + 18;
+
+// 8 · five handler cards, tied off the left rail (rail x = PIND - 26)
+const pRailX = PIND - 26;
+const pHandlers = [];
+for (const c of clusters) {
+  const hInner = PW - PIND - PMARG - PINNER * 2;
+  const titleLines = pwrap(c.label, 12, hInner, 0.78);
+  const roleLines = pwrap(c.role.join(' '), PSUB, hInner);
+  const h = 12 + titleLines.length * 16 + 4 + roleLines.length * PLH_S + 12;
+  const it = { kind: 'handler', c, y: py, h, titleLines, roleLines };
+  pHandlers.push(it);
+  pitems.push(it);
+  py += h + 14;
+}
+// the rail drops from the workstation bottom edge to the last card's middle
+const pRailTop = pWsBottom - 4;
+const pRailBottom = pHandlers[pHandlers.length - 1].y + pHandlers[pHandlers.length - 1].h / 2;
+
+// 9 · discipline band
+py += 6;
+const pDiscTitle = 'discipline layer · how the harness proves its work';
+const pDiscL1 = 'measurement pass · citation ledger · eval harnesses · phase-gated plans';
+const pDiscL2 = 'every AI capability ships with a measurement pass · every external claim lands in a citation ledger · eval harnesses (the ticket-triage golden set is the proof point)';
+const pDiscTextX = PMARG + 24;
+const pDiscInner = PW - pDiscTextX - PMARG - 4;
+const pDiscTitleLines = pwrap(pDiscTitle, 12, pDiscInner, 0.75);
+const pDiscL1Lines = pwrap(pDiscL1, PSUB, pDiscInner);
+const pDiscL2Lines = pwrap(pDiscL2, PSUB, pDiscInner);
+const pDiscH = 14 + pDiscTitleLines.length * 16 + 6 + (pDiscL1Lines.length + pDiscL2Lines.length) * PLH_S + 14;
+pitems.push({ kind: 'disc', y: py, h: pDiscH, titleLines: pDiscTitleLines, l1Lines: pDiscL1Lines, l2Lines: pDiscL2Lines });
+py += pDiscH + 18;
+
+const PH = Math.ceil(py);   // portrait viewBox height
+
 ---
 
 <div class="hf">
@@ -408,6 +609,145 @@ const chainLinks = [
       </g>
     </svg>
 
+    <!-- PORTRAIT MOBILE VARIANT (round 2027-01-01) — owner verbatim: "Can we
+         make another version of this same flowchart that is portrait friendly
+         for mobile and have it be used in the portrait mode? And if the user
+         rotates to the landscape mode, it will show it like it does now." ONE
+         content source (the arrays above), TWO presentations: this vertical
+         reflow renders for phone portrait ONLY (@media max-width:1000px +
+         orientation:portrait, matching the old hint tier); the landscape
+         chart above is the only thing rendered everywhere else — landscape +
+         desktop pixels unchanged by construction. STATIC by design: the zoom
+         island's touch-action:none would hijack the page scroll this variant
+         depends on, and every label is sized to read at fit-width (viewBox
+         390 wide = 1:1 at phone width; edge labels 12px+ — the named defect).
+         WALK-BACK = delete this block + the portrait media rules in <style>
+         (.bak-portrait-20270101 carries the pre-round file). -->
+    <svg
+      class="hf-chart-portrait"
+      viewBox={`0 0 ${PW} ${PH}`}
+      preserveAspectRatio="xMidYMin meet"
+      role="img"
+      aria-label="One continuous flow chart of the Archimedes harness, portrait edition: the tied-in systems (phone, voice, ops loop) reach the dedicated workstation over private paths; the owner directs the agent layer; results land in the Hermes TUI and the Hermes Mobile app, with Discord as a rarely-used option; five subsystem clusters (agent queue handler, agent delegation handler, restart protocol, coordinator infrastructure, tools and memory) hang below the workstation; the discipline layer is a cross-cutting band at the bottom."
+    >
+      <title>The harness, mapped — one continuous flow chart</title>
+      <defs>
+        <marker id="hf-pah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path class="hf-arrow" d="M0,0 L10,5 L0,10 z" />
+        </marker>
+      </defs>
+
+      {/* workstation container — solid border, the landscape .hf-ws-box language */}
+      <rect class="hf-cluster-box hf-ws-box" x={PMARG} y={pWsTop} width={PCARD} height={pWsBottom - pWsTop} rx={14} />
+      {pWsTitleLines.map((line, j) => (
+        <text class="hf-band-name" x={PW / 2} y={pWsTop + 24 + j * 15} text-anchor="middle">{line}</text>
+      ))}
+
+      {/* handler rail — workstation bottom edge -> left lane -> each card's
+          left edge, mirroring the landscape fan-out ties */}
+      <path class="hf-edge hf-edge-tie" d={`M${pRailX},${pRailTop} L${pRailX},${pRailBottom}`} />
+      {pHandlers.map((h) => (
+        <path class="hf-edge hf-edge-tie" d={`M${pRailX},${h.y + h.h / 2} L${PIND - 3},${h.y + h.h / 2}`} marker-end="url(#hf-pah)" />
+      ))}
+
+      {pitems.map((it) => {
+        if (it.kind === 'loopnote') return (
+          <g>
+            {it.lines.map((line, j) => (
+              <text class="hf-p-loop" x={PMARG} y={it.y + 12 + j * PEDGE_LH}>{line}</text>
+            ))}
+          </g>
+        );
+        if (it.kind === 'node') {
+          const x = it.ind ? PIND : PMARG;
+          const w = it.ind ? PW - PIND - PMARG : PCARD;
+          const tx = x + PINNER;
+          const lines = pSubLines(it.n, w - PINNER * 2);
+          return (
+            <g>
+              <g class={`hf-node${it.n.tint ? ' hf-node-in' : ''}`}>
+                <rect x={x} y={it.y} width={w} height={it.h} rx={12} />
+              </g>
+              <text class="hf-p-name" x={tx} y={it.y + 27}>{it.n.name}</text>
+              {lines.map((line, j) => (
+                <text class="hf-p-sub" x={tx} y={it.y + 48 + j * PLH_S}>{line}</text>
+              ))}
+              {it.cap?.map((line, j) => (
+                <text class="hf-p-edge" x={tx} y={it.y + it.h + 15 + j * PEDGE_LH}>{line}</text>
+              ))}
+            </g>
+          );
+        }
+        if (it.kind === 'edge' || it.kind === 'wsedge') {
+          const ax = PW / 2;
+          const y0 = it.y + (it.h - it.lines.length * PEDGE_LH) / 2 + 11;
+          return (
+            <g>
+              <path class="hf-edge" d={`M${ax},${it.y + 5} L${ax},${it.y + it.h - 7}`} marker-end="url(#hf-pah)" />
+              {it.lines.map((line, j) => (
+                <text class="hf-p-edge" x={ax + 12} y={y0 + j * PEDGE_LH}>{line}</text>
+              ))}
+            </g>
+          );
+        }
+        if (it.kind === 'wsnode') {
+          const x = PMARG + 12;
+          const w = pWsInner - 24;
+          const tx = x + PINNER;
+          return (
+            <g>
+              <g class={`hf-node${it.n.tint ? ' hf-node-in' : ''}`}>
+                <rect x={x} y={it.y} width={w} height={it.h} rx={10} />
+              </g>
+              <text class="hf-p-name" x={tx} y={it.y + 25}>{it.n.name}</text>
+              {it.lines.map((line, j) => (
+                <text class="hf-p-sub" x={tx} y={it.y + 46 + j * PLH_S}>{line}</text>
+              ))}
+            </g>
+          );
+        }
+        if (it.kind === 'glue') return (
+          <text class="hf-annot" x={PW / 2} y={it.y + 17} text-anchor="middle">glue layer: Python 3 stdlib tooling</text>
+        );
+        if (it.kind === 'handler') {
+          const x = PIND;
+          const w = PW - PIND - PMARG;
+          const tx = x + PINNER;
+          return (
+            <g>
+              <rect class="hf-cluster-box" x={x} y={it.y} width={w} height={it.h} rx={12} />
+              {it.titleLines.map((line, j) => (
+                <text class="hf-cluster-label" x={tx} y={it.y + 24 + j * 16}>{line}</text>
+              ))}
+              {it.roleLines.map((line, j) => (
+                <text class="hf-p-role" x={tx} y={it.y + 27 + it.titleLines.length * 16 + j * PLH_S}>{line}</text>
+              ))}
+            </g>
+          );
+        }
+        if (it.kind === 'disc') {
+          const tx = pDiscTextX;
+          const rTop = it.y + 14 + it.titleLines.length * 16 + 6;
+          return (
+            <g class="hf-node hf-band-node">
+              <rect x={PMARG} y={it.y} width={PCARD} height={it.h} rx={12} />
+              <line class="hf-band-edge" x1={PMARG + 6} y1={it.y + 8} x2={PMARG + 6} y2={it.y + it.h - 8} />
+              {it.titleLines.map((line, j) => (
+                <text class="hf-band-name" x={tx} y={it.y + 26 + j * 16}>{line}</text>
+              ))}
+              {it.l1Lines.map((line, j) => (
+                <text class="hf-p-sub" x={tx} y={rTop + 11 + j * PLH_S}>{line}</text>
+              ))}
+              {it.l2Lines.map((line, j) => (
+                <text class="hf-p-sub" x={tx} y={rTop + it.l1Lines.length * PLH_S + 11 + j * PLH_S}>{line}</text>
+              ))}
+            </g>
+          );
+        }
+        return null;
+      })}
+    </svg>
+
     <div class="hf-hud" id="hf-hud" aria-label="chart controls">
       <span class="hf-zoomval" id="hf-zoomval">1.00×</span>
       <button type="button" id="hf-zin" title="zoom in">+</button>
@@ -418,8 +758,6 @@ const chainLinks = [
       <button type="button" id="hf-export-svg" title="download the chart as SVG">svg</button>
       <button type="button" id="hf-export-png" title="download the chart as PNG">png</button>
     </div>
-
-    <p class="hf-portrait-hint" aria-hidden="true">↻ turn your phone sideways for a wider view — pinch still works</p>
   </section>
 </div>
 
@@ -487,6 +825,16 @@ const chainLinks = [
     const K_MORPH0 = 1.1, K_MORPH1 = 1.9;
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const STATIC = new URLSearchParams(location.search).has('static');
+    // PORTRAIT GUARD (round 2027-01-01): in phone portrait the landscape SVG
+    // is display:none and the static portrait variant shows instead. Its
+    // bbox reads ZEROS there — fitting/measuring then computes garbage (the
+    // zero-width division drives K_MIN to the 5x ceiling + a NaN-ish
+    // translate) that SURVIVES until the next real fit. Guard every geometry
+    // pass on actual visibility; the orientation sync below re-fits on the
+    // flip back.
+    const portraitMQ = window.matchMedia('(max-width: 1000px) and (orientation: portrait)');
+    const landscapeVisible = () => svg.getBoundingClientRect().width > 0;
+    const fitLandscape = () => { fit(); computeFills(); refreshFloor(); };
 
     let k = 1, tx = 0, ty = 0;
     let lodNow = 0;
@@ -496,8 +844,15 @@ const chainLinks = [
       svg.classList.toggle('zoomed', k >= LOD_K);
       let lod = (k - K_MORPH0) / (K_MORPH1 - K_MORPH0);
       lod = Math.min(1, Math.max(0, lod));
-      // reduced motion: no eased morph — snap the two states at the band midpoint
-      if (reduceMotion.matches) lod = lod >= 0.5 ? 1 : 0;
+      // DIRECT LAYER SWITCH (owner 2026-12-31, verbatim): "remove this
+      // intermediate blending step and see what a direct change looks like" —
+      // the two presentations now snap at the band midpoint for ALL users
+      // (this snap previously applied only under prefers-reduced-motion), so
+      // there is no gradual crossfade and no blended intermediate state where
+      // summary + detail are both partially visible (the "ghost" doubling).
+      // WALK-BACK (one line): restore the conditional
+      //   if (reduceMotion.matches) lod = lod >= 0.5 ? 1 : 0;
+      lod = lod >= 0.5 ? 1 : 0;
       lodNow = lod;
       svg.style.setProperty('--lod', lod.toFixed(3));
       applyFills(lod);
@@ -582,6 +937,7 @@ const chainLinks = [
     };
 
     const fit = () => {
+      if (!landscapeVisible()) return; // hidden (portrait): keep the view state clean
       const b = world.getBBox();
       const vb = svg.viewBox.baseVal;
       const pad = 12;
@@ -599,6 +955,7 @@ const chainLinks = [
     // re-measure shift the world bbox slightly; a refit would yank a view
     // the user may have already panned)
     const refreshFloor = () => {
+      if (!landscapeVisible()) return; // hidden (portrait): a zero bbox would floor K_MIN at 5x
       const b = world.getBBox();
       const vb = svg.viewBox.baseVal;
       const pad = 12;
@@ -722,9 +1079,7 @@ const chainLinks = [
       // below the morph band, so the static view shows the ZOOMED-OUT summary
       // presentation (the default view IS the screenshot view, owner pick 5).
       document.documentElement.classList.add('hf-static');
-      fit();
-      computeFills();
-      refreshFloor();
+      if (!portraitMQ.matches) fitLandscape();
       return;
     }
 
@@ -809,12 +1164,30 @@ const chainLinks = [
     });
 
     // ---- fit on load (owner pick 5: the default view IS the screenshot view)
-    fit();
-    computeFills();
-    refreshFloor();
+    // PORTRAIT GUARD: skipped while the landscape SVG is hidden (portrait);
+    // the matchMedia listener re-fits when the device flips back, so a
+    // portrait load never leaves a stale/garbage view for landscape.
+    if (!portraitMQ.matches) fitLandscape();
+    // Orientation sync: portrait -> landscape must re-fit (the fit was
+    // skipped while hidden). TWO channels on purpose: the MQ change event is
+    // the real-device path; a resize listener mirrors it for engines that
+    // change viewport metrics without dispatching MQ events (observed this
+    // round: headless device-metrics override flips the MQ state but fires
+    // no change event). wasPortrait tracking keeps the re-fit to the
+    // TRANSITION only — plain landscape resizes must not yank a view the
+    // user panned/zoomed.
+    let wasPortrait = portraitMQ.matches;
+    const syncOrient = () => {
+      const now = portraitMQ.matches;
+      if (wasPortrait && !now) fitLandscape();
+      wasPortrait = now;
+    };
+    if (portraitMQ.addEventListener) portraitMQ.addEventListener('change', syncOrient);
+    else portraitMQ.addListener(syncOrient); // Safari < 14 fallback
+    window.addEventListener('resize', syncOrient);
     // the Geist webfont swap changes glyph metrics -> re-measure the fill
     // scales once fonts settle (same hook pattern as the navbar height)
-    if (document.fonts?.ready) document.fonts.ready.then(() => { computeFills(); refreshFloor(); }).catch(() => {});
+    if (document.fonts?.ready) document.fonts.ready.then(() => { if (!portraitMQ.matches) { computeFills(); refreshFloor(); } }).catch(() => {});
   })();
 </script>
 
@@ -1113,46 +1486,80 @@ const chainLinks = [
     margin: 0 2px;
   }
 
-  /* ---- portrait hint: subtle, one line, narrow + portrait only ---- */
-  .hf-portrait-hint {
-    display: none;
-    position: absolute;
-    left: 50%;
-    bottom: 10px;
-    transform: translateX(-50%);
-    margin: 0;
-    font-family: var(--mono);
-    font-size: 11px;
-    color: var(--muted);
-    background: color-mix(in srgb, var(--surface) 85%, transparent);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 4px 10px;
-    /* wraps on narrow stages — nowrap clipped both ends at 390px */
-    max-width: calc(100% - 24px);
-    text-align: center;
-    line-height: 1.4;
-    z-index: 5;
-    pointer-events: none;
+  /* ---- PORTRAIT MOBILE VARIANT (round 2027-01-01): the second presentation
+     of the same chart. Hidden at every width EXCEPT phone portrait — there
+     the landscape SVG steps aside, the HUD goes with it (the variant is a
+     static reflow: the island's touch-action:none would hijack the page
+     scroll it depends on), and the stage sizes to content so the PAGE
+     scrolls (flowchart.astro lifts its no-scroll column in this tier).
+     Walk-back = delete this block + the portrait media rules below. ---- */
+  .hf-chart-portrait { display: none; }
+  .hf-p-name {
+    fill: var(--text-bright);
+    font-family: var(--sans);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+  }
+  .hf-p-sub {
+    fill: var(--muted);
+    font-family: var(--sans);
+    font-size: 11.5px;
+  }
+  .hf-p-role {
+    fill: var(--text);
+    font-family: var(--sans);
+    font-size: 11.5px;
+  }
+  .hf-p-edge {
+    fill: var(--muted);
+    font-family: var(--sans);
+    font-size: 12px; /* ENLARGED vs the landscape 11.5px — the named defect */
+    /* halo: keeps labels readable beside lines — same paint-order trick
+       as .hf-edge-label */
+    paint-order: stroke;
+    stroke: var(--bg);
+    stroke-width: 3px;
+    stroke-linejoin: round;
+  }
+  .hf-p-loop {
+    fill: var(--muted);
+    font-family: var(--sans);
+    font-size: 11.5px;
+    font-style: italic;
   }
   @media (max-width: 1000px) and (orientation: portrait) {
-    .hf-portrait-hint { display: block; }
+    .hf-chart { display: none; }
+    .hf-chart-portrait {
+      display: block;
+      width: 100%;
+      height: auto; /* intrinsic ratio from the viewBox — no JS sizing */
+    }
+    .hf-hud { display: none; }
+    .hf-stage {
+      overflow: visible; /* the page scrolls; the stage is not a clip frame */
+      flex: 0 0 auto;
+      min-height: 0;
+    }
   }
 
   /* ---- ?static=1: no interaction chrome, static fit render ---- */
-  :global(html.hf-static) .hf-hud,
-  :global(html.hf-static) .hf-portrait-hint { display: none; }
+  :global(html.hf-static) .hf-hud { display: none; }
   :global(html.hf-static) .hf-chart { cursor: default; }
 
   @media print {
-    .hf-hud, .hf-portrait-hint { display: none; }
+    .hf-hud { display: none; }
+    /* print is the landscape document — the portrait variant never prints
+       (this block is last in the sheet: it wins the tie against the
+       portrait media query above at equal specificity) */
+    .hf-chart-portrait { display: none; }
+    .hf-chart { display: block; height: 620px; }
     .hf-stage {
       border: none;
       background: transparent;
       height: auto;
       min-height: 0;
     }
-    .hf-chart { height: 620px; }
   }
 
   /* ---- reduced motion: handled in the island — under prefers-reduced-motion

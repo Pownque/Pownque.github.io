@@ -141,4 +141,61 @@ const sectionLinks = [
     addEventListener('resize',updateSpy,{passive:true});
     updateSpy();
   })();
+
+  // EARTH PREFETCH (map-image-preload round 2027-01-01; owner verbatim +
+  // spec: D:/AI/experience/map-image-preload-20270101-spec.md). The /map page
+  // paints its Earth background (public/earth-map-preview.jpg) as a CSS
+  // background on .mg-earth — discovered only AFTER /map's HTML+CSS parse, so
+  // a first click on the MAP button paid the full image download at click
+  // time (owner measured ~0.5 s on his line, cold cache; emulated-line
+  // repro: 569 ms fetch). This Navbar script renders on EVERY page (single
+  // file, site-wide effect) and warms the image BEFORE the click — ONE
+  // mechanism, TWO triggers:
+  //   1. IDLE PREFETCH — once per session (sessionStorage flag), after the
+  //      current page settles: requestIdleCallback (4 s timeout) with a
+  //      load+2 s fallback where rIC is absent.
+  //   2. HOVER/FOCUS WARM-UP (owner's idea) — mouseenter/focus on the MAP
+  //      link fires the same warm() immediately. Desktop bonus; the listener
+  //      is ALWAYS attached (a repeat warm() is a dedup no-op / cache hit).
+  // MECHANISM (spec asked to ground it): new Image().src — a CSS background
+  // is resolved through the browser's image cache, and an Image() load takes
+  // the SAME image-loader/cache path (memory + disk), so the warmed entry is
+  // exactly what /map's background fetch consults; it also warms the decode
+  // path and needs no response handling. fetch({cache:'default'}) would hit
+  // the HTTP cache too, but Image() is the canonical CSS-background warmer.
+  // GUARDS (judgment call, reported): the IDLE trigger skips when the image
+  // already warmed this session, when navigator.connection.saveData is true,
+  // or on 2G-class effectiveType (background bytes without intent). The
+  // HOVER trigger ALWAYS runs — hovering MAP is an explicit intent signal,
+  // so even a 2G user gets the head start. sessionStorage is wrapped in
+  // try/catch (private-mode browsers throw on access).
+  (function(){
+    var IMG = '/earth-map-preview.jpg';
+    var KEY = 'earth-warm';
+    var warmed = false;
+    function warm(){
+      if (warmed) return;
+      warmed = true;
+      var im = new Image();
+      im.onload = function(){
+        try { sessionStorage.setItem(KEY, '1'); } catch (e) { /* private mode */ }
+      };
+      im.src = IMG;
+    }
+    // trigger 2: hover/focus on the MAP link (same selector the spy uses)
+    var mapLink = document.querySelector('.navbar nav a[href="/map/"]');
+    if (mapLink){
+      mapLink.addEventListener('mouseenter', warm, { passive: true });
+      mapLink.addEventListener('focus', warm, { passive: true });
+    }
+    // trigger 1: idle prefetch, once per session, with connection guards
+    var already = false;
+    try { already = sessionStorage.getItem(KEY) === '1'; } catch (e) { /* proceed */ }
+    if (already) return;
+    var c = navigator.connection;
+    if (c && (c.saveData === true || c.effectiveType === 'slow-2g' || c.effectiveType === '2g')) return;
+    if (window.requestIdleCallback) requestIdleCallback(warm, { timeout: 4000 });
+    else if (document.readyState === 'complete') setTimeout(warm, 2000);
+    else addEventListener('load', function(){ setTimeout(warm, 2000); }, { once: true });
+  })();
 </script>

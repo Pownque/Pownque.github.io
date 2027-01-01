@@ -13,10 +13,10 @@
     "repo": "",
     "deepdive": "#harness",
     "highlights": [
-      "444.8–552.8 tok/s decode on a local RTX 5090 bench (195–4,605-token prompts, engine 0.7.2)",
-      "262K context, int8 KV, RAM floor tuned to the box — 768 MiB, not defaults",
+      "408.3–664.0 tok/s decode on a local RTX 5090 bench (195–4,605-token prompts, engine 0.11.0, 3-run median)",
+      "3 serving slots × 262K context (786,432-token elastic KV ceiling), int8 KV, RAM floor tuned to the box — 768 MiB, not defaults",
       "One-double-click model swap: stop, flip, reload, open sessions resynced via the gateway API — zero keystrokes",
-      "24/7 ops loop: idle-gated task scheduler, state handoff file, 7 recurring cron jobs",
+      "24/7 ops loop: idle-gated task scheduler, state handoff file, 20 recurring cron jobs",
       "Every AI capability ships with a measurement pass; every external claim lands in a citation ledger"
     ],
     "topics": [
@@ -32,7 +32,7 @@
     "id": "hermes-tui-patch-pack",
     "name": "Hermes TUI Patch Pack",
     "tagline": "An idempotent patch pack that turns a stock hermes-agent v1.0.7 install into the gilded/patched TUI experience",
-    "status": "public — v1.0.7 pin · tag pack-v1.0.7-r1",
+    "status": "public — v1.0.7 pin · tag pack-v1.0.7-r2",
     "stack": [
       "TypeScript",
       "Ink / React (ui-tui)",
@@ -72,7 +72,7 @@
     "deepdive": "",
     "highlights": [
       "State-aware tiles — color per on/off, an explicit OFFLINE state when the data source is down, transient busy feedback",
-      "Live HWiNFO sensor tiles — 2 s registry poll with per-tile image dedupe, clean-room SVG renderer under test coverage",
+      "Live HWiNFO sensor tiles — selectable 0.5–3 s registry poll (2 s default) with per-tile image dedupe, clean-room SVG renderer under test coverage",
       "Dynamic vendor-aware colors — CPU/GPU vendor detection drives tile palettes; property inspector with live sensor dropdown and preview"
     ],
     "topics": [
